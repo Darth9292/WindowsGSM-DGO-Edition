@@ -352,7 +352,7 @@
                                 <Rectangle x:Name="rectangle_DiscordBotTokenSpoiler" Fill="#FF2B2B2B" Height="20" Stroke="Black" VerticalAlignment="Top" Margin="3"/>
                             </Grid>
 
-                            <!--<DockPanel DockPanel.Dock="Top" Margin="0,10,0,0">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,10,0,0">
                                 <DockPanel DockPanel.Dock="Left">
                                     <DockPanel DockPanel.Dock="Top">
                                         <Label Content="Dashboard Channel ID"/>
@@ -364,7 +364,7 @@
                                     <Label Content="Dashboard Refresh Rate (Second)" DockPanel.Dock="Top"/>
                                     <mah:NumericUpDown x:Name="numericUpDown_DiscordRefreshRate" Minimum="10" Maximum="900" Interval="1" Height="5" Margin="0,4,0,0" ValueChanged="NumericUpDown_DiscordRefreshRate_ValueChanged"/>
                                 </DockPanel>
-                            </DockPanel>-->
+                            </DockPanel>
 
                             <DockPanel DockPanel.Dock="Top" Margin="0,10,0,0">
                                 <Label Content="Discord Bot Log"/>

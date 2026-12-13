@@ -17,7 +17,7 @@ namespace WindowsGSM.DiscordBot
 		public static string GetCommandsList()
 		{
 			string prefix = GetBotPrefix();
-			return $"{prefix}wgsm check\n{prefix}wgsm list\n{prefix}wgsm start <server id>\n{prefix}wgsm stop <server id>\n{prefix}wgsm restart <server id>\n{prefix}wgsm update <server id>\n{prefix}wgsm send <server id> <command>\n{prefix}wgsm backup <server id>\n{prefix}wgsm stats\n{prefix}wgsm status <server id>\n{prefix}wgsm players <server id>\n{prefix}wgsm mods <server id>\n{prefix}wgsm modcheck <server id>\n{prefix}wgsm modupdate <server id>\n{prefix}wgsm preflight <server id>\n{prefix}wgsm crash <server id>\n{prefix}wgsm bans <server id>\n{prefix}wgsm ban <server id> <steam64> <reason>\n{prefix}wgsm unban <server id> <steam64>\n{prefix}wgsm profiles <server id>\n{prefix}wgsm profile <server id> save|apply|delete <name>\n{prefix}wgsm rcon <server id> <command>\n{prefix}wgsm kick <server id> <player#> [reason]\n{prefix}wgsm beban <server id> <player#> <minutes> [reason]\n{prefix}wgsm addban <server id> <guid or ip> <minutes> [reason]\n{prefix}wgsm bebans <server id>\n{prefix}wgsm beunban <server id> <ban#>\n{prefix}wgsm lock <server id>\n{prefix}wgsm unlock <server id>\n{prefix}wgsm sayto <server id> <-1 or player#> <message>";
+			return $"Send {prefix}wgsm for the button panel. {prefix}wgsm commands lists the typed commands.\n{prefix}wgsm check\n{prefix}wgsm list\n{prefix}wgsm start <server id>\n{prefix}wgsm stop <server id>\n{prefix}wgsm restart <server id>\n{prefix}wgsm update <server id>\n{prefix}wgsm send <server id> <command>\n{prefix}wgsm backup <server id>\n{prefix}wgsm stats\n{prefix}wgsm status <server id>\n{prefix}wgsm players <server id>\n{prefix}wgsm mods <server id>\n{prefix}wgsm modcheck <server id>\n{prefix}wgsm modupdate <server id>\n{prefix}wgsm preflight <server id>\n{prefix}wgsm crash <server id>\n{prefix}wgsm bans <server id>\n{prefix}wgsm ban <server id> <steam64> <reason>\n{prefix}wgsm unban <server id> <steam64>\n{prefix}wgsm profiles <server id>\n{prefix}wgsm profile <server id> save|apply|delete <name>\n{prefix}wgsm rcon <server id> <command>\n{prefix}wgsm kick <server id> <player#> [reason]\n{prefix}wgsm beban <server id> <player#> <minutes> [reason]\n{prefix}wgsm addban <server id> <guid or ip> <minutes> [reason]\n{prefix}wgsm bebans <server id>\n{prefix}wgsm beunban <server id> <ban#>\n{prefix}wgsm lock <server id>\n{prefix}wgsm unlock <server id>\n{prefix}wgsm sayto <server id> <-1 or player#> <message>";
 		}
 
 		public static string GetBotPrefix()
@@ -72,6 +72,24 @@ namespace WindowsGSM.DiscordBot
 		{
 			Directory.CreateDirectory(_botPath);
 			File.WriteAllText(Path.Combine(_botPath, "channel.txt"), channel.Trim());
+		}
+
+		public static string GetPanelMessageId()
+		{
+			try
+			{
+				return File.ReadAllText(Path.Combine(_botPath, "panel-message.txt")).Trim();
+			}
+			catch
+			{
+				return string.Empty;
+			}
+		}
+
+		public static void SetPanelMessageId(string messageId)
+		{
+			Directory.CreateDirectory(_botPath);
+			File.WriteAllText(Path.Combine(_botPath, "panel-message.txt"), (messageId ?? string.Empty).Trim());
 		}
 
 		public static int GetDashboardRefreshRate()

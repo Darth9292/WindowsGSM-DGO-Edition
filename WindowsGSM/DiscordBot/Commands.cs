@@ -12,10 +12,12 @@ namespace WindowsGSM.DiscordBot
     class Commands
     {
         private readonly DiscordSocketClient _client;
+        private readonly ControlPanel _panel;
 
-        public Commands(DiscordSocketClient client)
+        public Commands(DiscordSocketClient client, ControlPanel panel)
         {
             _client = client;
+            _panel = panel;
             _client.MessageReceived += CommandReceivedAsync;
             WindowsGSM.Functions.DayZ.DayZChatRelay.PostToChannel = PostChatAsync;
         }
@@ -96,7 +98,7 @@ namespace WindowsGSM.DiscordBot
             if (message.Content == null || message.Content.Length < commandLen) { return; }
             if (message.Content.Length == commandLen && message.Content == $"{prefix}wgsm")
             {
-                await SendHelpEmbed(message);
+                await _panel.Post(message.Channel, message.Author.Id);
                 return;
             }
 
@@ -105,7 +107,7 @@ namespace WindowsGSM.DiscordBot
                 string body = message.Content.Substring(commandLen + 1).Trim();
                 if (body.Length == 0)
                 {
-                    await SendHelpEmbed(message);
+                    await _panel.Post(message.Channel, message.Author.Id);
                     return;
                 }
 
@@ -113,11 +115,23 @@ namespace WindowsGSM.DiscordBot
                 string verb = (splitAt < 0 ? body : body.Substring(0, splitAt)).ToLowerInvariant();
                 string after = splitAt < 0 ? string.Empty : body.Substring(splitAt + 1).Trim();
                 List<string> serverIds = Configs.GetServerIdsByAdminId(message.Author.Id.ToString());
+                if (verb == "commands" || verb == "help")
+                {
+                    await SendHelpEmbed(message);
+                    return;
+                }
+
+                if (verb == "panel")
+                {
+                    await _panel.Post(message.Channel, message.Author.Id);
+                    return;
+                }
+
                 if (verb == "check")
                 {
                     await message.Channel.SendMessageAsync(serverIds.Contains("0")
-                        ? "You have full permission. Send `" + prefix + "wgsm` for the command list."
-                        : "You have permission on servers (`" + string.Join(",", serverIds.ToArray()) + "`). Send `" + prefix + "wgsm` for the command list.");
+                        ? "You have full permission. Send `" + prefix + "wgsm` for the button panel."
+                        : "You have permission on servers (`" + string.Join(",", serverIds.ToArray()) + "`). Send `" + prefix + "wgsm` for the button panel.");
                     return;
                 }
 
@@ -461,13 +475,13 @@ namespace WindowsGSM.DiscordBot
 
         private async Task SendHelpEmbed(SocketMessage message)
         {
+            string prefix = Configs.GetBotPrefix();
             var embed = new EmbedBuilder
             {
-                Title = "Available Commands:",
+                Title = "Available Commands",
+                Description = "Send `" + prefix + "wgsm` for the button panel. These typed commands do the same work.",
                 Color = Color.Teal
             };
-
-            string prefix = Configs.GetBotPrefix();
             embed.AddField("Command", $"{prefix}wgsm check\n{prefix}wgsm list\n{prefix}wgsm start <server id>\n{prefix}wgsm stop <server id>\n{prefix}wgsm restart <server id>\n{prefix}wgsm update <server id>\n{prefix}wgsm send <server id> <command>\n{prefix}wgsm backup <server id>\n{prefix}wgsm stats", inline: true);
             embed.AddField("Usage", "Check which servers you can control\nPrint the server list\nStart a stopped server\nStop a running server. DayZ is asked to save first\nRestart a running server\nUpdate the game server files\nSend a console line. On DayZ this is BattlEye RCon and the reply comes back\nBack up a stopped server\nCPU, memory, and disk on this machine", inline: true);
             await message.Channel.SendMessageAsync(embed: embed.Build());

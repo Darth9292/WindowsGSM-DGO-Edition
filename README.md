@@ -118,6 +118,11 @@ This project is licensed under the MIT License - see the [LICENSE.md](https://gi
 ## Stargazers over time
 [![Stargazers over time](https://starchart.cc/WindowsGSM/WindowsGSM.svg)](https://starchart.cc/WindowsGSM/WindowsGSM)
 
+
+
+
+
+
 # DGO Edition
 
 This fork is WindowsGSM DGO Edition, a custom version tuned mostly for DayZ server hosting. Servers, backups, plugins, and SteamCMD stay in the folder next to `WindowsGSM.exe`. Leave that program signed in on the server desktop. Disconnect a remote session instead of signing out, because signing out stops the app and the game servers it launched.
@@ -206,7 +211,11 @@ Choose **Save schedule** after changing either box.
 
 ## Discord bot
 
-Open the Discord bot panel for the prefix, the token, and the command list. Admin commands use that prefix plus `wgsm`. Sending `<prefix>wgsm` with nothing after it replies with the list. Server commands below need the admin role. `<server id>` is the number WindowsGSM shows for that server.
+Open the Discord bot panel for the prefix, the token, the admin list, and the command list. Paste a channel id into **Dashboard Channel ID** and save it. When the bot connects, it posts a button panel in that channel and keeps the server list fresh. Put that channel where only admins can see it.
+
+An admin can also send `<prefix>wgsm` in any channel the bot can read. The same panel appears there, limited to the servers that admin is allowed to control. Pick a server, then use the buttons for start, stop, restart, backup, Steam update, status, players, mods, profiles, ban.txt, and DayZ RCon. Kick, ban, tell, and BattlEye commands open a small form. Stop, restart, shutdown, and updates ask you to confirm. `<prefix>wgsm commands` still prints the typed command list, and those commands keep working.
+
+The bot needs **Message Content Intent** turned on in the Discord developer portal. That is the same switch the game-chat link uses. Server commands below need the admin id WindowsGSM has saved. `<server id>` is the number WindowsGSM shows for that server.
 
 | Command | What it does |
 | --- | --- |

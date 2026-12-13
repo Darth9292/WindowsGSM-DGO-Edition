@@ -13,6 +13,7 @@ namespace WindowsGSM.DiscordBot
 	class Bot
 	{
 		private DiscordSocketClient _client;
+		private ControlPanel _panel;
 		private string _donorType;
 		private SocketTextChannel _dashboardTextChannel;
 		private RestUserMessage _dashboardMessage;
@@ -25,8 +26,13 @@ namespace WindowsGSM.DiscordBot
 
 		public async Task<bool> Start()
 		{
-			_client = new DiscordSocketClient();
+			_client = new DiscordSocketClient(new DiscordSocketConfig
+			{
+				GatewayIntents = GatewayIntents.AllUnprivileged | GatewayIntents.MessageContent
+			});
 			_client.Ready += On_Bot_Ready;
+			_panel = new ControlPanel(_client);
+			new Commands(_client, _panel);
 
 			try
 			{
@@ -37,9 +43,6 @@ namespace WindowsGSM.DiscordBot
 			{
 				return false;
 			}
-
-			// Listen Commands
-			new Commands(_client);
 
 			return true;
 		}
@@ -66,6 +69,10 @@ namespace WindowsGSM.DiscordBot
 			};
 
 			_cancellationTokenSource = new CancellationTokenSource();
+			if (_panel != null)
+			{
+				_panel.StartDashboard(_cancellationTokenSource.Token);
+			}
 
 			await Task.Run(() =>
 			{

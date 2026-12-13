@@ -138,6 +138,7 @@ namespace WindowsGSM
         private string g_DonorType = string.Empty;
 
         private readonly DiscordBot.Bot g_DiscordBot = new DiscordBot.Bot();
+        private bool _discordDashboardReady;
 
         public MainWindow(bool showCrashHint)
         {
@@ -3928,7 +3929,6 @@ namespace WindowsGSM
             }
         }
 
-        /*
         private void Button_DiscordBotDashboardEdit_Click(object sender, RoutedEventArgs e)
         {
             if (button_DiscordBotDashboardEdit.Content.ToString() == "Edit")
@@ -3950,9 +3950,13 @@ namespace WindowsGSM
         private void NumericUpDown_DiscordRefreshRate_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double?> e)
         {
             double rate = numericUpDown_DiscordRefreshRate.Value ?? 5;
+            if (!_discordDashboardReady)
+            {
+                return;
+            }
+
             DiscordBot.Configs.SetDashboardRefreshRate((int)rate);
         }
-        */
 
         private async void Button_DiscordBotAddID_Click(object sender, RoutedEventArgs e)
         {
@@ -4394,8 +4398,10 @@ namespace WindowsGSM
                 button_DiscordBotTokenEdit.Content = "Edit";
                 textBox_DiscordBotToken.IsEnabled = false;
                 textBox_DiscordBotToken.Text = DiscordBot.Configs.GetBotToken();
-                //textBox_DiscordBotDashboard.Text = DiscordBot.Configs.GetDashboardChannel();
-                //numericUpDown_DiscordRefreshRate.Value = DiscordBot.Configs.GetDashboardRefreshRate();
+                textBox_DiscordBotDashboard.Text = DiscordBot.Configs.GetDashboardChannel();
+                _discordDashboardReady = false;
+                numericUpDown_DiscordRefreshRate.Value = Math.Max(10, DiscordBot.Configs.GetDashboardRefreshRate());
+                _discordDashboardReady = true;
 
                 Refresh_DiscordBotAdminList(listBox_DiscordBotAdminList.SelectedIndex);
 
