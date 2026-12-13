@@ -342,6 +342,7 @@ namespace WindowsGSM
                         StartRestartCrontabCheck(server);
                         StartSendHeartBeat(server);
                         StartQuery(server);
+                        StartDayZChat(server);
                     }
                 }
             }
@@ -3331,20 +3332,32 @@ namespace WindowsGSM
 
         private async void Help_SoftwareUpdates_Click(object sender, RoutedEventArgs e)
         {
-            ProgressDialogController controller = await this.ShowProgressAsync("Checking updates...", "Please wait...");
+            ProgressDialogController controller = await this.ShowProgressAsync("Checking DGO Edition updates...", "Please wait...");
             controller.SetIndeterminate();
-            string latestVersion = await GetLatestVersion();
+            DgoReleaseInfo latest = null;
+            string error = null;
+            try
+            {
+                latest = await DgoRelease.GetLatestAsync();
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+
             await controller.CloseAsync();
 
-            if (string.IsNullOrEmpty(latestVersion))
+            if (latest == null)
             {
-                await this.ShowMessageAsync("Software Updates", "Fail to get latest version, please try again later.");
+                await this.ShowMessageAsync("Software Updates", string.IsNullOrEmpty(error)
+                    ? "No DGO Edition release with WindowsGSM-DGO.zip was found."
+                    : "Fail to get the latest DGO Edition release.\n\n" + error);
                 return;
             }
 
-            if (latestVersion == WGSM_VERSION)
+            if (!DgoRelease.IsNewer(latest.Tag, WGSM_VERSION))
             {
-                await this.ShowMessageAsync("Software Updates", "WindowsGSM is up to date.");
+                await this.ShowMessageAsync("Software Updates", "WindowsGSM DGO Edition is up to date.");
                 return;
             }
 
@@ -3354,96 +3367,39 @@ namespace WindowsGSM
                 DefaultButtonFocus = MessageDialogResult.Affirmative
             };
 
-            var result = await this.ShowMessageAsync("Software Updates", $"Version {latestVersion} is available, would you like to update now?\n\nWarning: All servers will be shutdown!", MessageDialogStyle.AffirmativeAndNegative, settings);
-
-            if (result.ToString().Equals("Affirmative"))
+            var result = await this.ShowMessageAsync("Software Updates", $"DGO Edition {latest.Tag} is available.\n\nWindowsGSM will close and reopen. Game servers keep running. Servers, backups, and SteamCMD stay in place.", MessageDialogStyle.AffirmativeAndNegative, settings);
+            if (!result.ToString().Equals("Affirmative"))
             {
-                string installPath = ServerPath.GetBin();
-                Directory.CreateDirectory(installPath);
+                return;
+            }
 
-                string filePath = Path.Combine(installPath, "WindowsGSM-Updater.exe");
+            string zipPath;
+            try
+            {
+                controller = await this.ShowProgressAsync("Downloading DGO Edition...", latest.Tag);
+                controller.SetIndeterminate();
+                zipPath = await DgoRelease.DownloadZipAsync(latest);
+                string runner = Path.Combine(Path.GetTempPath(), "DGOPatcher-run.exe");
+                DgoRelease.ExtractFile(zipPath, DgoRelease.PatcherName, runner);
+                await controller.CloseAsync();
 
-                if (!File.Exists(filePath))
+                Process.Start(new ProcessStartInfo
                 {
-                    //Download WindowsGSM-Updater.exe
-                    controller = await this.ShowProgressAsync("Downloading WindowsGSM-Updater...", "Please wait...");
-                    controller.SetIndeterminate();
-                    bool success = await DownloadWindowsGSMUpdater();
+                    FileName = runner,
+                    Arguments = "--apply --zip \"" + zipPath + "\" --target \"" + WGSM_PATH + "\" --wait-pid " + Process.GetCurrentProcess().Id + " --restart",
+                    UseShellExecute = false
+                });
+                Close();
+            }
+            catch (Exception ex)
+            {
+                if (controller != null && controller.IsOpen)
+                {
                     await controller.CloseAsync();
                 }
 
-                if (File.Exists(filePath))
-                {
-                    //Kill all the server
-                    for (int i = 0; i <= MAX_SERVER; i++)
-                    {
-                        if (GetServerMetadata(i) == null || GetServerMetadata(i).Process == null)
-                        {
-                            continue;
-                        }
-
-                        if (!GetServerMetadata(i).Process.HasExited)
-                        {
-                            _serverMetadata[i].Process.Kill();
-                        }
-                    }
-
-                    //Run WindowsGSM-Updater.exe
-                    Process updater = new Process
-                    {
-                        StartInfo =
-                        {
-                            WorkingDirectory = installPath,
-                            FileName = filePath,
-                            Arguments = "-autostart -forceupdate"
-                        }
-                    };
-                    updater.Start();
-
-                    Close();
-                }
-                else
-                {
-                    await this.ShowMessageAsync("Software Updates", $"Fail to download WindowsGSM-Updater.exe");
-                }
+                await this.ShowMessageAsync("Software Updates", "Fail to download the DGO Edition update.\n\n" + ex.Message);
             }
-        }
-
-        private async Task<string> GetLatestVersion()
-        {
-            try
-            {
-                var webRequest = WebRequest.Create("https://api.github.com/repos/WindowsGSM/WindowsGSM/releases/latest") as HttpWebRequest;
-                webRequest.Method = "GET";
-                webRequest.UserAgent = "Anything";
-                webRequest.ServicePoint.Expect100Continue = false;
-                var response = await webRequest.GetResponseAsync();
-                using (var responseReader = new StreamReader(response.GetResponseStream()))
-                    return JObject.Parse(responseReader.ReadToEnd())["tag_name"].ToString();
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private async Task<bool> DownloadWindowsGSMUpdater()
-        {
-            string filePath = ServerPath.GetBin("WindowsGSM-Updater.exe");
-
-            try
-            {
-                using (WebClient webClient = new WebClient())
-                {
-                    await webClient.DownloadFileTaskAsync("https://github.com/WindowsGSM/WindowsGSM-Updater/releases/latest/download/WindowsGSM-Updater.exe", filePath);
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.WriteLine($"Github.WindowsGSM-Updater.exe {e}");
-            }
-
-            return File.Exists(filePath);
         }
 
         private async void Help_AboutWindowsGSM_Click(object sender, RoutedEventArgs e)

@@ -1,0 +1,6 @@
+E:\WindowsGSM-DGO-Edition\DGOPatcher\obj\Debug\DGOPatcher.csproj.AssemblyReference.cache
+E:\WindowsGSM-DGO-Edition\DGOPatcher\obj\Debug\DGOPatcher.csproj.CoreCompileInputs.cache
+E:\WindowsGSM-DGO-Edition\WindowsGSM\bin\Debug\DGOPatcher.exe
+E:\WindowsGSM-DGO-Edition\WindowsGSM\bin\Debug\DGOPatcher.pdb
+E:\WindowsGSM-DGO-Edition\DGOPatcher\obj\Debug\DGOPatcher.exe
+E:\WindowsGSM-DGO-Edition\DGOPatcher\obj\Debug\DGOPatcher.pdb
