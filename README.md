@@ -125,7 +125,7 @@ This project is licensed under the MIT License - see the [LICENSE.md](https://gi
 
 # DGO Edition
 
-WindowsGSM DGO Edition is our own build of WindowsGSM, mostly for running DayZ servers. Saved servers, backups, plugins, and the Steam login stay in the folder next to the program. Leave WindowsGSM signed in on the server desktop. If you connect with Remote Desktop, disconnect instead of signing out. Signing out closes WindowsGSM and the game servers it started.
+WindowsGSM DGO Edition is our own build of WindowsGSM, mostly for running DayZ servers. Saved servers, backups, plugins, and the Steam login stay in the folder next to the program. Leave WindowsGSM signed in on the server desktop. If you connect with Windows Remote Desktop, disconnect instead of signing out. Signing out closes WindowsGSM and the game servers it started. (rustdesk should be fine)
 
 Several DayZ servers can run at the same time. Each one has its own mods, settings, and RCon connection.
 
