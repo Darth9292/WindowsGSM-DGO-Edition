@@ -3878,17 +3878,19 @@ namespace WindowsGSM
 
             if (switch_DiscordBot.IsOn)
             {
-                switch_DiscordBot.IsEnabled = false;
-                button_DiscordBotInvite.IsEnabled = switch_DiscordBot.IsOn = await g_DiscordBot.Start();
+				switch_DiscordBot.IsEnabled = false;
+                switch_DiscordBot.IsOn = await g_DiscordBot.Start();
+                button_DiscordBotInvite.IsEnabled = switch_DiscordBot.IsOn || !string.IsNullOrWhiteSpace(DiscordBot.Configs.GetBotToken());
                 DiscordBotLog("Discord Bot " + (switch_DiscordBot.IsOn ? "started." : "fail to start. Reason: Bot Token is invalid."));
                 switch_DiscordBot.IsEnabled = true;
             }
             else
             {
-                button_DiscordBotInvite.IsEnabled = switch_DiscordBot.IsEnabled = false;
+                switch_DiscordBot.IsEnabled = false;
                 await g_DiscordBot.Stop();
                 DiscordBotLog("Discord Bot stopped.");
                 switch_DiscordBot.IsEnabled = true;
+                button_DiscordBotInvite.IsEnabled = !string.IsNullOrWhiteSpace(DiscordBot.Configs.GetBotToken());
             }
         }
 
@@ -3926,6 +3928,7 @@ namespace WindowsGSM
                 button_DiscordBotTokenEdit.Content = "Edit";
                 textBox_DiscordBotToken.IsEnabled = false;
                 DiscordBot.Configs.SetBotToken(textBox_DiscordBotToken.Text);
+                button_DiscordBotInvite.IsEnabled = !string.IsNullOrWhiteSpace(textBox_DiscordBotToken.Text);
             }
         }
 
@@ -4358,9 +4361,24 @@ namespace WindowsGSM
         private void Button_DiscordBotInvite_Click(object sender, RoutedEventArgs e)
         {
             string inviteLink = g_DiscordBot.GetInviteLink();
-            if (!string.IsNullOrWhiteSpace(inviteLink))
+            if (string.IsNullOrWhiteSpace(inviteLink))
             {
-                Process.Start(g_DiscordBot.GetInviteLink());
+                DiscordBotLog("Invite did nothing. Save the bot token, then click Invite again.");
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = inviteLink,
+                    UseShellExecute = true
+                });
+                DiscordBotLog("Opened the bot invite in your browser. Choose your private server there.");
+            }
+            catch (Exception ex)
+            {
+                DiscordBotLog("Could not open the invite. " + ex.Message);
             }
         }
         #endregion
@@ -4398,6 +4416,7 @@ namespace WindowsGSM
                 button_DiscordBotTokenEdit.Content = "Edit";
                 textBox_DiscordBotToken.IsEnabled = false;
                 textBox_DiscordBotToken.Text = DiscordBot.Configs.GetBotToken();
+                button_DiscordBotInvite.IsEnabled = !string.IsNullOrWhiteSpace(textBox_DiscordBotToken.Text);
                 textBox_DiscordBotDashboard.Text = DiscordBot.Configs.GetDashboardChannel();
                 _discordDashboardReady = false;
                 numericUpDown_DiscordRefreshRate.Value = Math.Max(10, DiscordBot.Configs.GetDashboardRefreshRate());

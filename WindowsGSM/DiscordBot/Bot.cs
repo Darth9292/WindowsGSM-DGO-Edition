@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -144,7 +145,61 @@ namespace WindowsGSM.DiscordBot
 
 		public string GetInviteLink()
 		{
-			return (_client == null || _client.CurrentUser == null) ? string.Empty : $"https://discordapp.com/api/oauth2/authorize?client_id={_client.CurrentUser.Id}&permissions=67497024&scope=bot";
+			string clientId = (_client != null && _client.CurrentUser != null) ? _client.CurrentUser.Id.ToString() : string.Empty;
+			if (string.IsNullOrWhiteSpace(clientId))
+			{
+				clientId = ClientIdFromToken(Configs.GetBotToken());
+			}
+
+			if (string.IsNullOrWhiteSpace(clientId))
+			{
+				return string.Empty;
+			}
+
+			return "https://discord.com/oauth2/authorize?client_id=" + clientId + "&permissions=67497024&scope=bot";
+		}
+
+		private static string ClientIdFromToken(string token)
+		{
+			if (string.IsNullOrWhiteSpace(token))
+			{
+				return string.Empty;
+			}
+
+			token = token.Trim();
+			if (token.StartsWith("Bot ", StringComparison.OrdinalIgnoreCase))
+			{
+				token = token.Substring(4).Trim();
+			}
+
+			string[] parts = token.Split('.');
+			if (parts.Length == 0 || string.IsNullOrWhiteSpace(parts[0]))
+			{
+				return string.Empty;
+			}
+
+			string segment = parts[0].Replace('-', '+').Replace('_', '/');
+			switch (segment.Length % 4)
+			{
+				case 2: segment += "=="; break;
+				case 3: segment += "="; break;
+			}
+
+			try
+			{
+				string id = Encoding.UTF8.GetString(Convert.FromBase64String(segment)).Trim();
+				ulong parsed;
+				if (ulong.TryParse(id, out parsed) && parsed > 0)
+				{
+					return id;
+				}
+			}
+			catch
+			{
+				// The saved value is not a Discord bot token.
+			}
+
+			return string.Empty;
 		}
 	}
 }
