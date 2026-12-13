@@ -11,6 +11,7 @@ namespace WindowsGSM.Functions.Workshop
         public string WorkshopId { get; set; }
         public string WorkshopAppId { get; set; }
         public string Title { get; set; }
+        public string PreviewUrl { get; set; }
         public string FolderName { get; set; }
         public string Category { get; set; }
         public bool Active { get; set; }

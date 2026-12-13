@@ -120,7 +120,7 @@ This project is licensed under the MIT License - see the [LICENSE.md](https://gi
 
 # DGO Edition
 
-This fork is WindowsGSM DGO Edition. The main window title reads **WindowsGSM DGO Edition**. Servers, backups, plugins, and SteamCMD stay in the folder next to `WindowsGSM.exe`. Leave that program signed in on the server desktop. Disconnect a remote session instead of signing out, because signing out stops the app and the game servers it launched.
+This fork is WindowsGSM DGO Edition, a custom version tuned mostly for DayZ server hosting. Servers, backups, plugins, and SteamCMD stay in the folder next to `WindowsGSM.exe`. Leave that program signed in on the server desktop. Disconnect a remote session instead of signing out, because signing out stops the app and the game servers it launched.
 
 ## Install over a copy you already have
 
@@ -139,11 +139,11 @@ Select a server, then open **Tools → Mod Manager**.
 
 Workshop search, install, collections, and named profiles are available for DayZ, ARK: Survival Evolved, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to Die, Squad, Garry's Mod, Left 4 Dead 2, Team Fortress 2, Counter-Strike: Global Offensive, Counter-Strike: Source, Insurgency, Insurgency: Sandstorm, No More Room in Hell, Day of Defeat: Source, Half-Life 2: Deathmatch, and Mordhau.
 
-* Search by name, workshop id, or a Steam workshop URL. Check the mods you want and choose **Install checked**.
-* Paste a workshop collection URL, or a list of workshop ids in load order, and choose **Install collection**. Collection mods are installed in that order.
-* On **Installed**, set the load order with **Move up** and **Move down**. Top is first, so put frameworks above the mods that need them.
+* Search by name, workshop id, or a Steam workshop URL. Select a mod to read its description beside the list. Check the mods you want and choose **Install checked**, or double-click a mod to install that one.
+* Paste a workshop collection URL, or a list of workshop ids in load order, and choose **Preview collection**. The mods appear in that order. **Install checked** downloads them.
+* On **Installed**, the number is the load order. Drag a row, or use **Move up** and **Move down**. Top is first, so put frameworks above the mods that need them. Double-click a row to enable or disable it.
 * Type a profile name and choose **Save**. **Apply** switches the enabled list to that profile. **Delete** removes the profile.
-* **Update checked** and **Uninstall checked** act on the ticked rows. **View on Steam** opens the workshop page. **Open folder** opens the mod files.
+* **Update checked** and **Uninstall checked** act on the ticked rows. **Update all** downloads every mod that has a newer Steam version. **View on Steam** opens the workshop page. **Open folder** opens the mod files. **Show log** opens the SteamCMD log.
 * If the server is stopped, the manager backs it up before an update, an uninstall, or a collection install. If the backup fails, nothing is changed. If the server is running, that backup is skipped and you are asked before the files are touched. Restart the server before a mod change takes effect.
 * For DayZ, enabled **Client + Server** mods are added as `-mod`, and **Server Only** mods are added as `-serverMod`, on the next start. DayZ downloads use the Steam account from **Install Game Server → Set Account**. That account needs to own DayZ.
 

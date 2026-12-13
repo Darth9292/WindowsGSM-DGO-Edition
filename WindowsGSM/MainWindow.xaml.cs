@@ -216,7 +216,7 @@ namespace WindowsGSM
 
             RenderOptions.ProcessRenderMode = MahAppSwitch_HardWareAcceleration.IsOn ? System.Windows.Interop.RenderMode.SoftwareOnly : System.Windows.Interop.RenderMode.Default;
             WindowTransitionsEnabled = MahAppSwitch_UIAnimation.IsOn;
-            ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+            ApplyCurrentTheme();
             //Not required - it is set in windows settings
             //SetStartOnBoot(MahAppSwitch_StartOnBoot.IsChecked ?? false);
             if (MahAppSwitch_DiscordBotAutoStart.IsOn)
@@ -1773,6 +1773,7 @@ namespace WindowsGSM
             {
                 Owner = this
             };
+            ApplyCurrentTheme(dialog);
             dialog.Show();
         }
 
@@ -1802,6 +1803,7 @@ namespace WindowsGSM
             }
 
             var tools = new DayZToolsWindow(server.ID, server.Name) { Owner = this };
+            ApplyCurrentTheme(tools);
             tools.Show();
         }
         #endregion
@@ -3149,6 +3151,39 @@ namespace WindowsGSM
             WindowTransitionsEnabled = MahAppSwitch_UIAnimation.IsOn;
         }
 
+        public void ApplyCurrentTheme()
+        {
+            string theme = CurrentThemeName();
+            ThemeManager.Current.ChangeTheme(this, theme);
+            if (System.Windows.Application.Current == null)
+            {
+                return;
+            }
+
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                if (window is ModManagerWindow || window is DayZToolsWindow)
+                {
+                    ThemeManager.Current.ChangeTheme(window, theme);
+                }
+            }
+        }
+
+        public void ApplyCurrentTheme(Window window)
+        {
+            if (window == null)
+            {
+                return;
+            }
+
+            ThemeManager.Current.ChangeTheme(window, CurrentThemeName());
+        }
+
+        private string CurrentThemeName()
+        {
+            return (MahAppSwitch_DarkTheme.IsOn ? "Dark." : "Light.") + (comboBox_Themes.SelectedItem ?? DEFAULT_THEME);
+        }
+
         private void DarkTheme_IsCheckedChanged(object sender, EventArgs e)
         {
             using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
@@ -3156,7 +3191,7 @@ namespace WindowsGSM
                 key?.SetValue(RegistryKeyName.DarkTheme, MahAppSwitch_DarkTheme.IsOn.ToString());
             }
 
-            ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem ?? DEFAULT_THEME}");
+            ApplyCurrentTheme();
         }
 
         private void StartOnLogin_IsCheckedChanged(object sender, EventArgs e)
@@ -3217,7 +3252,7 @@ namespace WindowsGSM
                 comboBox_Themes.IsEnabled = false;
 
                 //Set theme
-                ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+                ApplyCurrentTheme();
 
                 key.SetValue(RegistryKeyName.DonorTheme, MahAppSwitch_DonorConnect.IsOn.ToString());
                 key.SetValue(RegistryKeyName.DonorColor, DEFAULT_THEME);
@@ -3285,7 +3320,7 @@ namespace WindowsGSM
                         g_DiscordBot.SetDonorType(g_DonorType);
                         comboBox_Themes.IsEnabled = true;
 
-                        ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+                        ApplyCurrentTheme();
 
                         return (true, name);
                     }
@@ -3293,7 +3328,7 @@ namespace WindowsGSM
                     MahAppSwitch_DonorConnect.IsOn = false;
 
                     //Set theme
-                    ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+                    ApplyCurrentTheme();
                 }
             }
             catch
@@ -3302,7 +3337,7 @@ namespace WindowsGSM
             }
 
             //Set theme
-            ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+            ApplyCurrentTheme();
 
             return (false, string.Empty);
         }
@@ -3315,7 +3350,7 @@ namespace WindowsGSM
             }
 
             //Set theme
-            ThemeManager.Current.ChangeTheme(this, $"{(MahAppSwitch_DarkTheme.IsOn ? "Dark" : "Light")}.{comboBox_Themes.SelectedItem}");
+            ApplyCurrentTheme();
         }
         #endregion
 

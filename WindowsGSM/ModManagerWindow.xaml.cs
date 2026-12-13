@@ -8,7 +8,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using MahApps.Metro.Controls;
 using WindowsGSM.Functions.Workshop;
 
@@ -27,6 +29,11 @@ namespace WindowsGSM
         private string _query = string.Empty;
         private int _page = 1;
         private bool _busy;
+        private bool _collectionPreview;
+        private List<string> _collectionIds = new List<string>();
+        private Point _dragStart;
+        private InstalledModRow _dragRow;
+        private INotifyPropertyChanged _watchedDetail;
         private bool _suppressSave;
 
         public string ServerId { get { return _serverId; } }
@@ -45,8 +52,8 @@ namespace WindowsGSM
             HeaderText.Text = serverName;
             SubText.Text = gameName + "   ·   Workshop " + _game.WorkshopAppId;
             HintText.Text = _game.UsesDayZLayout
-                ? "Search the Steam Workshop, check the mods you want, and install them. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Load order is top to bottom, so put frameworks first. Paste a collection to install it in that order, and save the list as a profile. DayZ downloads use the Steam account from Install Game Server, Set Account."
-                : "Search the Steam Workshop and install mods into this server's workshop folder. You can paste a collection or save the list as a profile. Launch options for this game are not changed from here.";
+                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. DayZ downloads use the Steam account from Install Game Server, Set Account."
+                : "Select a mod to read it, then install the ones you check. Preview a collection before installing it, and save the list as a profile. Launch options for this game are not changed from here.";
             if (!_serverStopped)
             {
                 HintText.Text += " The server is running, so restart it before a mod change takes effect.";
@@ -153,26 +160,8 @@ namespace WindowsGSM
                     return;
                 }
 
-                _searchRows.Clear();
-                foreach (WorkshopItem item in result.Items)
-                {
-                    _searchRows.Add(new SearchRow
-                    {
-                        Title = item.Title,
-                        WorkshopId = item.Id,
-                        Subscriptions = item.Subscriptions > 0 ? item.Subscriptions.ToString("N0") : string.Empty,
-                        Updated = FormatUnix(item.TimeUpdated),
-                        TimeUpdated = item.TimeUpdated,
-                        Size = FormatSize(item.FileSize),
-                        Summary = item.Summary,
-                        Installed = IsInstalled(item.Id)
-                    });
-                }
-
-                PageText.Text = result.LookedUpById ? "Workshop id" : "Page " + _page;
-                PreviousButton.IsEnabled = !result.LookedUpById && _page > 1;
-                NextButton.IsEnabled = !result.LookedUpById;
-                SearchSummary.Text = string.Empty;
+                _collectionPreview = false;
+                ShowWorkshop(result.Items, result.LookedUpById ? "Workshop id" : "Page " + _page, false);
                 if (!string.IsNullOrWhiteSpace(result.Error) && result.Items.Count == 0)
                 {
                     SetBusy(false, result.Error, false);
@@ -195,8 +184,28 @@ namespace WindowsGSM
 
         private void SearchGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (Tabs.SelectedIndex != 0)
+            {
+                return;
+            }
+
+            ShowSearchDetail(SearchGrid.SelectedItem as SearchRow);
+        }
+
+        private async void SearchGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (_busy || IsInteractive(e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
+
             var row = SearchGrid.SelectedItem as SearchRow;
-            SearchSummary.Text = row == null ? string.Empty : row.Summary;
+            if (row == null || row.Installed)
+            {
+                return;
+            }
+
+            await InstallRows(new List<SearchRow> { row }, false);
         }
 
         private void CheckAllSearch_Click(object sender, RoutedEventArgs e)
@@ -224,14 +233,26 @@ namespace WindowsGSM
                 return;
             }
 
+            await InstallRows(picked, _collectionPreview);
+        }
+
+        private async Task InstallRows(List<SearchRow> picked, bool collection)
+        {
             if (!ConfirmServerRunning("install"))
             {
                 return;
             }
 
             LogBox.Clear();
+            ShowLog(true);
             _installer.ResetCancel();
             SetBusy(true, "Installing...", true);
+            if (collection && !await BackupIfStopped("installing a collection"))
+            {
+                SetBusy(false, "Backup failed. Nothing was changed.", false);
+                return;
+            }
+
             int installed = 0;
             try
             {
@@ -274,6 +295,12 @@ namespace WindowsGSM
                     installed++;
                 }
 
+                if (collection)
+                {
+                    MoveIdsFirst(_collectionIds);
+                    _collectionPreview = false;
+                }
+
                 if (installed > 0)
                 {
                     InstalledTab.IsSelected = true;
@@ -296,12 +323,30 @@ namespace WindowsGSM
                 return;
             }
 
+            await UpdateRows(picked);
+        }
+
+        private async void UpdateAll_Click(object sender, RoutedEventArgs e)
+        {
+            List<InstalledModRow> picked = _installed.Where(row => row.UpdateAvailable && !string.IsNullOrWhiteSpace(row.Model.WorkshopId)).ToList();
+            if (picked.Count == 0)
+            {
+                SetStatus("Every installed mod is already current.");
+                return;
+            }
+
+            await UpdateRows(picked);
+        }
+
+        private async Task UpdateRows(List<InstalledModRow> picked)
+        {
             if (!ConfirmServerRunning("update"))
             {
                 return;
             }
 
             LogBox.Clear();
+            ShowLog(true);
             _installer.ResetCancel();
             SetBusy(true, "Updating...", true);
             if (!await BackupIfStopped("updating mods"))
@@ -414,85 +459,58 @@ namespace WindowsGSM
                 return;
             }
 
-            if (!ConfirmServerRunning("install"))
+            SetBusy(true, "Loading that collection...", false);
+            try
             {
-                return;
-            }
+                if (ids.Count == 1)
+                {
+                    string only = ids[0];
+                    Tuple<List<string>, string> boxed = await Task.Run(() =>
+                    {
+                        string collectionError;
+                        List<string> children = _client.GetCollectionItemIds(only, out collectionError);
+                        return Tuple.Create(children, collectionError);
+                    });
+                    if (!IsLoaded)
+                    {
+                        return;
+                    }
 
-            if (ids.Count == 1)
-            {
-                string only = ids[0];
-                SetStatus("Checking that collection...");
-                Tuple<List<string>, string> boxed = await Task.Run(() =>
+                    if (!string.IsNullOrWhiteSpace(boxed.Item2))
+                    {
+                        SetBusy(false, boxed.Item2, false);
+                        return;
+                    }
+
+                    if (boxed.Item1.Count > 0)
+                    {
+                        ids = boxed.Item1;
+                    }
+                }
+
+                List<string> orderedIds = ids;
+                Tuple<List<WorkshopItem>, string> details = await Task.Run(() =>
                 {
-                    string collectionError;
-                    List<string> children = _client.GetCollectionItemIds(only, out collectionError);
-                    return Tuple.Create(children, collectionError);
+                    string detailError;
+                    List<WorkshopItem> items = _client.GetDetails(orderedIds, out detailError);
+                    return Tuple.Create(OrderDetails(orderedIds, items), detailError);
                 });
-                if (!string.IsNullOrWhiteSpace(boxed.Item2))
+                if (!IsLoaded)
                 {
-                    SetStatus(boxed.Item2);
                     return;
                 }
 
-                if (boxed.Item1.Count > 0)
+                if (details.Item1.Count == 0)
                 {
-                    ids = boxed.Item1;
-                }
-            }
-
-            LogBox.Clear();
-            _installer.ResetCancel();
-            SetBusy(true, "Installing collection...", true);
-            if (!await BackupIfStopped("installing a collection"))
-            {
-                SetBusy(false, "Backup failed. Nothing was changed.", false);
-                return;
-            }
-
-            int installed = 0;
-            try
-            {
-                foreach (string id in ids)
-                {
-                    if (!IsLoaded)
-                    {
-                        return;
-                    }
-
-                    if (IsInstalled(id))
-                    {
-                        AppendLog("Already installed: " + id);
-                        continue;
-                    }
-
-                    SetStatus("Installing " + id);
-                    WorkshopInstallResult result = await InstallOne(id, "Workshop item " + id, 0, null);
-                    if (!IsLoaded)
-                    {
-                        return;
-                    }
-
-                    if (result.Cancelled)
-                    {
-                        MoveIdsFirst(ids);
-                        SetBusy(false, "Cancelled.", false);
-                        return;
-                    }
-
-                    if (!result.Ok)
-                    {
-                        MoveIdsFirst(ids);
-                        SetBusy(false, result.Error, false);
-                        return;
-                    }
-
-                    installed++;
+                    SetBusy(false, string.IsNullOrWhiteSpace(details.Item2) ? "Steam didn't return those workshop mods." : details.Item2, false);
+                    return;
                 }
 
-                MoveIdsFirst(ids);
-                InstalledTab.IsSelected = true;
-                SetBusy(false, "Collection ready. Installed " + installed + " new mod" + (installed == 1 ? "" : "s") + ". Restart the server to load them.", false);
+                _collectionIds = orderedIds;
+                _collectionPreview = true;
+                _page = 1;
+                ShowWorkshop(details.Item1, "Collection", true);
+                SetBusy(false, "Collection has " + details.Item1.Count + (details.Item1.Count == 1 ? " mod" : " mods") + ", in load order. Install checked to download them.", false);
             }
             catch (Exception ex)
             {
@@ -673,7 +691,7 @@ namespace WindowsGSM
             {
                 result.Mod.Active = true;
                 result.Mod.Category = WorkshopModStore.ClientAndServer;
-                _installed.Add(new InstalledModRow(result.Mod) { Changed = OnRowChanged });
+                _installed.Add(Track(result.Mod));
             }
             else
             {
@@ -715,6 +733,11 @@ namespace WindowsGSM
             {
                 mod.Title = details[0].Title;
             }
+
+            if (!string.IsNullOrWhiteSpace(details[0].PreviewUrl))
+            {
+                mod.PreviewUrl = details[0].PreviewUrl;
+            }
         }
 
         private async void RefreshInstalled_Click(object sender, RoutedEventArgs e)
@@ -742,7 +765,7 @@ namespace WindowsGSM
                 _installed.Clear();
                 foreach (InstalledWorkshopMod mod in mods)
                 {
-                    _installed.Add(new InstalledModRow(mod) { Changed = OnRowChanged });
+                    _installed.Add(Track(mod));
                 }
 
                 _suppressSave = false;
@@ -790,10 +813,12 @@ namespace WindowsGSM
                         continue;
                     }
 
-                    if (row.ApplySteam(item.Title, item.TimeUpdated))
+                    if (row.ApplySteam(item.Title, item.TimeUpdated, item.PreviewUrl))
                     {
                         changed = true;
                     }
+
+                    RequestThumbnail(item.PreviewUrl, row);
                 }
 
                 if (changed)
@@ -863,6 +888,15 @@ namespace WindowsGSM
             }
 
             InstalledTab.Header = "Installed (" + _installed.Count + ")";
+            Renumber();
+        }
+
+        private void Renumber()
+        {
+            for (int i = 0; i < _installed.Count; i++)
+            {
+                _installed[i].SetOrder(i + 1);
+            }
         }
 
         private void CheckAllInstalled_Click(object sender, RoutedEventArgs e)
@@ -1074,17 +1108,40 @@ namespace WindowsGSM
             SearchButton.IsEnabled = !busy;
             InstallButton.IsEnabled = !busy;
             UpdateButton.IsEnabled = !busy;
+            UpdateAllButton.IsEnabled = !busy;
             UninstallButton.IsEnabled = !busy;
             RefreshInstalledButton.IsEnabled = !busy;
             CollectionButton.IsEnabled = !busy;
             ProfileSaveButton.IsEnabled = !busy;
             ProfileApplyButton.IsEnabled = !busy;
             ProfileDeleteButton.IsEnabled = !busy;
-            NextButton.IsEnabled = !busy && PageText.Text != "Workshop id";
-            PreviousButton.IsEnabled = !busy && _page > 1 && PageText.Text != "Workshop id";
+            NextButton.IsEnabled = !busy && IsPagedList();
+            PreviousButton.IsEnabled = !busy && _page > 1 && IsPagedList();
             SendCodeButton.IsEnabled = steam;
             CancelButton.IsEnabled = steam;
+            if (steam)
+            {
+                ShowLog(true);
+            }
+
             SetStatus(status);
+            RefreshDetail();
+        }
+
+        private bool IsPagedList()
+        {
+            return PageText.Text.StartsWith("Page");
+        }
+
+        private void ShowLog(bool show)
+        {
+            InstallTools.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            LogToggleButton.Content = show ? "Hide log" : "Show log";
+        }
+
+        private void LogToggle_Click(object sender, RoutedEventArgs e)
+        {
+            ShowLog(InstallTools.Visibility != Visibility.Visible);
         }
 
         private void SetStatus(string status)
@@ -1111,6 +1168,7 @@ namespace WindowsGSM
                     return;
                 }
 
+                ShowLog(true);
                 LogBox.AppendText(line + Environment.NewLine);
                 if (LogBox.LineCount > 400)
                 {
@@ -1138,6 +1196,347 @@ namespace WindowsGSM
             {
                 return string.Empty;
             }
+        }
+
+        private void ShowWorkshop(IList<WorkshopItem> items, string pageLabel, bool checkAll)
+        {
+            _searchRows.Clear();
+            if (items != null)
+            {
+                foreach (WorkshopItem item in items)
+                {
+                    var row = new SearchRow
+                    {
+                        Title = item.Title,
+                        WorkshopId = item.Id,
+                        Subscriptions = item.Subscriptions > 0 ? item.Subscriptions.ToString("N0") : string.Empty,
+                        Updated = FormatUnix(item.TimeUpdated),
+                        TimeUpdated = item.TimeUpdated,
+                        Size = FormatSize(item.FileSize),
+                        Summary = item.Summary,
+                        Installed = IsInstalled(item.Id),
+                        IsSelected = checkAll && !IsInstalled(item.Id)
+                    };
+                    _searchRows.Add(row);
+                    RequestThumbnail(item.PreviewUrl, row);
+                }
+            }
+
+            PageText.Text = pageLabel;
+            if (_searchRows.Count > 0)
+            {
+                SearchGrid.SelectedIndex = 0;
+            }
+            else if (Tabs.SelectedIndex == 0)
+            {
+                ShowSearchDetail(null);
+            }
+        }
+
+        private static List<WorkshopItem> OrderDetails(IList<string> ids, IList<WorkshopItem> items)
+        {
+            var ordered = new List<WorkshopItem>();
+            if (ids == null || items == null)
+            {
+                return ordered;
+            }
+
+            foreach (string id in ids)
+            {
+                foreach (WorkshopItem item in items)
+                {
+                    if (item.Id == id)
+                    {
+                        ordered.Add(item);
+                        break;
+                    }
+                }
+            }
+
+            return ordered;
+        }
+
+        private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded || e.Source != Tabs)
+            {
+                return;
+            }
+
+            RefreshDetail();
+        }
+
+        private void InstalledGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (Tabs.SelectedIndex != 1)
+            {
+                return;
+            }
+
+            ShowInstalledDetail(InstalledGrid.SelectedItem as InstalledModRow);
+        }
+
+        private void InstalledGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (_busy || IsInteractive(e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
+
+            var row = InstalledGrid.SelectedItem as InstalledModRow;
+            if (row == null)
+            {
+                return;
+            }
+
+            row.Active = !row.Active;
+        }
+
+        private void InstalledGrid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _dragStart = e.GetPosition(null);
+            _dragRow = RowFrom(e.OriginalSource as DependencyObject);
+        }
+
+        private void InstalledGrid_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (_busy || e.LeftButton != MouseButtonState.Pressed || _dragRow == null)
+            {
+                return;
+            }
+
+            if (IsInteractive(e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
+
+            Point pos = e.GetPosition(null);
+            if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(pos.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+            {
+                return;
+            }
+
+            InstalledModRow dragged = _dragRow;
+            try
+            {
+                DragDrop.DoDragDrop(InstalledGrid, dragged, DragDropEffects.Move);
+            }
+            catch
+            {
+            }
+
+            _dragRow = null;
+        }
+
+        private void InstalledGrid_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = DragDropEffects.Move;
+            e.Handled = true;
+        }
+
+        private void InstalledGrid_Drop(object sender, DragEventArgs e)
+        {
+            InstalledModRow target = RowFrom(e.OriginalSource as DependencyObject);
+            InstalledModRow source = e.Data.GetData(typeof(InstalledModRow)) as InstalledModRow ?? _dragRow;
+            if (source == null || target == null || source == target)
+            {
+                return;
+            }
+
+            int from = _installed.IndexOf(source);
+            int to = _installed.IndexOf(target);
+            if (from < 0 || to < 0)
+            {
+                return;
+            }
+
+            _installed.Move(from, to);
+            SaveInstalled();
+            ApplyInstalledFilter();
+            InstalledGrid.SelectedItem = source;
+            InstalledGrid.ScrollIntoView(source);
+        }
+
+        private async void DetailAction_Click(object sender, RoutedEventArgs e)
+        {
+            if (Tabs.SelectedIndex == 0)
+            {
+                var row = SearchGrid.SelectedItem as SearchRow;
+                if (row != null && !row.Installed)
+                {
+                    await InstallRows(new List<SearchRow> { row }, false);
+                }
+
+                return;
+            }
+
+            var installed = InstalledGrid.SelectedItem as InstalledModRow;
+            if (installed != null && installed.UpdateAvailable)
+            {
+                await UpdateRows(new List<InstalledModRow> { installed });
+            }
+        }
+
+        private void DetailSteam_Click(object sender, RoutedEventArgs e)
+        {
+            if (Tabs.SelectedIndex == 0)
+            {
+                var row = SearchGrid.SelectedItem as SearchRow;
+                OpenWorkshopPage(row == null ? null : row.WorkshopId);
+                return;
+            }
+
+            var installed = InstalledGrid.SelectedItem as InstalledModRow;
+            OpenWorkshopPage(installed == null ? null : installed.WorkshopId);
+        }
+
+        private void RefreshDetail()
+        {
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            if (Tabs.SelectedIndex == 0)
+            {
+                ShowSearchDetail(SearchGrid.SelectedItem as SearchRow);
+            }
+            else
+            {
+                ShowInstalledDetail(InstalledGrid.SelectedItem as InstalledModRow);
+            }
+        }
+
+        private void ShowSearchDetail(SearchRow row)
+        {
+            WatchDetail(row);
+            if (row == null)
+            {
+                ClearDetail("Select a mod", "The description, size, and preview show up here.");
+                return;
+            }
+
+            DetailTitle.Text = row.Title;
+            DetailMeta.Text = JoinMeta(row.Subscriptions + (string.IsNullOrWhiteSpace(row.Subscriptions) ? string.Empty : " subscriptions"), row.Size, row.Updated, row.InstalledLabel);
+            DetailSummary.Text = string.IsNullOrWhiteSpace(row.Summary) ? "Steam didn't include a description." : row.Summary;
+            DetailImage.Source = row.Thumbnail;
+            DetailSteam.Visibility = Visibility.Visible;
+            DetailAction.Visibility = Visibility.Visible;
+            DetailAction.Content = row.Installed ? "Already installed" : "Install this mod";
+            DetailAction.IsEnabled = !row.Installed && !_busy;
+        }
+
+        private void ShowInstalledDetail(InstalledModRow row)
+        {
+            WatchDetail(row);
+            if (row == null)
+            {
+                ClearDetail("Select a mod", "Drag a row to change the load order. Double-click a row to enable or disable it.");
+                return;
+            }
+
+            DetailTitle.Text = row.Title;
+            DetailMeta.Text = JoinMeta("#" + row.Order, row.FolderName, row.WorkshopId, row.UpdatedLabel);
+            DetailSummary.Text = row.StatusLabel + (string.IsNullOrWhiteSpace(row.Model.Category) ? string.Empty : Environment.NewLine + row.Model.Category);
+            DetailImage.Source = row.Thumbnail;
+            DetailSteam.Visibility = string.IsNullOrWhiteSpace(row.WorkshopId) ? Visibility.Collapsed : Visibility.Visible;
+            DetailAction.Visibility = row.UpdateAvailable ? Visibility.Visible : Visibility.Collapsed;
+            DetailAction.Content = "Update this mod";
+            DetailAction.IsEnabled = !_busy;
+        }
+
+        private void ClearDetail(string title, string summary)
+        {
+            DetailTitle.Text = title;
+            DetailMeta.Text = string.Empty;
+            DetailSummary.Text = summary;
+            DetailImage.Source = null;
+            DetailSteam.Visibility = Visibility.Collapsed;
+            DetailAction.Visibility = Visibility.Collapsed;
+        }
+
+        private void WatchDetail(INotifyPropertyChanged row)
+        {
+            if (_watchedDetail != null)
+            {
+                _watchedDetail.PropertyChanged -= DetailChanged;
+            }
+
+            _watchedDetail = row;
+            if (_watchedDetail != null)
+            {
+                _watchedDetail.PropertyChanged += DetailChanged;
+            }
+        }
+
+        private void DetailChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (!IsLoaded || sender != _watchedDetail)
+            {
+                return;
+            }
+
+            if (e.PropertyName == null || e.PropertyName == "Thumbnail" || e.PropertyName == "Installed" || e.PropertyName == "InstalledLabel" || e.PropertyName == "StatusLabel" || e.PropertyName == "StatusKind" || e.PropertyName == "UpdateAvailable" || e.PropertyName == "Order")
+            {
+                RefreshDetail();
+            }
+        }
+
+        private static string JoinMeta(params string[] parts)
+        {
+            var kept = new List<string>();
+            foreach (string part in parts)
+            {
+                if (!string.IsNullOrWhiteSpace(part))
+                {
+                    kept.Add(part.Trim());
+                }
+            }
+
+            return string.Join("   ·   ", kept.ToArray());
+        }
+
+        private static InstalledModRow RowFrom(DependencyObject source)
+        {
+            while (source != null && !(source is DataGridRow))
+            {
+                source = VisualTreeHelper.GetParent(source);
+            }
+
+            var gridRow = source as DataGridRow;
+            return gridRow == null ? null : gridRow.Item as InstalledModRow;
+        }
+
+        private static bool IsInteractive(DependencyObject source)
+        {
+            while (source != null)
+            {
+                if (source is CheckBox || source is ComboBox || source is Button || source is TextBox || source is DataGridColumnHeader)
+                {
+                    return true;
+                }
+
+                source = VisualTreeHelper.GetParent(source);
+            }
+
+            return false;
+        }
+
+        private InstalledModRow Track(InstalledWorkshopMod mod)
+        {
+            var row = new InstalledModRow(mod) { Changed = OnRowChanged };
+            RequestThumbnail(mod.PreviewUrl, row);
+            return row;
+        }
+
+        private static void RequestThumbnail(string url, SearchRow row)
+        {
+            WorkshopThumbnails.Request(url, image => row.Thumbnail = image);
+        }
+
+        private static void RequestThumbnail(string url, InstalledModRow row)
+        {
+            WorkshopThumbnails.Request(url, image => row.Thumbnail = image);
         }
 
         private static string FormatSize(long bytes)
@@ -1179,6 +1578,8 @@ namespace WindowsGSM
             set { Set(ref _isSelected, value); }
         }
 
+        private ImageSource _thumbnail;
+
         public string Title { get; set; }
         public string WorkshopId { get; set; }
         public string Subscriptions { get; set; }
@@ -1200,6 +1601,16 @@ namespace WindowsGSM
         }
 
         public string InstalledLabel { get { return _installed ? "Installed" : string.Empty; } }
+
+        public ImageSource Thumbnail
+        {
+            get { return _thumbnail; }
+            set
+            {
+                _thumbnail = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumbnail)));
+            }
+        }
 
         private bool Set(ref bool field, bool value)
         {
@@ -1244,7 +1655,19 @@ namespace WindowsGSM
             }
         }
 
+        private ImageSource _thumbnail;
+
         public string Title { get { return string.IsNullOrWhiteSpace(Model.Title) ? Model.FolderName : Model.Title; } }
+
+        public ImageSource Thumbnail
+        {
+            get { return _thumbnail; }
+            set
+            {
+                _thumbnail = value;
+                Notify(nameof(Thumbnail));
+            }
+        }
         public string FolderName { get { return Model.FolderName; } }
         public string WorkshopId { get { return Model.WorkshopId; } }
 
@@ -1293,7 +1716,34 @@ namespace WindowsGSM
                 _updateAvailable = value;
                 Notify(nameof(UpdateAvailable));
                 Notify(nameof(StatusLabel));
+                Notify(nameof(StatusKind));
             }
+        }
+
+        public string StatusKind
+        {
+            get
+            {
+                if (!Model.FilesPresent)
+                {
+                    return "Missing";
+                }
+
+                return _updateAvailable ? "Update" : "Installed";
+            }
+        }
+
+        public int Order { get; private set; }
+
+        public void SetOrder(int order)
+        {
+            if (Order == order)
+            {
+                return;
+            }
+
+            Order = order;
+            Notify(nameof(Order));
         }
 
         public string UpdatedLabel
@@ -1343,12 +1793,18 @@ namespace WindowsGSM
             Notify(null);
         }
 
-        public bool ApplySteam(string title, long steamUpdated)
+        public bool ApplySteam(string title, long steamUpdated, string previewUrl)
         {
             bool changed = false;
             if (!string.IsNullOrWhiteSpace(title) && Model.Title != title)
             {
                 Model.Title = title;
+                changed = true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(previewUrl) && Model.PreviewUrl != previewUrl)
+            {
+                Model.PreviewUrl = previewUrl;
                 changed = true;
             }
 

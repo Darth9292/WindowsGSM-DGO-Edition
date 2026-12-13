@@ -20,21 +20,35 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="160"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="GuardCodeBox" Grid.Column="0" Height="26" VerticalAlignment="Center" ToolTip="Steam Guard code, if SteamCMD asks for one"/>
-                <Button x:Name="SendCodeButton" Grid.Column="1" Content="Send code" Width="90" Margin="8,0,0,0" Click="SendCode_Click" IsEnabled="False"/>
-                <Button x:Name="CancelButton" Grid.Column="2" Content="Cancel" Width="80" Margin="8,0,0,0" Click="Cancel_Click" IsEnabled="False"/>
-                <TextBlock x:Name="StatusText" Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button x:Name="LogToggleButton" Grid.Column="1" Content="Show log" Width="90" Margin="8,0,0,0" Click="LogToggle_Click"/>
             </Grid>
-            <ProgressBar x:Name="BusyBar" Height="8" Margin="0,0,0,6" Visibility="Collapsed"/>
-            <TextBox x:Name="LogBox" Height="110" FontFamily="Consolas" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
+            <ProgressBar x:Name="BusyBar" DockPanel.Dock="Top" Height="8" Margin="0,0,0,6" Visibility="Collapsed"/>
+            <StackPanel x:Name="InstallTools" DockPanel.Dock="Top" Visibility="Collapsed">
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="GuardCodeBox" Grid.Column="0" Height="26" VerticalAlignment="Center" ToolTip="Steam Guard code, if SteamCMD asks for one"/>
+                    <Button x:Name="SendCodeButton" Grid.Column="1" Content="Send code" Width="90" Margin="8,0,0,0" Click="SendCode_Click" IsEnabled="False"/>
+                    <Button x:Name="CancelButton" Grid.Column="2" Content="Cancel" Width="80" Margin="8,0,0,0" Click="Cancel_Click" IsEnabled="False"/>
+                </Grid>
+                <TextBox x:Name="LogBox" Height="110" FontFamily="Consolas" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
+            </StackPanel>
         </DockPanel>
 
-        <TabControl x:Name="Tabs">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="280"/>
+            </Grid.ColumnDefinitions>
+            <TabControl x:Name="Tabs" Grid.Column="0" Margin="0,0,12,0" SelectionChanged="Tabs_SelectionChanged">
             <TabItem Header="Steam Workshop">
                 <DockPanel Margin="0,8,0,0">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -42,7 +56,7 @@
                         <TextBox x:Name="SearchBox" Height="26" VerticalContentAlignment="Center" KeyDown="SearchBox_KeyDown" ToolTip="Name, workshop ID, or a Steam workshop URL"/>
                     </DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <Button x:Name="CollectionButton" DockPanel.Dock="Right" Content="Install collection" Width="130" Margin="8,0,0,0" Click="Collection_Click"/>
+                        <Button x:Name="CollectionButton" DockPanel.Dock="Right" Content="Preview collection" Width="140" Margin="8,0,0,0" Click="Collection_Click"/>
                         <TextBox x:Name="CollectionBox" Height="26" VerticalContentAlignment="Center" ToolTip="A Steam workshop collection URL, or workshop ids in the order you want them loaded"/>
                     </DockPanel>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -54,7 +68,6 @@
                         <Button x:Name="NextButton" Content="Next" Width="90" Margin="0,0,8,8" Click="Next_Click"/>
                         <TextBlock x:Name="PageText" Text="Page 1" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     </WrapPanel>
-                    <TextBlock x:Name="SearchSummary" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap" MinHeight="32"/>
                     <DataGrid x:Name="SearchGrid"
                               AutoGenerateColumns="False"
                               CanUserAddRows="False"
@@ -63,16 +76,32 @@
                               GridLinesVisibility="Horizontal"
                               SelectionMode="Single"
                               IsReadOnly="False"
-                              SelectionChanged="SearchGrid_SelectionChanged">
+                              RowHeight="68"
+                              SelectionChanged="SearchGrid_SelectionChanged"
+                              MouseDoubleClick="SearchGrid_MouseDoubleClick">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="Pick" Width="60">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center"/>
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Mod" Binding="{Binding Title}" Width="*" IsReadOnly="True"/>
+                            <DataGridTemplateColumn Header="Mod" Width="*" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Grid Width="96" Height="54">
+                                                <Border Background="{DynamicResource MahApps.Brushes.Accent}" Opacity="0.18" CornerRadius="2"/>
+                                                <Border CornerRadius="2" ClipToBounds="True">
+                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Workshop ID" Binding="{Binding WorkshopId}" Width="120" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Subscriptions" Binding="{Binding Subscriptions}" Width="110" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Updated" Binding="{Binding Updated}" Width="140" IsReadOnly="True"/>
@@ -104,6 +133,7 @@
                         <Button Content="Check all" Width="90" Margin="0,0,8,8" Click="CheckAllInstalled_Click"/>
                         <Button Content="Uncheck" Width="90" Margin="0,0,8,8" Click="UncheckInstalled_Click"/>
                         <Button x:Name="UpdateButton" Content="Update checked" Width="120" Margin="0,0,8,8" Click="Update_Click"/>
+                        <Button x:Name="UpdateAllButton" Content="Update all" Width="100" Margin="0,0,8,8" Click="UpdateAll_Click"/>
                         <Button x:Name="UninstallButton" Content="Uninstall checked" Width="130" Margin="0,0,8,8" Click="Uninstall_Click"/>
                         <Button Content="Move up" Width="90" Margin="0,0,8,8" Click="MoveUp_Click"/>
                         <Button Content="Move down" Width="90" Margin="0,0,8,8" Click="MoveDown_Click"/>
@@ -119,38 +149,111 @@
                               HeadersVisibility="Column"
                               GridLinesVisibility="Horizontal"
                               SelectionMode="Single"
-                              IsReadOnly="False">
+                              IsReadOnly="False"
+                              RowHeight="68"
+                              AllowDrop="True"
+                              SelectionChanged="InstalledGrid_SelectionChanged"
+                              MouseDoubleClick="InstalledGrid_MouseDoubleClick"
+                              PreviewMouseLeftButtonDown="InstalledGrid_PreviewMouseLeftButtonDown"
+                              PreviewMouseMove="InstalledGrid_PreviewMouseMove"
+                              DragOver="InstalledGrid_DragOver"
+                              Drop="InstalledGrid_Drop">
                         <DataGrid.Columns>
+                            <DataGridTextColumn Header="#" Binding="{Binding Order}" Width="44" IsReadOnly="True">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                        <Setter Property="Margin" Value="8,0,0,0"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                             <DataGridTemplateColumn Header="Pick" Width="60">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center"/>
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Mod" Binding="{Binding Title}" Width="*" IsReadOnly="True"/>
+                            <DataGridTemplateColumn Header="Mod" Width="*" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Grid Width="96" Height="54">
+                                                <Border Background="{DynamicResource MahApps.Brushes.Accent}" Opacity="0.18" CornerRadius="2"/>
+                                                <Border CornerRadius="2" ClipToBounds="True">
+                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Folder" Binding="{Binding FolderName}" Width="140" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Workshop ID" Binding="{Binding WorkshopId}" Width="120" IsReadOnly="True"/>
                             <DataGridTemplateColumn Header="Loading category" Width="150">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"/>
+                                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,4"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="Enabled" Width="80">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding Active, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center"/>
+                                        <CheckBox IsChecked="{Binding Active, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Updated" Binding="{Binding UpdatedLabel}" Width="140" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="120" IsReadOnly="True"/>
+                            <DataGridTemplateColumn Header="Status" Width="130" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StatusLabel}" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding StatusKind}" Value="Update">
+                                                            <Setter Property="Foreground" Value="#E6A23C"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding StatusKind}" Value="Missing">
+                                                            <Setter Property="Foreground" Value="#E06C75"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </TabItem>
         </TabControl>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="DetailTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="Select a mod"/>
+                <TextBlock x:Name="DetailMeta" Grid.Row="1" Margin="0,6,0,8" TextWrapping="Wrap" Opacity="0.8"/>
+                <Border Grid.Row="2" Width="248" Height="140" HorizontalAlignment="Left" CornerRadius="2" ClipToBounds="True" Margin="0,0,0,8">
+                    <Grid>
+                        <Border Background="{DynamicResource MahApps.Brushes.Accent}" Opacity="0.18"/>
+                        <Image x:Name="DetailImage" Stretch="UniformToFill"/>
+                    </Grid>
+                </Border>
+                <TextBox x:Name="DetailSummary" Grid.Row="3" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" VerticalScrollBarVisibility="Auto" Text="The description, size, and preview show up here."/>
+                <Button x:Name="DetailSteam" Grid.Row="4" Margin="0,8,0,0" Height="32" Content="View on Steam" Click="DetailSteam_Click" Visibility="Collapsed"/>
+                <Button x:Name="DetailAction" Grid.Row="5" Margin="0,8,0,0" Height="32" Content="Install this mod" Click="DetailAction_Click" Visibility="Collapsed"/>
+            </Grid>
+        </Grid>
     </DockPanel>
 </mah:MetroWindow>

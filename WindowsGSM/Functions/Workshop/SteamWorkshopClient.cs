@@ -12,6 +12,7 @@ namespace WindowsGSM.Functions.Workshop
         public string Id { get; set; }
         public string Title { get; set; }
         public string Summary { get; set; }
+        public string PreviewUrl { get; set; }
         public long FileSize { get; set; }
         public long TimeUpdated { get; set; }
         public long Subscriptions { get; set; }
@@ -132,6 +133,7 @@ namespace WindowsGSM.Functions.Workshop
                         Id = id,
                         Title = string.IsNullOrWhiteSpace(token.Value<string>("title")) ? "Workshop item " + id : token.Value<string>("title"),
                         Summary = PlainText(token.Value<string>("description")),
+                        PreviewUrl = token.Value<string>("preview_url"),
                         FileSize = Long(token, "file_size"),
                         TimeUpdated = Long(token, "time_updated"),
                         Subscriptions = Long(token, "subscriptions")
