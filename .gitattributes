@@ -1,0 +1,17 @@
+# Text is stored as LF and checked out as CRLF. That matches Windows Git
+# and keeps a later checkout from marking the whole tree as changed.
+* text=auto eol=crlf
+
+*.dll binary -eol
+*.exe binary -eol
+*.pdb binary -eol
+*.png binary -eol
+*.ico binary -eol
+*.gif binary -eol
+*.jpg binary -eol
+*.jpeg binary -eol
+*.zip binary -eol
+*.nupkg binary -eol
+*.snk binary -eol
+*.p7s binary -eol
+*.cache binary -eol
