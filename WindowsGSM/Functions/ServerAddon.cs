@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace WindowsGSM.Functions
@@ -22,8 +23,22 @@ namespace WindowsGSM.Functions
 
             if (_serverGame == GameServer.DAYZ.FullName)
             {
-                string modPath = ServerPath.GetServersConfigs(_serverId, "DayZActivatedMods.cfg");
+                string modPath = ServerPath.GetServersConfigs(_serverId, Workshop.WorkshopModStore.ClientModsFile);
                 string activatedMods = File.Exists(modPath) ? File.ReadAllText(modPath) : string.Empty;
+                var serverMods = new List<string>();
+                string serverModPath = ServerPath.GetServersConfigs(_serverId, Workshop.WorkshopModStore.ServerModsFile);
+                if (File.Exists(serverModPath))
+                {
+                    foreach (string line in File.ReadLines(serverModPath))
+                    {
+                        string name = line.Trim();
+                        if (name.Length > 0)
+                        {
+                            serverMods.Add(name);
+                        }
+                    }
+                }
+
                 string[] folders = Directory.GetDirectories(ServerPath.GetServersServerFiles(_serverId), "@*", SearchOption.TopDirectoryOnly);
 
                 foreach (string folder in folders)
@@ -35,7 +50,17 @@ namespace WindowsGSM.Functions
                     }
 
                     string folderName = Path.GetFileName(folder);
-                    if (activatedMods.Contains(folderName))
+                    bool serverMod = false;
+                    foreach (string name in serverMods)
+                    {
+                        if (name.Equals(folderName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            serverMod = true;
+                            break;
+                        }
+                    }
+
+                    if (activatedMods.Contains(folderName) || serverMod)
                     {
                         continue;
                     }
@@ -69,7 +94,7 @@ namespace WindowsGSM.Functions
 
             if (_serverGame == GameServer.DAYZ.FullName)
             {
-                string modPath = ServerPath.GetServersConfigs(_serverId, "DayZActivatedMods.cfg");
+                string modPath = ServerPath.GetServersConfigs(_serverId, Workshop.WorkshopModStore.ClientModsFile);
                 if (File.Exists(modPath))
                 {
                     foreach (string folderName in File.ReadLines(modPath))
@@ -111,7 +136,7 @@ namespace WindowsGSM.Functions
         {
             if (_serverGame == GameServer.DAYZ.FullName)
             {
-                string modPath = ServerPath.GetServersConfigs(_serverId, "DayZActivatedMods.cfg");
+                string modPath = ServerPath.GetServersConfigs(_serverId, Workshop.WorkshopModStore.ClientModsFile);
                 string text = string.Join("\n", rItems.ToArray());
                 File.WriteAllText(modPath, text);
                 return true;
@@ -143,7 +168,7 @@ namespace WindowsGSM.Functions
         {
             if (_serverGame == GameServer.DAYZ.FullName)
             {
-                string modPath = ServerPath.GetServersConfigs(_serverId, "DayZActivatedMods.cfg");
+                string modPath = ServerPath.GetServersConfigs(_serverId, Workshop.WorkshopModStore.ClientModsFile);
                 string text = string.Join("\n", rItems.ToArray());
                 File.WriteAllText(modPath, text);
                 return true;

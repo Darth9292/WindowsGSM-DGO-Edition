@@ -91,18 +91,43 @@ namespace WindowsGSM.GameServer
             param += string.IsNullOrEmpty(_serverData.ServerIP) ? string.Empty : $" -ip={_serverData.ServerIP}";
             param += string.IsNullOrEmpty(_serverData.ServerPort) ? string.Empty : $" -port={_serverData.ServerPort}";
 
-            string modPath = Functions.ServerPath.GetServersConfigs(_serverData.ServerID, "DayZActivatedMods.cfg");
+            string modPath = Functions.ServerPath.GetServersConfigs(_serverData.ServerID, Functions.Workshop.WorkshopModStore.ClientModsFile);
             if (File.Exists(modPath))
             {
                 string modParam = string.Empty;
                 foreach (string modName in File.ReadLines(modPath))
                 {
+                    if (string.IsNullOrWhiteSpace(modName))
+                    {
+                        continue;
+                    }
+
                     modParam += $"{modName.Trim()};";
                 }
 
                 if (!string.IsNullOrWhiteSpace(modParam))
                 {
                     param += $" \"-mod={modParam}\"";
+                }
+            }
+
+            string serverModPath = Functions.ServerPath.GetServersConfigs(_serverData.ServerID, Functions.Workshop.WorkshopModStore.ServerModsFile);
+            if (File.Exists(serverModPath))
+            {
+                string modParam = string.Empty;
+                foreach (string modName in File.ReadLines(serverModPath))
+                {
+                    if (string.IsNullOrWhiteSpace(modName))
+                    {
+                        continue;
+                    }
+
+                    modParam += $"{modName.Trim()};";
+                }
+
+                if (!string.IsNullOrWhiteSpace(modParam))
+                {
+                    param += $" \"-serverMod={modParam}\"";
                 }
             }
 

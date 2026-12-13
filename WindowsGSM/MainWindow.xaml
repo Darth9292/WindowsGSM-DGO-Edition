@@ -7,7 +7,7 @@
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"          
         xmlns:lvc="clr-namespace:LiveCharts.Wpf;assembly=LiveCharts.Wpf"
         mc:Ignorable="d"
-        Title="WindowsGSM" 
+        Title="WindowsGSM DGO Edition" 
         Height="650" 
         Width="1000" 
         Icon="Images\WindowsGSM-Icon-Border.ico"
@@ -327,7 +327,9 @@
                                     <Button x:Name="button_DiscordBotInvite" DockPanel.Dock="Right" HorizontalAlignment="Right" Content="Invite" Width="75" Height="23" Click="Button_DiscordBotInvite_Click" IsEnabled="False"/>
                                 </DockPanel>
                                 <Label Content="Available commands:" DockPanel.Dock="Top"/>
-                                <Label x:Name="label_DiscordBotCommands" Content="" FontFamily="Consolas" DockPanel.Dock="Top"/>
+                                <ScrollViewer DockPanel.Dock="Top" Height="180" MaxWidth="480" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4">
+                                    <TextBlock x:Name="label_DiscordBotCommands" FontFamily="Consolas" TextWrapping="Wrap" Margin="6,4"/>
+                                </ScrollViewer>
                             </DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="5,10,0,0">
                                 <mah:ToggleSwitch DockPanel.Dock="Left" VerticalAlignment="Center" x:Name="switch_DiscordBot" Header="Enable" Style="{StaticResource MahApps.Styles.ToggleSwitch}" Width="140" Toggled="Switch_DiscordBot_Toggled"/>
@@ -612,6 +614,8 @@
                         </MenuItem>
                     </MenuItem>
                     <MenuItem Header="Tools" Height="30">
+                        <MenuItem Header="Mod Manager" Click="Tools_ModManager_Click"/>
+                        <MenuItem Header="DayZ Tools" Click="Tools_DayZTools_Click"/>
                         <MenuItem Header="Global Server List Check" Click="Tools_GlobalServerListCheck_Click"/>
                         <MenuItem Header="Install Addons">
                             <MenuItem Header="AMX Mod X + MetaMod-P" Click="Tool_InstallAMXModXMetamodP_Click">

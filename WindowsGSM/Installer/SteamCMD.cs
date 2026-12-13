@@ -452,6 +452,127 @@ namespace WindowsGSM.Installer
             return matches[0].Groups[1].Value;
         }
 
+        public async Task<Process> StartWorkshopDownload(string workshopAppId, string workshopFileId, bool loginAnonymous, Action<string> onLine)
+        {
+            if (string.IsNullOrWhiteSpace(workshopAppId) || string.IsNullOrWhiteSpace(workshopFileId)
+                || !Regex.IsMatch(workshopAppId, @"^\d+$") || !Regex.IsMatch(workshopFileId, @"^\d+$"))
+            {
+                Error = "Workshop id is not a number";
+                return null;
+            }
+
+            string exePath = Path.Combine(_installPath, _exeFile);
+            if (!File.Exists(exePath) && !await Download())
+            {
+                Error = $"Fail to download {_exeFile}";
+                return null;
+            }
+
+            string login;
+            if (loginAnonymous)
+            {
+                login = "+login anonymous";
+            }
+            else
+            {
+                var account = ReadAccountSafe();
+                if (string.IsNullOrWhiteSpace(account.Item1) || string.IsNullOrWhiteSpace(account.Item2))
+                {
+                    Error = "Steam account is not set";
+                    return null;
+                }
+
+                login = $"+login \"{account.Item1}\" \"{account.Item2}\"";
+            }
+
+            var firewall = new WindowsFirewall(_exeFile, exePath);
+            if (!await firewall.IsRuleExist())
+            {
+                await firewall.AddRule();
+            }
+
+            var process = new Process
+            {
+                StartInfo =
+                {
+                    WorkingDirectory = _installPath,
+                    FileName = exePath,
+                    Arguments = $"{login} +workshop_download_item {workshopAppId} {workshopFileId} +quit",
+                    WindowStyle = ProcessWindowStyle.Minimized,
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8
+                },
+                EnableRaisingEvents = true
+            };
+
+            process.OutputDataReceived += (sender, args) =>
+            {
+                if (args.Data != null && onLine != null)
+                {
+                    onLine(args.Data);
+                }
+            };
+            process.ErrorDataReceived += (sender, args) =>
+            {
+                if (args.Data != null && onLine != null)
+                {
+                    onLine(args.Data);
+                }
+            };
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            return process;
+        }
+
+        public static string WorkshopContentDirectory(string workshopAppId, string workshopFileId)
+        {
+            return Path.Combine(_installPath, "steamapps", "workshop", "content", workshopAppId, workshopFileId);
+        }
+
+        private static Tuple<string, string> ReadAccountSafe()
+        {
+            if (!File.Exists(_userDataPath))
+            {
+                return Tuple.Create<string, string>(null, null);
+            }
+
+            string username = null;
+            string password = null;
+            foreach (string raw in File.ReadAllLines(_userDataPath))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("//"))
+                {
+                    continue;
+                }
+
+                int split = line.IndexOf('=');
+                if (split <= 0)
+                {
+                    continue;
+                }
+
+                string key = line.Substring(0, split).Trim();
+                string value = line.Substring(split + 1).Trim().Trim('"');
+                if (key == "steamUser")
+                {
+                    username = value;
+                }
+                else if (key == "steamPass")
+                {
+                    password = value;
+                }
+            }
+
+            return Tuple.Create(username, password);
+        }
+
         public void CreateUserDataTxtIfNotExist()
         {
             if (!File.Exists(_userDataPath))

@@ -372,6 +372,23 @@
     <Compile Include="Functions\PluginManagement.cs" />
     <Compile Include="Functions\ProcessManagement.cs" />
     <Compile Include="Functions\ServerAddon.cs" />
+    <Compile Include="Functions\Workshop\SteamWorkshopClient.cs" />
+    <Compile Include="Functions\Workshop\WorkshopCatalog.cs" />
+    <Compile Include="Functions\Workshop\WorkshopInstaller.cs" />
+    <Compile Include="Functions\Workshop\WorkshopModStore.cs" />
+    <Compile Include="Functions\Workshop\ModProfiles.cs" />
+    <Compile Include="Functions\Workshop\WorkshopMaintenance.cs" />
+    <Compile Include="Functions\DayZ\BattlEyeRCon.cs" />
+    <Compile Include="Functions\DayZ\DayZBanList.cs" />
+    <Compile Include="Functions\DayZ\DayZChatRelay.cs" />
+    <Compile Include="Functions\DayZ\DayZConfigFile.cs" />
+    <Compile Include="Functions\DayZ\DayZCrashSummary.cs" />
+    <Compile Include="Functions\DayZ\DayZLaunchLine.cs" />
+    <Compile Include="Functions\DayZ\DayZPreflight.cs" />
+    <Compile Include="Functions\DayZ\DayZRcon.cs" />
+    <Compile Include="Functions\DayZ\DayZSettingCatalog.cs" />
+    <Compile Include="Functions\DayZ\ServerToolsOptions.cs" />
+    <Compile Include="DiscordBot\ServerToolsCommands.cs" />
     <Compile Include="Functions\ServerCache.cs" />
     <Compile Include="Functions\ServerConsole.cs" />
     <Compile Include="Functions\SystemMetrics.cs" />
@@ -437,6 +454,14 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="ModManagerWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="DayZToolsWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -460,6 +485,14 @@
     <Compile Include="Installer\SteamCMD.cs" />
     <Compile Include="MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="ModManagerWindow.xaml.cs">
+      <DependentUpon>ModManagerWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DayZToolsWindow.xaml.cs">
+      <DependentUpon>DayZToolsWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>

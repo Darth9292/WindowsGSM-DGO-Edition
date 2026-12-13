@@ -17,6 +17,52 @@ namespace WindowsGSM.DiscordBot
         {
             _client = client;
             _client.MessageReceived += CommandReceivedAsync;
+            WindowsGSM.Functions.DayZ.DayZChatRelay.PostToChannel = PostChatAsync;
+        }
+
+        private async Task PostChatAsync(ulong channelId, string text)
+        {
+            IMessageChannel channel = _client.GetChannel(channelId) as IMessageChannel;
+            if (channel == null)
+            {
+                channel = await _client.Rest.GetChannelAsync(channelId) as IMessageChannel;
+            }
+
+            if (channel == null)
+            {
+                return;
+            }
+
+            await channel.SendMessageAsync(text);
+        }
+
+        private static bool IsWgsmCommand(string content, string prefix)
+        {
+            if (string.IsNullOrEmpty(content))
+            {
+                return false;
+            }
+
+            string head = (prefix ?? string.Empty) + "wgsm";
+            return content == head || content.StartsWith(head + " ", StringComparison.Ordinal);
+        }
+
+        private static string CleanMentions(SocketMessage message)
+        {
+            string text = message.Content ?? string.Empty;
+            var userMessage = message as SocketUserMessage;
+            if (userMessage == null)
+            {
+                return text;
+            }
+
+            foreach (SocketUser user in userMessage.MentionedUsers)
+            {
+                text = text.Replace("<@" + user.Id + ">", "@" + user.Username);
+                text = text.Replace("<@!" + user.Id + ">", "@" + user.Username);
+            }
+
+            return text;
         }
 
         private async Task CommandReceivedAsync(SocketMessage message)
@@ -24,14 +70,30 @@ namespace WindowsGSM.DiscordBot
             // The bot should never respond to itself.
             if (message.Author.Id == _client.CurrentUser.Id) { return; }
 
-            // Return if the author is not admin
             List<string> adminIds = Configs.GetBotAdminIds();
-            if (!adminIds.Contains(message.Author.Id.ToString())) { return; }
+            bool isAdmin = adminIds.Contains(message.Author.Id.ToString());
+            string prefix = Configs.GetBotPrefix();
+            bool command = IsWgsmCommand(message.Content, prefix);
+            if (!message.Author.IsBot && !(isAdmin && command))
+            {
+                string name = message.Author.Username;
+                var guildUser = message.Author as SocketGuildUser;
+                if (guildUser != null && !string.IsNullOrWhiteSpace(guildUser.Nickname))
+                {
+                    name = guildUser.Nickname;
+                }
+
+                if (await WindowsGSM.Functions.DayZ.DayZChatRelay.TryFromDiscord(message.Channel.Id, name, CleanMentions(message)))
+                {
+                    return;
+                }
+            }
+
+            if (!isAdmin) { return; }
 
             // Return if the message is not WindowsGSM prefix
-            var prefix = Configs.GetBotPrefix();
             var commandLen = prefix.Length + 4;
-            if (message.Content.Length < commandLen) { return; }
+            if (message.Content == null || message.Content.Length < commandLen) { return; }
             if (message.Content.Length == commandLen && message.Content == $"{prefix}wgsm")
             {
                 await SendHelpEmbed(message);
@@ -40,54 +102,76 @@ namespace WindowsGSM.DiscordBot
 
             if (message.Content.Length >= commandLen + 1 && message.Content.Substring(0, commandLen + 1) == $"{prefix}wgsm ")
             {
-                // Remote Actions
-                string[] args = message.Content.Split(new[] { ' ' }, 2);
-                string[] splits = args[1].Split(' ');
-
-                switch (splits[0])
+                string body = message.Content.Substring(commandLen + 1).Trim();
+                if (body.Length == 0)
                 {
-                    case "start":
-                    case "stop":
-                    case "restart":
-                    case "send":
-                    case "list":
-                    case "check":
-                    case "backup":
-                    case "update":
-                    case "stats":
-                        List<string> serverIds = Configs.GetServerIdsByAdminId(message.Author.Id.ToString());
-                        if (splits[0] == "check")
-                        {
-                            await message.Channel.SendMessageAsync(
-                                serverIds.Contains("0") ?
-                                "You have full permission.\nCommands: `check`, `list`, `start`, `stop`, `restart`, `send`, `backup`, `update`, `stats`" :
-                                $"You have permission on servers (`{string.Join(",", serverIds.ToArray())}`)\nCommands: `check`, `start`, `stop`, `restart`, `send`, `backup`, `update`, `stats`");
-                            break;
-                        }
+                    await SendHelpEmbed(message);
+                    return;
+                }
 
-                        if (splits[0] == "list" && serverIds.Contains("0"))
-                        {
-                            await Action_List(message);
-                        }
-                        else if (splits[0] != "list" && (serverIds.Contains("0") || serverIds.Contains(splits[1])))
-                        {
-                            switch (splits[0])
-                            {
-                                case "start": await Action_Start(message, args[1]); break;
-                                case "stop": await Action_Stop(message, args[1]); break;
-                                case "restart": await Action_Restart(message, args[1]); break;
-                                case "send": await Action_SendCommand(message, args[1]); break;
-                                case "backup": await Action_Backup(message, args[1]); break;
-                                case "update": await Action_Update(message, args[1]); break;
-                                case "stats": await Action_Stats(message); break;
-                            }
-                        }
-                        else
-                        {
-                            await message.Channel.SendMessageAsync("You don't have permission to access.");
-                        }
-                        break;
-                    default: await SendHelpEmbed(message); break;
+                int splitAt = body.IndexOf(' ');
+                string verb = (splitAt < 0 ? body : body.Substring(0, splitAt)).ToLowerInvariant();
+                string after = splitAt < 0 ? string.Empty : body.Substring(splitAt + 1).Trim();
+                List<string> serverIds = Configs.GetServerIdsByAdminId(message.Author.Id.ToString());
+                if (verb == "check")
+                {
+                    await message.Channel.SendMessageAsync(serverIds.Contains("0")
+                        ? "You have full permission. Send `" + prefix + "wgsm` for the command list."
+                        : "You have permission on servers (`" + string.Join(",", serverIds.ToArray()) + "`). Send `" + prefix + "wgsm` for the command list.");
+                    return;
+                }
+
+                if (verb == "stats")
+                {
+                    await Action_Stats(message);
+                    return;
+                }
+
+                if (verb == "list")
+                {
+                    if (serverIds.Contains("0"))
+                    {
+                        await Action_List(message);
+                    }
+                    else
+                    {
+                        await message.Channel.SendMessageAsync("You don't have permission to access.");
+                    }
+
+                    return;
+                }
+
+                if (!IsServerCommand(verb))
+                {
+                    await SendHelpEmbed(message);
+                    return;
+                }
+
+                int idSplit = after.IndexOf(' ');
+                string serverId = idSplit < 0 ? after : after.Substring(0, idSplit);
+                string payload = idSplit < 0 ? string.Empty : after.Substring(idSplit + 1).Trim();
+                int parsedId;
+                if (!int.TryParse(serverId, out parsedId))
+                {
+                    await message.Channel.SendMessageAsync(Usage(prefix, verb));
+                    return;
+                }
+
+                if (!serverIds.Contains("0") && !serverIds.Contains(serverId))
+                {
+                    await message.Channel.SendMessageAsync("You don't have permission to access.");
+                    return;
+                }
+
+                switch (verb)
+                {
+                    case "start": await Action_Start(message, body); break;
+                    case "stop": await Action_Stop(message, body); break;
+                    case "restart": await Action_Restart(message, body); break;
+                    case "send": await Action_SendCommand(message, body); break;
+                    case "backup": await Action_Backup(message, body); break;
+                    case "update": await Action_Update(message, body); break;
+                    default: await ServerToolsCommands.Run(message, verb, serverId, payload); break;
                 }
             }
         }
@@ -247,8 +331,20 @@ namespace WindowsGSM.DiscordBot
                         if (serverStatus == MainWindow.ServerStatus.Started)
                         {
                             string sendCommand = command.Substring(args[1].Length + 6);
-                            bool sent = await WindowsGSM.SendCommandById(args[1], sendCommand, message.Author.Id.ToString(), message.Author.Username);
-                            await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) {(sent ? "Command sent" : "Fail to send command")}. | `{sendCommand}`");
+                            string reply = await WindowsGSM.SendCommandById(args[1], sendCommand, message.Author.Id.ToString(), message.Author.Username);
+                            if (string.IsNullOrEmpty(reply))
+                            {
+                                await message.Channel.SendMessageAsync($"Server (ID: {args[1]}) Command sent. | `{sendCommand}`");
+                            }
+                            else
+                            {
+                                if (reply.Length > 1800)
+                                {
+                                    reply = reply.Substring(0, 1800);
+                                }
+
+                                await message.Channel.SendMessageAsync(reply);
+                            }
                         }
                         else
                         {
@@ -372,10 +468,111 @@ namespace WindowsGSM.DiscordBot
             };
 
             string prefix = Configs.GetBotPrefix();
-            embed.AddField("Command", $"{prefix}wgsm check\n{prefix}wgsm list\n{prefix}wgsm start <SERVERID>\n{prefix}wgsm stop <SERVERID>\n{prefix}wgsm restart <SERVERID>\n{prefix}wgsm update <SERVERID>\n{prefix}wgsm send <SERVERID> <COMMAND>\n{prefix}wgsm backup <SERVERID>\n{prefix}wgsm stats", inline: true);
-            embed.AddField("Usage", "Check permission\nPrint server list with id, status and name\nStart a server remotely by serverId\nStop a server remotely by serverId\nRestart a server remotely by serverId\nSend a command to server console\nBackup a server remotely by serverId\nUpdate a server remotely by serverId", inline: true);
-
+            embed.AddField("Command", $"{prefix}wgsm check\n{prefix}wgsm list\n{prefix}wgsm start <server id>\n{prefix}wgsm stop <server id>\n{prefix}wgsm restart <server id>\n{prefix}wgsm update <server id>\n{prefix}wgsm send <server id> <command>\n{prefix}wgsm backup <server id>\n{prefix}wgsm stats", inline: true);
+            embed.AddField("Usage", "Check which servers you can control\nPrint the server list\nStart a stopped server\nStop a running server. DayZ is asked to save first\nRestart a running server\nUpdate the game server files\nSend a console line. On DayZ this is BattlEye RCon and the reply comes back\nBack up a stopped server\nCPU, memory, and disk on this machine", inline: true);
             await message.Channel.SendMessageAsync(embed: embed.Build());
+
+            var tools = new EmbedBuilder { Title = "Server tools", Color = Color.Teal };
+            tools.AddField("Command", $"{prefix}wgsm status <server id>\n{prefix}wgsm players <server id>\n{prefix}wgsm mods <server id>\n{prefix}wgsm modcheck <server id>\n{prefix}wgsm modupdate <server id>\n{prefix}wgsm preflight <server id>\n{prefix}wgsm crash <server id>\n{prefix}wgsm bans <server id>\n{prefix}wgsm ban <server id> <steam64> <reason>\n{prefix}wgsm unban <server id> <steam64>\n{prefix}wgsm profiles <server id>\n{prefix}wgsm profile <server id> save|apply|delete <name>", inline: true);
+            tools.AddField("Usage", "Query name, map, and player count\nOn DayZ, BattlEye numbers for kick and ban. Otherwise names from the query port\nEnabled mods, in load order\nMods with a newer Steam version\nBack up, then update those mods. Server must be stopped\nDayZ start check\nNewest DayZ crash log, in one sentence\nDayZ ban.txt\nAdd a DayZ ban. It applies on the next connection\nRemove a DayZ ban\nList mod load-order profiles\nSave, apply, or delete a load-order profile", inline: true);
+            await message.Channel.SendMessageAsync(embed: tools.Build());
+
+            var rcon = new EmbedBuilder { Title = "DayZ RCon", Color = Color.Teal };
+            rcon.AddField("Command", $"{prefix}wgsm rcon <server id> <command>\n{prefix}wgsm kick <server id> <player#> [reason]\n{prefix}wgsm beban <server id> <player#> <minutes> [reason]\n{prefix}wgsm addban <server id> <guid or ip> <minutes> [reason]\n{prefix}wgsm bebans <server id>\n{prefix}wgsm beunban <server id> <ban#>\n{prefix}wgsm lock <server id>\n{prefix}wgsm unlock <server id>\n{prefix}wgsm sayto <server id> <-1 or player#> <message>", inline: true);
+            rcon.AddField("Usage", "Any BattlEye command. The reply is posted back. #restart restarts the server, #kick kicks, and maxping 200 kicks anyone with a higher ping\nKick someone who is online\nBan who is online. 0 minutes is permanent\nBan a GUID or IP that is offline\nList BattlEye bans\nRemove a BattlEye ban by its number\nStop new players joining\nLet new players join\nMessage everyone, or one player", inline: true);
+            await message.Channel.SendMessageAsync(embed: rcon.Build());
+        }
+
+        private static bool IsServerCommand(string verb)
+        {
+            switch (verb)
+            {
+                case "start":
+                case "stop":
+                case "restart":
+                case "send":
+                case "backup":
+                case "update":
+                case "status":
+                case "players":
+                case "mods":
+                case "modcheck":
+                case "modupdate":
+                case "preflight":
+                case "crash":
+                case "bans":
+                case "ban":
+                case "unban":
+                case "profiles":
+                case "profile":
+                case "rcon":
+                case "kick":
+                case "beban":
+                case "addban":
+                case "bebans":
+                case "beunban":
+                case "lock":
+                case "unlock":
+                case "sayto":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static string Usage(string prefix, string verb)
+        {
+            if (verb == "send")
+            {
+                return "Usage: " + prefix + "wgsm send <server id> <command>";
+            }
+
+            if (verb == "ban")
+            {
+                return "Usage: " + prefix + "wgsm ban <server id> <steam64> [reason]";
+            }
+
+            if (verb == "unban")
+            {
+                return "Usage: " + prefix + "wgsm unban <server id> <steam64>";
+            }
+
+            if (verb == "profile")
+            {
+                return "Usage: " + prefix + "wgsm profile <server id> save|apply|delete <name>";
+            }
+
+            if (verb == "rcon")
+            {
+                return "Usage: " + prefix + "wgsm rcon <server id> <command>";
+            }
+
+            if (verb == "kick")
+            {
+                return "Usage: " + prefix + "wgsm kick <server id> <player#> [reason]";
+            }
+
+            if (verb == "beban")
+            {
+                return "Usage: " + prefix + "wgsm beban <server id> <player#> <minutes> [reason]";
+            }
+
+            if (verb == "addban")
+            {
+                return "Usage: " + prefix + "wgsm addban <server id> <guid or ip> <minutes> [reason]";
+            }
+
+            if (verb == "beunban")
+            {
+                return "Usage: " + prefix + "wgsm beunban <server id> <ban#>";
+            }
+
+            if (verb == "sayto")
+            {
+                return "Usage: " + prefix + "wgsm sayto <server id> <-1 or player#> <message>";
+            }
+
+            return "Usage: " + prefix + "wgsm " + verb + " <server id>";
         }
 
         private string GetProgressBar(double progress)

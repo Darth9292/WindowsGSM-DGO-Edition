@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using WindowsGSM.Functions.Workshop;
+
+namespace WindowsGSM.Functions.DayZ
+{
+    public sealed class DayZCheck
+    {
+        public bool Problem;
+        public string Text;
+    }
+
+    public static class DayZPreflight
+    {
+        public static List<DayZCheck> Check(string serverId, IEnumerable<string> otherGamePorts)
+        {
+            var results = new List<DayZCheck>();
+            string root = ServerPath.GetServersServerFiles(serverId);
+            string cfg = DayZConfigFile.PathFor(serverId);
+            DayZConfigDocument doc = File.Exists(cfg) ? DayZConfigFile.Load(serverId) : null;
+            var config = new ServerConfig(serverId);
+            DayZLaunchState launch = DayZLaunchLine.Read(config.ServerParam);
+
+            if (doc == null)
+            {
+                results.Add(Problem("serverDZ.cfg is missing, so the server will start on engine defaults."));
+            }
+            else if (!doc.Values.ContainsKey("hostname") || string.IsNullOrWhiteSpace(doc.Values["hostname"]))
+            {
+                results.Add(Problem("hostname is empty, so the server browser shows a blank name."));
+            }
+
+            if (doc != null && (!doc.Values.ContainsKey("passwordAdmin") || string.IsNullOrWhiteSpace(doc.Values["passwordAdmin"])))
+            {
+                results.Add(Note("passwordAdmin is empty. Anyone who opens the console can use admin commands."));
+            }
+
+            if (!launch.ConfigWasPresent)
+            {
+                results.Add(Problem("-config is missing from the launch line, so serverDZ.cfg is ignored."));
+            }
+
+            int gamePort = ParsePort(config.ServerPort);
+            int queryPort = ParsePort(config.ServerQueryPort);
+            if (gamePort > 0 && gamePort == queryPort)
+            {
+                results.Add(Problem("The game port and the query port are both " + gamePort + ". They must be different or the server will not show in the browser."));
+            }
+
+            if (doc != null && doc.Values.ContainsKey("steamQueryPort") && int.TryParse(doc.Values["steamQueryPort"], out int cfgQuery) && cfgQuery != queryPort)
+            {
+                results.Add(Note("steamQueryPort in serverDZ.cfg is " + cfgQuery + " but WindowsGSM queries port " + queryPort + ". The player count will be wrong until they match."));
+            }
+
+            if (otherGamePorts != null)
+            {
+                foreach (string other in otherGamePorts)
+                {
+                    if (int.TryParse(other, out int otherPort) && otherPort == gamePort)
+                    {
+                        results.Add(Problem("Another server on this machine already uses game port " + gamePort + "."));
+                        break;
+                    }
+                }
+            }
+
+            if (doc != null && doc.Values.ContainsKey("verifySignatures") && doc.Values["verifySignatures"] != "2")
+            {
+                results.Add(Problem("verifySignatures is " + doc.Values["verifySignatures"] + ". Only 2 is valid, and anything else can refuse clients."));
+            }
+
+            string exe = Path.Combine(root, "DayZServer_x64.exe");
+            if (!File.Exists(exe))
+            {
+                results.Add(Problem("DayZServer_x64.exe is missing from the server folder."));
+            }
+
+            string template = doc?.MissionTemplate;
+            if (!string.IsNullOrWhiteSpace(template))
+            {
+                string mission = Path.Combine(root, "mpmissions", template);
+                if (!Directory.Exists(mission))
+                {
+                    results.Add(Problem("Mission template \"" + template + "\" has no folder in mpmissions, so the world will not load."));
+                }
+            }
+
+            CheckMods(serverId, root, results);
+
+            if (results.Count == 0)
+            {
+                results.Add(Note("Nothing looks wrong. The server can still fail for reasons this check cannot see, such as a mod that needs a newer game build."));
+            }
+
+            return results;
+        }
+
+        private static void CheckMods(string serverId, string root, List<DayZCheck> results)
+        {
+            string configDir = ServerPath.GetServersConfigs(serverId);
+            List<string> client = ReadNames(Path.Combine(configDir, WorkshopModStore.ClientModsFile));
+            List<string> server = ReadNames(Path.Combine(configDir, WorkshopModStore.ServerModsFile));
+            foreach (string folder in client)
+            {
+                if (server.Any(name => string.Equals(name, folder, StringComparison.OrdinalIgnoreCase)))
+                {
+                    results.Add(Problem(folder + " is in both the client list and the server-only list. It should be in one."));
+                }
+            }
+
+            var enabled = new List<string>();
+            foreach (string folder in client.Concat(server))
+            {
+                if (!enabled.Any(name => string.Equals(name, folder, StringComparison.OrdinalIgnoreCase)))
+                {
+                    enabled.Add(folder);
+                }
+            }
+
+            foreach (string folder in enabled)
+            {
+                if (folder.IndexOfAny(new[] { '/', '\\', ':' }) >= 0)
+                {
+                    results.Add(Problem(folder + " is not a mod folder name."));
+                    continue;
+                }
+
+                string path = Path.Combine(root, folder);
+                if (!Directory.Exists(path))
+                {
+                    results.Add(Problem(folder + " is enabled but the folder is missing."));
+                    continue;
+                }
+
+                bool hasKey = false;
+                try
+                {
+                    hasKey = Directory.EnumerateFiles(path, "*.bikey", SearchOption.AllDirectories).Any();
+                }
+                catch (IOException)
+                {
+                    hasKey = false;
+                }
+
+                if (!hasKey)
+                {
+                    results.Add(Note(folder + " has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files."));
+                }
+            }
+        }
+
+        private static List<string> ReadNames(string path)
+        {
+            var names = new List<string>();
+            if (!File.Exists(path))
+            {
+                return names;
+            }
+
+            foreach (string line in File.ReadLines(path))
+            {
+                string name = line.Trim();
+                if (name.Length > 0 && !name.StartsWith("//"))
+                {
+                    names.Add(name);
+                }
+            }
+
+            return names;
+        }
+
+        private static int ParsePort(string value)
+        {
+            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int port) ? port : 0;
+        }
+
+        private static DayZCheck Problem(string text)
+        {
+            return new DayZCheck { Problem = true, Text = text };
+        }
+
+        private static DayZCheck Note(string text)
+        {
+            return new DayZCheck { Problem = false, Text = text };
+        }
+    }
+}

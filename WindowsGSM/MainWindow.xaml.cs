@@ -147,7 +147,8 @@ namespace WindowsGSM
             DiscordWebhook.SendErrorLog();
 
             InitializeComponent();
-            Title = $"WindowsGSM {WGSM_VERSION}";
+            Functions.DayZ.DayZChatRelay.RestartServer = RestartFromRcon;
+            Title = $"WindowsGSM DGO Edition {WGSM_VERSION}";
 
             //Close SplashScreen
             splashScreen.Close(new TimeSpan(0, 0, 1));
@@ -1047,7 +1048,11 @@ namespace WindowsGSM
                     default: button_Kill.IsEnabled = false; break;
                 }
 
-                button_ManageAddons.IsEnabled = ServerAddon.IsGameSupportManageAddons(row.Game);
+                bool workshopGame = Functions.Workshop.WorkshopCatalog.TryGet(row.Game, out _);
+                bool legacyAddons = ServerAddon.IsGameSupportManageAddons(row.Game);
+                bool modManagerButton = workshopGame && (row.Game == GameServer.DAYZ.FullName || !legacyAddons);
+                button_ManageAddons.Content = modManagerButton ? "MOD MANAGER" : "MANAGE ADDONS";
+                button_ManageAddons.IsEnabled = modManagerButton || legacyAddons;
                 if (GetServerMetadata(row.ID).ServerStatus == ServerStatus.Deleting || GetServerMetadata(row.ID).ServerStatus == ServerStatus.Restoring)
                 {
                     button_ManageAddons.IsEnabled = false;
@@ -1720,8 +1725,83 @@ namespace WindowsGSM
             var server = (ServerTable)ServerGrid.SelectedItem;
             if (server == null) { return; }
 
+            bool workshopGame = Functions.Workshop.WorkshopCatalog.TryGet(server.Game, out _);
+            bool legacyAddons = ServerAddon.IsGameSupportManageAddons(server.Game);
+            if (workshopGame && (server.Game == GameServer.DAYZ.FullName || !legacyAddons))
+            {
+                OpenModManager(server);
+                return;
+            }
+
             ListBox_ManageAddons_Refresh();
             ToggleMahappFlyout(MahAppFlyout_ManageAddons);
+        }
+
+        private void Tools_ModManager_Click(object sender, RoutedEventArgs e)
+        {
+            var server = (ServerTable)ServerGrid.SelectedItem;
+            if (server == null)
+            {
+                MessageBox.Show("Select a server first.", "Mod Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!Functions.Workshop.WorkshopCatalog.TryGet(server.Game, out _))
+            {
+                MessageBox.Show("Steam Workshop is not set up for " + server.Game + ".", "Mod Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            OpenModManager(server);
+        }
+
+        private void OpenModManager(ServerTable server)
+        {
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                var existing = window as ModManagerWindow;
+                if (existing != null && existing.ServerId == server.ID)
+                {
+                    existing.Activate();
+                    return;
+                }
+            }
+
+            bool stopped = GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped;
+            var dialog = new ModManagerWindow(server.ID, server.Name, server.Game, stopped)
+            {
+                Owner = this
+            };
+            dialog.Show();
+        }
+
+        private void Tools_DayZTools_Click(object sender, RoutedEventArgs e)
+        {
+            var server = (ServerTable)ServerGrid.SelectedItem;
+            if (server == null)
+            {
+                MessageBox.Show("Select a server first.", "DayZ Tools", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (server.Game != GameServer.DAYZ.FullName)
+            {
+                MessageBox.Show("DayZ Tools is for a DayZ server.", "DayZ Tools", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                var existing = window as DayZToolsWindow;
+                if (existing != null && existing.ServerId == server.ID)
+                {
+                    existing.Activate();
+                    return;
+                }
+            }
+
+            var tools = new DayZToolsWindow(server.ID, server.Name) { Owner = this };
+            tools.Show();
         }
         #endregion
 
@@ -1802,6 +1882,26 @@ namespace WindowsGSM
         {
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
             if (gameServer == null) { return null; }
+
+            if (server.Game == GameServer.DAYZ.FullName)
+            {
+                try
+                {
+                    foreach (Functions.DayZ.DayZCheck check in Functions.DayZ.DayZPreflight.Check(server.ID, OtherGamePorts(server.ID)))
+                    {
+                        if (check.Text.StartsWith("Nothing looks wrong"))
+                        {
+                            continue;
+                        }
+
+                        Log(server.ID, "[Check] " + check.Text);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log(server.ID, "[Check] The start check failed. " + ex.Message);
+                }
+            }
 
             //End All Running Process
             await EndAllRunningProcess(server.ID);
@@ -1910,6 +2010,8 @@ namespace WindowsGSM
 
             StartQuery(server);
 
+            StartDayZChat(server);
+
             if (MahAppSwitch_SendStatistics.IsOn)
             {
                 var analytics = new GoogleAnalytics();
@@ -1921,10 +2023,32 @@ namespace WindowsGSM
 
         private async Task<bool> Server_BeginStop(ServerTable server, Process p)
         {
+            if (server.Game == GameServer.DAYZ.FullName && p != null && !p.HasExited)
+            {
+                Functions.DayZ.RconCommandResult shutdown = await Functions.DayZ.DayZChatRelay.CommandAsync(server.ID, "#shutdown");
+                if (shutdown.Sent)
+                {
+                    Log(server.ID, "[RCon] " + shutdown.Text);
+                    Log(server.ID, "[RCon] Waiting for DayZ to save and exit.");
+                    for (int i = 0; i < 45 && !p.HasExited; i++)
+                    {
+                        await Task.Delay(1000);
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(shutdown.Text))
+                {
+                    Log(server.ID, "[RCon] " + shutdown.Text);
+                }
+            }
+
+            Functions.DayZ.DayZChatRelay.Stop(server.ID);
             _serverMetadata[int.Parse(server.ID)].Process = null;
 
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
-            await gameServer.Stop(p);
+            if (p != null && !p.HasExited)
+            {
+                await gameServer.Stop(p);
+            }
 
             for (int i = 0; i < 10; i++)
             {
@@ -2370,6 +2494,7 @@ namespace WindowsGSM
 
             await System.Windows.Application.Current.Dispatcher.Invoke(async () =>
             {
+                Functions.DayZ.DayZChatRelay.Stop(server.ID);
                 int serverId = int.Parse(server.ID);
 
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
@@ -2536,6 +2661,9 @@ namespace WindowsGSM
 
             //Save the process of game server
             Process p = GetServerMetadata(server.ID).Process;
+            bool warnedFive = false;
+            bool warnedOne = false;
+            DateTime? trackedRestart = null;
 
             while (p != null && !p.HasExited)
             {
@@ -2556,12 +2684,35 @@ namespace WindowsGSM
                 //Return if crontab expression is invalid
                 if (crontabTime == null) { continue; }
 
+                if (trackedRestart != crontabTime)
+                {
+                    trackedRestart = crontabTime;
+                    warnedFive = false;
+                    warnedOne = false;
+                }
+
+                TimeSpan remaining = crontabTime.Value - DateTime.Now;
+                if (remaining <= TimeSpan.FromMinutes(6) && remaining > TimeSpan.Zero && Functions.DayZ.ServerToolsOptions.Load(server.ID).RestartWarnings)
+                {
+                    if (!warnedFive && remaining <= TimeSpan.FromMinutes(5) && remaining > TimeSpan.FromMinutes(4))
+                    {
+                        warnedFive = true;
+                        await SendRestartWarning(server, "Restart in about 5 minutes");
+                    }
+
+                    if (!warnedOne && remaining <= TimeSpan.FromMinutes(1) && remaining > TimeSpan.FromSeconds(20))
+                    {
+                        warnedOne = true;
+                        await SendRestartWarning(server, "Restart in about 1 minute");
+                    }
+                }
+
                 //If now >= crontab time
                 if (DateTime.Compare(DateTime.Now, crontabTime ?? DateTime.Now) >= 0)
                 {
                     //Update the next crontab
-                    var currentRow = (ServerTable)ServerGrid.SelectedItem;
-                    if (currentRow.ID == server.ID)
+                    var currentRow = ServerGrid.SelectedItem as ServerTable;
+                    if (currentRow != null && currentRow.ID == server.ID)
                     {
                         textBox_nextcrontab.Text = CrontabSchedule.TryParse(GetServerMetadata(serverId).CrontabFormat)?.GetNextOccurrence(DateTime.Now).ToString("ddd, MM/dd/yyyy HH:mm:ss");
                     }
@@ -2582,6 +2733,17 @@ namespace WindowsGSM
                         SetServerStatus(server, "Restarting");
 
                         await Server_BeginStop(server, p);
+                        try
+                        {
+                            await UpdateWorkshopBeforeRestart(server);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log(server.ID, "[Mods] Update before restart failed. " + ex.Message);
+                        }
+
+                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
+                        SetServerStatus(server, "Restarting");
                         var gameServer = await Server_BeginStart(server);
                         if (gameServer == null) { return; }
 
@@ -2603,6 +2765,46 @@ namespace WindowsGSM
                     }
                 }
             }
+        }
+
+        private async Task SendRestartWarning(ServerTable server, string text)
+        {
+            Log(server.ID, "[Restart] " + text);
+            Functions.DayZ.DayZChatRelay.TrySay(server.ID, text);
+            ServerMetadata meta = GetServerMetadata(server.ID);
+            if (meta == null || string.IsNullOrWhiteSpace(meta.DiscordWebhook))
+            {
+                return;
+            }
+
+            var webhook = new DiscordWebhook(meta.DiscordWebhook, meta.DiscordMessage, g_DonorType);
+            await webhook.Send(server.ID, server.Game, text, server.Name, server.IP, server.Port);
+        }
+
+        private async Task UpdateWorkshopBeforeRestart(ServerTable server)
+        {
+            Functions.DayZ.ServerToolsOptions tools = Functions.DayZ.ServerToolsOptions.Load(server.ID);
+            if (!tools.UpdateModsBeforeRestart || !Functions.Workshop.WorkshopCatalog.TryGet(server.Game, out _))
+            {
+                return;
+            }
+
+            Log(server.ID, "Action: Update workshop mods before restart");
+            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+            SetServerStatus(server, "Stopped");
+            bool backedUp = await GameServer_Backup(server, " | Before scheduled mod update");
+            if (!backedUp)
+            {
+                Log(server.ID, "[Mods] Backup was skipped or failed. The mod update will still run.");
+            }
+
+            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
+            SetServerStatus(server, "Restarting");
+            string summary = await Functions.Workshop.WorkshopMaintenance.UpdateOutdatedAsync(
+                server.ID,
+                server.Game,
+                line => Log(server.ID, "[Mods] " + line));
+            Log(server.ID, "[Mods] " + summary);
         }
 
         private async void StartSendHeartBeat(ServerTable server)
@@ -2789,14 +2991,40 @@ namespace WindowsGSM
             textBox_wgsmlog.Clear();
         }
 
-        private void SendCommand(ServerTable server, string command)
+        private async void SendCommand(ServerTable server, string command)
         {
+            if (server.Game == GameServer.DAYZ.FullName)
+            {
+                await DispatchDayZRcon(server, command);
+                return;
+            }
+
             Process p = GetServerMetadata(server.ID).Process;
             if (p == null) { return; }
 
+            WriteConsoleLine(server, p, command);
+        }
+
+        private void WriteConsoleLine(ServerTable server, Process p, string command)
+        {
             textbox_servercommand.Focusable = false;
             _serverMetadata[int.Parse(server.ID)].ServerConsole.Input(p, command, GetServerMetadata(server.ID).MainWindow);
             textbox_servercommand.Focusable = true;
+        }
+
+        private async Task<string> DispatchDayZRcon(ServerTable server, string command)
+        {
+            string cleaned = Functions.DayZ.DayZRcon.Clean(command);
+            if (Functions.DayZ.DayZRcon.IsShutdown(cleaned))
+            {
+                await GameServer_Stop(server);
+                return "Shutting the server down so characters can save.";
+            }
+
+            Log(server.ID, "[RCon] > " + cleaned);
+            Functions.DayZ.RconCommandResult result = await Functions.DayZ.DayZChatRelay.CommandAsync(server.ID, cleaned);
+            Log(server.ID, "[RCon] " + Functions.DayZ.DayZRcon.Clip(result.Text, 500));
+            return result.Text;
         }
 
         private static bool IsValidIPAddress(string ip)
@@ -3686,7 +3914,7 @@ namespace WindowsGSM
                 button_DiscordBotPrefixEdit.Content = "Edit";
                 textBox_DiscordBotPrefix.IsEnabled = false;
                 DiscordBot.Configs.SetBotPrefix(textBox_DiscordBotPrefix.Text);
-                label_DiscordBotCommands.Content = DiscordBot.Configs.GetCommandsList();
+                label_DiscordBotCommands.Text = DiscordBot.Configs.GetCommandsList();
             }
         }
 
@@ -3890,14 +4118,62 @@ namespace WindowsGSM
             return GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started;
         }
 
-        public async Task<bool> SendCommandById(string serverId, string command, string adminID, string adminName)
+        public async Task<string> SendCommandById(string serverId, string command, string adminID, string adminName)
         {
             var server = GetServerTableById(serverId);
-            if (server == null) { return false; }
+            if (server == null) { return null; }
 
             DiscordBotLog($"Discord: Receive SEND action | {adminName} ({adminID}) | {command}");
-            SendCommand(server, command);
-            return true;
+            if (server.Game == GameServer.DAYZ.FullName)
+            {
+                return await DispatchDayZRcon(server, command);
+            }
+
+            Process process = GetServerMetadata(server.ID).Process;
+            if (process == null) { return string.Empty; }
+
+            WriteConsoleLine(server, process, command);
+            return string.Empty;
+        }
+
+        private async Task<Functions.DayZ.RconCommandResult> RestartFromRcon(string serverId)
+        {
+            var server = GetServerTableById(serverId);
+            if (server == null || server.Game != GameServer.DAYZ.FullName)
+            {
+                return Functions.DayZ.RconCommandResult.NotSent("That server is not DayZ.");
+            }
+
+            if (GetServerStatus(serverId) != ServerStatus.Started)
+            {
+                return Functions.DayZ.RconCommandResult.NotSent("The server is " + GetServerStatus(serverId) + ", so it was not restarted.");
+            }
+
+            await GameServer_Restart(server);
+            string status = GetServerStatus(serverId).ToString();
+            return new Functions.DayZ.RconCommandResult
+            {
+                Sent = true,
+                Text = GetServerStatus(serverId) == ServerStatus.Started
+                    ? "Restarted. DayZ was asked to save, then the server started again."
+                    : "The restart did not finish. The server is " + status + "."
+            };
+        }
+
+        public async Task StopDayZFromTools(string serverId)
+        {
+            var server = GetServerTableById(serverId);
+            if (server == null || server.Game != GameServer.DAYZ.FullName)
+            {
+                return;
+            }
+
+            if (GetServerStatus(serverId) != ServerStatus.Started)
+            {
+                return;
+            }
+
+            await GameServer_Stop(server);
         }
 
         public async Task<bool> BackupServerById(string serverId, string adminID, string adminName)
@@ -3908,6 +4184,162 @@ namespace WindowsGSM
             DiscordBotLog($"Discord: Receive BACKUP action | {adminName} ({adminID})");
             await GameServer_Backup(server);
             return GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped;
+        }
+
+        public async Task<bool> BackupServerForTools(string serverId, string note)
+        {
+            var server = GetServerTableById(serverId);
+            if (server == null) { return false; }
+
+            return await GameServer_Backup(server, note);
+        }
+
+        public void ApplyEndpointFromConfig(string serverId)
+        {
+            var row = GetServerTableById(serverId);
+            if (row == null) { return; }
+
+            var config = new ServerConfig(serverId);
+            row.Port = config.ServerPort;
+            row.QueryPort = config.ServerQueryPort;
+            if (GetServerStatus(serverId) != ServerStatus.Started)
+            {
+                row.Maxplayers = config.ServerMaxPlayer;
+            }
+
+            ServerGrid.Items.Refresh();
+            var selected = ServerGrid.SelectedItem as ServerTable;
+            if (selected != null && selected.ID == serverId)
+            {
+                int port;
+                int queryPort;
+                int maxPlayers;
+                if (int.TryParse(config.ServerPort, out port))
+                {
+                    numericUpDown_EC_ServerPort.Value = port;
+                }
+
+                if (int.TryParse(config.ServerQueryPort, out queryPort))
+                {
+                    numericUpDown_EC_ServerQueryPort.Value = queryPort;
+                }
+
+                if (int.TryParse(config.ServerMaxPlayer, out maxPlayers))
+                {
+                    numericUpDown_EC_ServerMaxplayer.Value = maxPlayers;
+                }
+            }
+        }
+
+        public List<string> OtherGamePorts(string exceptId)
+        {
+            var ports = new List<string>();
+            for (int i = 0; i < ServerGrid.Items.Count; i++)
+            {
+                var row = (ServerTable)ServerGrid.Items[i];
+                if (row.ID != exceptId)
+                {
+                    ports.Add(row.Port);
+                }
+            }
+
+            return ports;
+        }
+
+        public Functions.DayZ.ServerSnapshot GetServerSnapshot(string serverId)
+        {
+            var row = GetServerTableById(serverId);
+            if (row == null) { return null; }
+
+            ServerStatus status = GetServerStatus(serverId);
+            return new Functions.DayZ.ServerSnapshot
+            {
+                Id = row.ID,
+                Name = row.Name,
+                Game = row.Game,
+                Status = status.ToString(),
+                Ip = row.IP,
+                Port = row.Port,
+                QueryPort = row.QueryPort,
+                MaxPlayers = row.Maxplayers,
+                Stopped = status == ServerStatus.Stopped,
+                Started = status == ServerStatus.Started
+            };
+        }
+
+        public string ChatChannelOwner(string channelId, string exceptServerId)
+        {
+            if (string.IsNullOrWhiteSpace(channelId))
+            {
+                return null;
+            }
+
+            for (int i = 0; i < ServerGrid.Items.Count; i++)
+            {
+                var row = (ServerTable)ServerGrid.Items[i];
+                if (row.ID == exceptServerId || row.Game != GameServer.DAYZ.FullName)
+                {
+                    continue;
+                }
+
+                Functions.DayZ.ServerToolsOptions options = Functions.DayZ.ServerToolsOptions.Load(row.ID);
+                if (options.ChatRelay && string.Equals(options.ChatChannelId, channelId, StringComparison.Ordinal))
+                {
+                    return row.Name;
+                }
+            }
+
+            return null;
+        }
+
+        public void RefreshDayZChat(string serverId)
+        {
+            var server = GetServerTableById(serverId);
+            if (server == null)
+            {
+                return;
+            }
+
+            ServerStatus status = GetServerStatus(serverId);
+            if (status == ServerStatus.Started || status == ServerStatus.Starting)
+            {
+                StartDayZChat(server);
+            }
+            else
+            {
+                Functions.DayZ.DayZChatRelay.Stop(serverId);
+            }
+        }
+
+        private void StartDayZChat(ServerTable server)
+        {
+            if (server.Game != GameServer.DAYZ.FullName)
+            {
+                return;
+            }
+
+            Functions.DayZ.ServerToolsOptions options = Functions.DayZ.ServerToolsOptions.Load(server.ID);
+            ulong channelId = 0;
+            if (options.ChatRelay)
+            {
+                ulong.TryParse(options.ChatChannelId, out channelId);
+            }
+
+            DayZChatRelayStart(server, channelId, server.ID);
+        }
+
+        private void DayZChatRelayStart(ServerTable server, ulong channelId, string serverId)
+        {
+            Functions.DayZ.DayZChatRelay.Start(
+                serverId,
+                server.Name,
+                channelId,
+                () =>
+                {
+                    ServerMetadata meta = GetServerMetadata(serverId);
+                    return meta != null && meta.Process != null && !meta.Process.HasExited;
+                },
+                line => Log(serverId, "[RCon] " + line));
         }
 
         public async Task<bool> UpdateServerById(string serverId, string adminID, string adminName)
@@ -3963,7 +4395,7 @@ namespace WindowsGSM
 
             if (HamburgerMenuControl.SelectedIndex == 2)
             {
-                label_DiscordBotCommands.Content = DiscordBot.Configs.GetCommandsList();
+                label_DiscordBotCommands.Text = DiscordBot.Configs.GetCommandsList();
                 button_DiscordBotPrefixEdit.Content = "Edit";
                 textBox_DiscordBotPrefix.IsEnabled = false;
                 textBox_DiscordBotPrefix.Text = DiscordBot.Configs.GetBotPrefix();

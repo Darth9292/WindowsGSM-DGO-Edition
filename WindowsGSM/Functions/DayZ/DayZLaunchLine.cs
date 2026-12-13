@@ -1,0 +1,123 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace WindowsGSM.Functions.DayZ
+{
+    public sealed class DayZLaunchState
+    {
+        public string Config = "serverDZ.cfg";
+        public bool ConfigWasPresent;
+        public string Profiles;
+        public string LimitFps;
+        public string CpuCount;
+        public string BePath;
+        public string Storage;
+        public bool DoLogs;
+        public bool AdminLog;
+        public bool NetLog;
+        public bool FreezeCheck;
+        public bool FilePatching;
+        public bool NoFilePatching;
+    }
+
+    public static class DayZLaunchLine
+    {
+        public static DayZLaunchState Read(string serverParam)
+        {
+            string param = serverParam ?? string.Empty;
+            return new DayZLaunchState
+            {
+                Config = Value(param, "config") ?? "serverDZ.cfg",
+                ConfigWasPresent = Value(param, "config") != null,
+                Profiles = Value(param, "profiles") ?? string.Empty,
+                LimitFps = Value(param, "limitFPS") ?? string.Empty,
+                CpuCount = Value(param, "cpuCount") ?? string.Empty,
+                BePath = Value(param, "BEpath") ?? string.Empty,
+                Storage = Value(param, "storage") ?? string.Empty,
+                DoLogs = HasFlag(param, "doLogs"),
+                AdminLog = HasFlag(param, "adminLog"),
+                NetLog = HasFlag(param, "netLog"),
+                FreezeCheck = HasFlag(param, "freezeCheck"),
+                FilePatching = HasFlag(param, "filePatching"),
+                NoFilePatching = HasFlag(param, "noFilePatching")
+            };
+        }
+
+        public static string Write(string serverParam, DayZLaunchState state)
+        {
+            string param = serverParam ?? string.Empty;
+            param = Regex.Replace(param, @"(?i)(?:^|\s)-(doLogs|adminLog|netLog|freezeCheck|filePatching|noFilePatching)(?=\s|$)", " ");
+            param = Regex.Replace(param, @"(?i)(?:^|\s)-(config|profiles|limitFPS|cpuCount|BEpath|storage|port)=(?:""[^""]*""|\S+)", " ");
+            param = Regex.Replace(param, @"\s+", " ").Trim();
+
+            var built = new StringBuilder(param);
+            AppendValue(built, "config", state.Config);
+            AppendValue(built, "profiles", state.Profiles);
+            AppendValue(built, "limitFPS", state.LimitFps);
+            AppendValue(built, "cpuCount", state.CpuCount);
+            AppendValue(built, "BEpath", state.BePath);
+            AppendValue(built, "storage", state.Storage);
+            AppendFlag(built, "doLogs", state.DoLogs);
+            AppendFlag(built, "adminLog", state.AdminLog);
+            AppendFlag(built, "netLog", state.NetLog);
+            AppendFlag(built, "freezeCheck", state.FreezeCheck);
+            AppendFlag(built, "filePatching", state.FilePatching);
+            AppendFlag(built, "noFilePatching", state.NoFilePatching);
+            return built.ToString().Trim();
+        }
+
+        public static string Value(string param, string name)
+        {
+            Match match = Regex.Match(param ?? string.Empty, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "=(?:\"([^\"]*)\"|(\\S+))");
+            if (!match.Success)
+            {
+                return null;
+            }
+
+            return match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+        }
+
+        private static bool HasFlag(string param, string name)
+        {
+            return Regex.IsMatch(param ?? string.Empty, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "(?=\\s|$)");
+        }
+
+        private static void AppendValue(StringBuilder built, string name, string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
+
+            if (built.Length > 0)
+            {
+                built.Append(' ');
+            }
+
+            built.Append('-').Append(name).Append('=');
+            if (value.IndexOf(' ') >= 0)
+            {
+                built.Append('"').Append(value).Append('"');
+            }
+            else
+            {
+                built.Append(value);
+            }
+        }
+
+        private static void AppendFlag(StringBuilder built, string name, bool enabled)
+        {
+            if (!enabled)
+            {
+                return;
+            }
+
+            if (built.Length > 0)
+            {
+                built.Append(' ');
+            }
+
+            built.Append('-').Append(name);
+        }
+    }
+}
