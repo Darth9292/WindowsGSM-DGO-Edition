@@ -125,129 +125,165 @@ This project is licensed under the MIT License - see the [LICENSE.md](https://gi
 
 # DGO Edition
 
-This fork is WindowsGSM DGO Edition, a custom version tuned mostly for DayZ server hosting. Servers, backups, plugins, and SteamCMD stay in the folder next to `WindowsGSM.exe`. Leave that program signed in on the server desktop. Disconnect a remote session instead of signing out, because signing out stops the app and the game servers it launched.
+WindowsGSM DGO Edition is our own build of WindowsGSM, mostly for running DayZ servers. The window title says **WindowsGSM DGO Edition**. Saved servers, backups, plugins, and the Steam login stay in the folder next to the program. Leave WindowsGSM signed in on the server desktop. If you connect with Remote Desktop, disconnect instead of signing out. Signing out closes WindowsGSM and the game servers it started.
 
-## Install over a copy you already have
+Several DayZ servers can run at the same time. Each one has its own mods, settings, and RCon connection.
 
-The first install uses the patcher, because a stock WindowsGSM still checks the original project for updates.
+## Updating a copy you already have
 
-1. Download `DGOPatcher.exe` from the [releases](https://github.com/Darth9292/WindowsGSM-DGO-Edition/releases) page.
-2. Run it and select the `WindowsGSM.exe` that is already installed.
-3. Close WindowsGSM when it asks. Game servers can keep running.
-4. The patcher replaces the program files in that folder. `servers`, `backups`, `plugins`, and `bin` (SteamCMD and the saved Steam login) stay put. The original program is saved once as `WindowsGSM.exe.stock`.
+The first time, a normal WindowsGSM still looks at the original project for updates, so use the patcher.
 
-After that, use **Help → Software Updates**. That check uses this repository. WindowsGSM closes, the patcher applies the new program, and WindowsGSM opens again. Game servers keep running. If a dialog is still offering the original WindowsGSM project, decline it.
+1. Download [DGOPatcher.exe](https://github.com/Darth9292/WindowsGSM-DGO-Edition/releases).
+2. Run it and choose the `WindowsGSM.exe` that is already installed.
+3. Close WindowsGSM when it asks. The game servers can keep running.
+4. It replaces the program in that folder. Your servers, backups, plugins, and Steam login stay where they are. The old program is saved once as `WindowsGSM.exe.stock`.
+
+After that, use **Help → Software Updates** inside WindowsGSM. It closes, updates, and opens again. The game servers keep running. If a window ever offers the original WindowsGSM project, decline it.
 
 ## Mod Manager
 
-Select a server, then open **Tools → Mod Manager**.
+Select a server, then open **Tools → Mod Manager**. This is where workshop mods are searched, installed, ordered, and updated.
 
-Workshop search, install, collections, and named profiles are available for DayZ, ARK: Survival Evolved, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to Die, Squad, Garry's Mod, Left 4 Dead 2, Team Fortress 2, Counter-Strike: Global Offensive, Counter-Strike: Source, Insurgency, Insurgency: Sandstorm, No More Room in Hell, Day of Defeat: Source, Half-Life 2: Deathmatch, and Mordhau.
+It works for DayZ, ARK, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to Die, Squad, Garry's Mod, and the usual Source games (Left 4 Dead 2, Team Fortress 2, Counter-Strike, Insurgency, and the rest of that family).
 
-* Search by name, workshop id, or a Steam workshop URL. Select a mod to read its description beside the list. Check the mods you want and choose **Install checked**, or double-click a mod to install that one.
-* Paste a workshop collection URL, or a list of workshop ids in load order, and choose **Preview collection**. The mods appear in that order. **Install checked** downloads them.
-* On **Installed**, the number is the load order. Drag a row, or use **Move up** and **Move down**. Top is first, so put frameworks above the mods that need them. Double-click a row to enable or disable it.
-* Type a profile name and choose **Save**. **Apply** switches the enabled list to that profile. **Delete** removes the profile.
-* **Update checked** and **Uninstall checked** act on the ticked rows. **Update all** downloads every mod that has a newer Steam version. **View on Steam** opens the workshop page. **Open folder** opens the mod files. **Show log** opens the SteamCMD log.
-* If the server is stopped, the manager backs it up before an update, an uninstall, or a collection install. If the backup fails, nothing is changed. If the server is running, that backup is skipped and you are asked before the files are touched. Restart the server before a mod change takes effect.
-* For DayZ, enabled **Client + Server** mods are added as `-mod`, and **Server Only** mods are added as `-serverMod`, on the next start. DayZ downloads use the Steam account from **Install Game Server → Set Account**. That account needs to own DayZ.
+Click a mod to see a larger picture, the description, the size, and when it was updated.
+
+* Search by name, a workshop link, or a workshop id. Tick the ones you want and choose **Install checked**, or double-click one mod to install just that one.
+* Paste a collection link and choose **Preview collection**. You see the mods in load order before anything downloads. **Install checked** then downloads them.
+* On **Installed**, the number on the left is the load order. The top mod loads first. Drag a row, or use **Move up** and **Move down**. Put frameworks above the mods that need them. Double-click a row to turn that mod on or off.
+* Type a name and choose **Save** to keep the current list as a profile. **Apply** switches to a saved profile. **Delete** removes one.
+* **Update checked** updates the ticked mods. **Update all** updates every mod that has a newer version on Steam. **Uninstall checked** removes the ticked mods.
+* **Show log** opens the download log. It stays hidden until an install needs it.
+
+If the server is stopped, it makes a backup before an update, an uninstall, or a collection install. If that backup fails, nothing is changed. If the server is running, it asks before touching files, and you still need to restart before the change is live.
+
+On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Downloads use the Steam account from **Install Game Server → Set Account**. That account needs to own DayZ.
 
 ## DayZ Tools
 
-Select a DayZ server, then open **Tools → DayZ Tools**.
+Select a DayZ server, then open **Tools → DayZ Tools**. The tabs are the server's settings, a start check, players, the last crash, game chat, RCon, and the restart schedule.
 
 ### Settings
 
-The form lists documented `serverDZ.cfg` values and the launch parameters, including the game port. Rows in the accent color are not in the stock example file. The game port is the `-port` launch parameter and the port WindowsGSM stores for the server. It is not written twice.
-
-**Save settings** writes a value when you changed it or it was already in the file. A save does not dump every default into the file. Turn on **Write every on/off and number** when you want those defaults written too. Names, passwords, the message of the day, and the client port are still written only if you change them or they are already present. Restart the server after saving.
+This is the server config, including the ports that the stock example file leaves out. Colored rows are the ones that were not in that example. Change what you need and choose **Save settings**. A save writes what you changed. It does not fill the file with every possible default unless you turn on **Write every on/off and number**. Restart the server after saving.
 
 ### Start check
 
-**Run start check** lists what looks wrong before a start. The same check runs when the server starts. Problems are written to the log. An all-clear begins with "Nothing looks wrong" and is not written to the log on start. Discord: `<prefix>wgsm preflight <server id>`.
+**Run start check** lists problems before you start, such as a bad port or a missing file. The same check runs on its own when the server starts, and problems are written to the log. If nothing is wrong, it says so and stays quiet in the start log.
 
 ### Players and bans
 
-**Refresh players** uses the query port. **Add ban**, **Remove selected**, and **Save bans** edit DayZ `ban.txt`. A Steam64 id is 17 digits. The ban applies the next time that player connects. This is not the BattlEye ban list. Live kick, BattlEye ban, lock, and shutdown are on the RCon tab.
+**Refresh players** shows who is on the server. **Add ban**, **Remove selected**, and **Save bans** edit DayZ's `ban.txt`. A Steam64 id is the 17-digit number. That ban takes effect the next time the player connects. It does not kick someone who is already in the game. Kicking someone who is online, and BattlEye's own ban list, are on the RCon tab.
 
 ### Last crash
 
-**Read latest log** turns the newest `.RPT` into one sentence. Discord: `<prefix>wgsm crash <server id>`.
+**Read latest log** turns the newest crash log into one sentence.
 
 ### Game chat
 
-This links one Discord text channel to in-game chat for that server.
+This connects one Discord text channel to that server's in-game chat. Each server needs its own channel.
 
-1. Create a text channel. In Discord, turn on **Settings → App Settings → Advanced → Developer Mode**. Right-click the channel, choose **Copy ID**, and paste it into DayZ Tools.
-2. The bot needs to be in that Discord server, with permission to view the channel, read messages, and send messages. In the Discord developer portal, turn on **Message Content Intent**, or typed messages arrive empty.
-3. Check **Link this server's game chat with that channel** and choose **Save chat link**.
-4. Start the server from WindowsGSM. Game chat shows up in the channel. Anything people type there is sent into the game. Lock the channel to the people who should be able to talk. Anyone who can type in the channel can talk in game. An admin command typed in that channel still runs as a command.
-5. In game the line is a global admin message with the Discord name in front, because that is how BattlEye delivers chat. It looks like `(Global) Admin: [Discord] Name: text`.
+1. Create a text channel. In Discord, turn on **Settings → App Settings → Advanced → Developer Mode**. Right-click the channel, choose **Copy Channel ID**, and paste it into DayZ Tools.
+2. The bot has to be in that Discord server and allowed to see the channel, read it, and send messages.
+3. In the Discord developer portal, turn on **Message Content Intent**. Without that switch, the bot cannot read what people type, and it will not stay connected.
+4. Check **Link this server's game chat with that channel** and choose **Save chat link**.
+5. Start the server from WindowsGSM. Game chat shows up in the channel. Anything a person types there is said in the game. Lock the channel to the people who should be able to talk. Anyone who can type in it can talk in game.
 
-The relay skips the bot's own messages, other bots, and lines that already contain `[Discord]`. Spoken text is capped at 120 characters and 4 lines. `@everyone`, `@here`, and user mentions are stripped before they are posted back to Discord.
+In game it shows up as a global admin message, with the Discord name in front: `(Global) Admin: [Discord] Name: text`. The bot ignores its own messages. A message is limited to 120 characters and 4 lines.
 
 ### RCon
 
-BattlEye RCon connects to `127.0.0.1` using `BEServer_x64.cfg` next to the server. The password is not shown. If the file has to be created, restart the server once so BattlEye reads it. RCon stays connected while the server is running, including when game chat is off.
+RCon is the live admin connection to a running DayZ server. It connects on its own while the server is up, even if game chat is off. The password is filled in for you and is not shown. If WindowsGSM had to create that file, restart the server once so DayZ picks it up.
 
-**Refresh** before a kick or a ban. The player number changes when someone reconnects. **Kick**, **Ban**, and **Tell** use the selected player. Ban length is the minutes box. It starts at 1440 (one day). `0` stays until you remove it. **Remove ban** deletes the selected BattlEye ban. **Lock** and **Unlock** close and open the server. **Shutdown** asks the game to save, then WindowsGSM stops the process.
+Each running DayZ server has its own connection. A kick on server 2 does not touch server 1.
 
-The command box runs other BattlEye commands. These three are handled here, because DayZ ignores them:
+**Refresh** the player list before a kick or a ban. The player number changes when someone reconnects, so an old number can be the wrong person. **Kick**, **Ban**, and **Tell** use the player you selected. Ban length is in minutes. It starts at 1440, which is one day. `0` lasts until you remove it. **Remove ban** deletes the BattlEye ban you selected. **Lock** stops new players joining. **Unlock** lets them in again. **Shutdown** asks the game to save, then WindowsGSM stops it. That is a normal stop, not a crash.
+
+The command box is for other BattlEye commands. Three of them are handled by WindowsGSM, because DayZ itself ignores them:
 
 * `#restart` restarts the server through WindowsGSM.
-* `#kick` kicks that player number. `#exec kick` does the same.
-* `maxping 200` kicks players whose ping is over 200. `maxping` alone reports the current limit. `maxping 0` turns it off. The check runs about every 20 seconds while the server is up.
-
-`#shutdown` in the box, or from Discord, stops the server through WindowsGSM instead of being treated as a crash.
+* `#kick` kicks that player number.
+* `maxping 200` kicks anyone whose ping is over 200. `maxping` by itself tells you the current limit. `maxping 0` turns it off. It checks about every 20 seconds.
 
 ### Schedule
 
-The restart time is still the crontab on the server page. These two options sit on top of that restart:
+The restart time is still set on the server's main page. These two boxes add to that restart. Choose **Save schedule** after you change them.
 
-* **Before a scheduled restart, back up the stopped server and update workshop mods** is off until you turn it on. A restart will not start a SteamCMD download on its own.
-* **About 5 minutes and about 1 minute before that restart** posts the Discord webhook already set on the server, writes a log line, and says the warning in game when the game chat link is connected.
+* **Update workshop mods before the restart** is off until you turn it on. A restart will not download mods on its own.
+* **Warn about 5 minutes and 1 minute before the restart** posts to the server's Discord webhook, writes it in the log, and says it in game when game chat is connected.
 
-Choose **Save schedule** after changing either box.
+## Discord
 
-## Discord bot
+The Discord page in WindowsGSM is where the bot is turned on. You set the prefix (the characters in front of a command, often `!`), the bot token, and which Discord users are admins. An admin entry can be allowed on every server, or only on certain server numbers. The server number is the id WindowsGSM shows for that server.
 
-Open the Discord bot panel for the prefix, the token, the admin list, and the command list. Paste a channel id into **Dashboard Channel ID** and save it. When the bot connects, it posts a button panel in that channel and keeps the server list fresh. Put that channel where only admins can see it.
+In the [Discord developer portal](https://discord.com/developers/applications), open the bot and turn on **Message Content Intent**. The bot cannot read typed messages without it, and it will not stay connected.
 
-An admin can also send `<prefix>wgsm` in any channel the bot can read. The same panel appears there, limited to the servers that admin is allowed to control. Pick a server, then use the buttons for start, stop, restart, backup, Steam update, status, players, mods, profiles, ban.txt, and DayZ RCon. Kick, ban, tell, and BattlEye commands open a small form. Stop, restart, shutdown, and updates ask you to confirm. `<prefix>wgsm commands` still prints the typed command list, and those commands keep working.
+### The button panel
 
-The bot needs **Message Content Intent** turned on in the Discord developer portal. That is the same switch the game-chat link uses. Server commands below need the admin id WindowsGSM has saved. `<server id>` is the number WindowsGSM shows for that server.
+This is the normal way to run servers from Discord. You do not have to memorize commands.
 
-| Command | What it does |
+* Paste a channel id into **Dashboard Channel ID** on the Discord page and save it. Start the bot. It posts a panel in that channel and refreshes the server list. Keep that channel private to admins.
+* Or type the prefix plus `wgsm` in any channel the bot can see, for example `!wgsm`. A panel appears for the person who asked, showing only the servers they are allowed to control.
+
+Pick a server from the menu. The buttons cover start, stop, restart, backup, a Steam update, status, players, mods, mod profiles, DayZ's `ban.txt`, and RCon. Kick, ban, and "say this in game" open a small form so you can type the reason or the message. Stop, restart, shutdown, and updates ask you to confirm first. **Machine** shows CPU, memory, and disk. **Commands** points at the typed list below.
+
+### Typed commands
+
+These do the same jobs as the buttons. `<prefix>` is whatever you saved, and `<server id>` is the server's number. Send `<prefix>wgsm commands` to have the bot print this list in Discord.
+
+**The server**
+
+| You type | What happens |
 | --- | --- |
-| `<prefix>wgsm check` | Bot check |
-| `<prefix>wgsm list` | Servers |
-| `<prefix>wgsm stats` | Machine stats |
-| `<prefix>wgsm start <server id>` | Start |
-| `<prefix>wgsm stop <server id>` | Stop. DayZ is asked to save first |
-| `<prefix>wgsm restart <server id>` | Restart |
-| `<prefix>wgsm update <server id>` | Steam update |
-| `<prefix>wgsm backup <server id>` | Backup |
-| `<prefix>wgsm send <server id> <command>` | DayZ: BattlEye command, and the reply comes back. Other games: console line |
-| `<prefix>wgsm status <server id>` | Status |
-| `<prefix>wgsm players <server id>` | Players. DayZ uses the BattlEye list when RCon is connected, otherwise the query port |
-| `<prefix>wgsm mods <server id>` | Installed mods |
-| `<prefix>wgsm modcheck <server id>` | Mods with a newer workshop build |
-| `<prefix>wgsm modupdate <server id>` | Update those mods. The server should be stopped |
-| `<prefix>wgsm preflight <server id>` | DayZ start check |
-| `<prefix>wgsm crash <server id>` | Latest DayZ crash sentence |
-| `<prefix>wgsm bans <server id>` | DayZ `ban.txt` |
-| `<prefix>wgsm ban <server id> <steam64> <reason>` | Add a `ban.txt` entry. This is not a live kick |
-| `<prefix>wgsm unban <server id> <steam64>` | Remove a `ban.txt` entry |
-| `<prefix>wgsm profiles <server id>` | Saved mod profiles |
-| `<prefix>wgsm profile <server id> save\|apply\|delete <name>` | Save, apply, or delete a mod profile |
-| `<prefix>wgsm rcon <server id> <command>` | BattlEye command. DayZ must be started |
-| `<prefix>wgsm kick <server id> <player#> [reason]` | Kick that BattlEye player number |
-| `<prefix>wgsm beban <server id> <player#> <minutes> [reason]` | Live BattlEye ban. `0` minutes is permanent |
-| `<prefix>wgsm addban <server id> <guid or ip> <minutes> [reason]` | BattlEye ban by GUID or IP, including someone who is offline |
-| `<prefix>wgsm bebans <server id>` | BattlEye ban list |
-| `<prefix>wgsm beunban <server id> <ban#>` | Remove a BattlEye ban by its list number |
-| `<prefix>wgsm lock <server id>` | Lock the server |
-| `<prefix>wgsm unlock <server id>` | Unlock the server |
-| `<prefix>wgsm sayto <server id> <-1 or player#> <message>` | `-1` talks to everyone. A player number talks to that player |
+| `<prefix>wgsm check` | Tells you which servers you are allowed to control |
+| `<prefix>wgsm list` | Lists the servers |
+| `<prefix>wgsm stats` | CPU, memory, and disk on the machine |
+| `<prefix>wgsm status <server id>` | Whether it is up, and the map and player count when it answers |
+| `<prefix>wgsm start <server id>` | Starts a stopped server |
+| `<prefix>wgsm stop <server id>` | Stops it. DayZ is asked to save first |
+| `<prefix>wgsm restart <server id>` | Restarts it |
+| `<prefix>wgsm backup <server id>` | Makes a backup. The server should be stopped |
+| `<prefix>wgsm update <server id>` | Updates the game from Steam. The server should be stopped |
 
-`ban` and `unban` edit `ban.txt`. `beban`, `addban`, and `beunban` edit BattlEye's own ban list. Refresh the player list, or run `players`, before `kick` or `beban`, because the player number is only good for the current session.
+**Mods**
+
+| You type | What happens |
+| --- | --- |
+| `<prefix>wgsm mods <server id>` | Enabled mods, top to bottom |
+| `<prefix>wgsm modcheck <server id>` | Which mods have a newer Steam version |
+| `<prefix>wgsm modupdate <server id>` | Backs up, then updates those mods. The server must be stopped |
+| `<prefix>wgsm profiles <server id>` | Saved mod profiles |
+| `<prefix>wgsm profile <server id> save <name>` | Saves who is enabled, and the load order |
+| `<prefix>wgsm profile <server id> apply <name>` | Switches to that profile. Restart to load it |
+| `<prefix>wgsm profile <server id> delete <name>` | Deletes that profile |
+
+**DayZ**
+
+| You type | What happens |
+| --- | --- |
+| `<prefix>wgsm preflight <server id>` | The start check |
+| `<prefix>wgsm crash <server id>` | The latest crash, in one sentence |
+| `<prefix>wgsm players <server id>` | Who is online. On DayZ this is the BattlEye list when RCon is connected |
+| `<prefix>wgsm bans <server id>` | The `ban.txt` list. These bans apply the next time that player connects |
+| `<prefix>wgsm ban <server id> <steam64> <reason>` | Adds a Steam64 id to `ban.txt`. This does not kick someone who is already in game |
+| `<prefix>wgsm unban <server id> <steam64>` | Removes that id from `ban.txt` |
+
+**Live DayZ admin (RCon)**
+
+Run `players` first. The player number is only good until that person reconnects.
+
+| You type | What happens |
+| --- | --- |
+| `<prefix>wgsm rcon <server id> <command>` | Sends a BattlEye command and posts the reply |
+| `<prefix>wgsm send <server id> <command>` | Same thing on DayZ. On other games, this sends a console line |
+| `<prefix>wgsm kick <server id> <player#> [reason]` | Kicks that player |
+| `<prefix>wgsm beban <server id> <player#> <minutes> [reason]` | Bans who is online, on BattlEye's list. `0` minutes is permanent |
+| `<prefix>wgsm addban <server id> <guid or ip> <minutes> [reason]` | BattlEye ban by GUID or IP, including someone who is offline |
+| `<prefix>wgsm bebans <server id>` | BattlEye's ban list |
+| `<prefix>wgsm beunban <server id> <ban#>` | Removes a BattlEye ban by the number in that list |
+| `<prefix>wgsm lock <server id>` | Stops new players joining |
+| `<prefix>wgsm unlock <server id>` | Lets new players join |
+| `<prefix>wgsm sayto <server id> -1 <message>` | Says it to everyone in game |
+| `<prefix>wgsm sayto <server id> <player#> <message>` | Says it to that player |
+
+`ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live ban list. They are not the same list.
