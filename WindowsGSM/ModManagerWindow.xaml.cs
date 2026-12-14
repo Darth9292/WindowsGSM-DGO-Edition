@@ -12,6 +12,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using MahApps.Metro.Controls;
+using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.Workshop;
 
 namespace WindowsGSM
@@ -21,6 +22,7 @@ namespace WindowsGSM
         private readonly string _serverId;
         private readonly WorkshopGame _game;
         private readonly bool _serverStopped;
+        private bool _backupToggleReady;
         private readonly SteamWorkshopClient _client = new SteamWorkshopClient();
         private readonly WorkshopModStore _store = new WorkshopModStore();
         private readonly WorkshopInstaller _installer = new WorkshopInstaller();
@@ -72,6 +74,8 @@ namespace WindowsGSM
                 }
             }
 
+            BackupBeforeModsBox.IsChecked = ServerToolsOptions.Load(_serverId).BackupBeforeModUpdate;
+            _backupToggleReady = true;
             SearchGrid.ItemsSource = _searchRows;
             LoadProfileNames();
             Loaded += OnLoaded;
@@ -561,6 +565,12 @@ namespace WindowsGSM
                 return true;
             }
 
+            if (!ServerToolsOptions.Load(_serverId).BackupBeforeModUpdate)
+            {
+                AppendLog("Backup before mod changes is off, so this step was skipped.");
+                return true;
+            }
+
             AppendLog("Backing up before " + why + ".");
             SetStatus("Backing up...");
             bool ok = await main.BackupServerForTools(_serverId, " | Before " + why);
@@ -572,6 +582,21 @@ namespace WindowsGSM
 
             AppendLog("Backup finished.");
             return true;
+        }
+
+        private void BackupBeforeModsBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_backupToggleReady)
+            {
+                return;
+            }
+
+            ServerToolsOptions options = ServerToolsOptions.Load(_serverId);
+            options.BackupBeforeModUpdate = BackupBeforeModsBox.IsChecked == true;
+            options.Save(_serverId);
+            SetStatus(options.BackupBeforeModUpdate
+                ? "A stopped server is backed up before a mod update, uninstall, or collection install."
+                : "Mod changes will not make a backup. Turn this back on when you want the zip again.");
         }
 
         private void LoadProfileNames()

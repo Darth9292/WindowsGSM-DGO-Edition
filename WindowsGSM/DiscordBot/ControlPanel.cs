@@ -1263,10 +1263,13 @@ namespace WindowsGSM.DiscordBot
                 }
 
                 Log(window, user, "modupdate", serverId);
-                bool backedUp = await window.BackupServerForTools(serverId, " | Before Discord mod update");
-                if (!backedUp)
+                if (ServerToolsOptions.Load(serverId).BackupBeforeModUpdate)
                 {
-                    return "The backup did not finish. Mods were not changed.";
+                    bool backedUp = await window.BackupServerForTools(serverId, " | Before Discord mod update");
+                    if (!backedUp)
+                    {
+                        return "The backup did not finish. Mods were not changed.";
+                    }
                 }
 
                 string summary = await WorkshopMaintenance.UpdateOutdatedAsync(serverId, snap.Game, line => window.Log(serverId, "[Mods] " + line));

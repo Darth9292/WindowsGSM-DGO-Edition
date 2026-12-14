@@ -188,16 +188,23 @@ namespace WindowsGSM.DiscordBot
 
             if (!server.Stopped)
             {
-                await Send(message, server.Name, "Stop the server before updating mods. A running server locks the files, and the backup only runs while it is stopped.");
+                await Send(message, server.Name, "Stop the server before updating mods. A running server locks the files.");
                 return;
             }
 
-            await message.Channel.SendMessageAsync("Backing up " + server.Name + ", then updating outdated mods. This can take a long time.");
-            bool backedUp = await window.BackupServerForTools(server.Id, " | Before Discord mod update");
-            if (!backedUp)
+            if (ServerToolsOptions.Load(server.Id).BackupBeforeModUpdate)
             {
-                await message.Channel.SendMessageAsync("The backup did not finish. Mods were not changed.");
-                return;
+                await message.Channel.SendMessageAsync("Backing up " + server.Name + ", then updating outdated mods. This can take a long time.");
+                bool backedUp = await window.BackupServerForTools(server.Id, " | Before Discord mod update");
+                if (!backedUp)
+                {
+                    await message.Channel.SendMessageAsync("The backup did not finish. Mods were not changed.");
+                    return;
+                }
+            }
+            else
+            {
+                await message.Channel.SendMessageAsync("Backup is off, so " + server.Name + " is updating outdated mods now.");
             }
 
             string summary = await WorkshopMaintenance.UpdateOutdatedAsync(server.Id, server.Game, line => window.Log(server.Id, "[Mods] " + line));

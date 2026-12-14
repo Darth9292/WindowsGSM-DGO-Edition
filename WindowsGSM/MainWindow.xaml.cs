@@ -2910,10 +2910,17 @@ namespace WindowsGSM
             Log(server.ID, "Action: Update workshop mods before restart");
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
             SetServerStatus(server, "Stopped");
-            bool backedUp = await GameServer_Backup(server, " | Before scheduled mod update");
-            if (!backedUp)
+            if (tools.BackupBeforeModUpdate)
             {
-                Log(server.ID, "[Mods] Backup was skipped or failed. The mod update will still run.");
+                bool backedUp = await GameServer_Backup(server, " | Before scheduled mod update");
+                if (!backedUp)
+                {
+                    Log(server.ID, "[Mods] Backup was skipped or failed. The mod update will still run.");
+                }
+            }
+            else
+            {
+                Log(server.ID, "[Mods] Backup before the mod update is off, so the update is starting now.");
             }
 
             _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;

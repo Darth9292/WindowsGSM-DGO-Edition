@@ -161,7 +161,7 @@ Click a mod to see a larger picture, the description, the size, and when it was 
 * **Update checked** updates the ticked mods. **Update all** updates every mod that has a newer version on Steam. **Uninstall checked** removes the ticked mods.
 * **Show log** opens the download log. It stays hidden until an install needs it.
 
-If the server is stopped, it makes a backup before an update, an uninstall, or a collection install. If that backup fails, nothing is changed. If the server is running, it asks before touching files, and you still need to restart before the change is live.
+On **Installed**, **Back up before mod changes** is on until you turn it off. While it is on and the server is stopped, an update, an uninstall, or a collection install makes a zip first. If that backup fails, nothing is changed. Turn it off when you need the mods updated and the server back up without waiting for the zip. The scheduled restart and the Discord mod update use the same switch. If the server is running, it asks before touching files, and you still need to restart before the change is live.
 
 On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Downloads use the account from **Tools → Steam Login**. That account needs to own DayZ.
 

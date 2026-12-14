@@ -7,6 +7,7 @@ namespace WindowsGSM.Functions.DayZ
     public sealed class ServerToolsOptions
     {
         public bool UpdateModsBeforeRestart { get; set; }
+        public bool BackupBeforeModUpdate { get; set; } = true;
         public bool RestartWarnings { get; set; } = true;
         public bool ChatRelay { get; set; }
         public string ChatChannelId { get; set; }

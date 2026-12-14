@@ -156,7 +156,8 @@
             </TabItem>
             <TabItem Header="Schedule">
                 <StackPanel Margin="0,8,0,0">
-                    <CheckBox x:Name="UpdateModsBox" Margin="0,0,0,8" Content="Before a scheduled restart, back up the stopped server and update workshop mods that have a newer Steam version."/>
+                    <CheckBox x:Name="UpdateModsBox" Margin="0,0,0,8" Content="Before a scheduled restart, update workshop mods that have a newer Steam version."/>
+                    <CheckBox x:Name="BackupBeforeModsBox" Margin="0,0,0,8" Content="Back up the stopped server before that mod update. Turn this off when the zip is too slow. The Mod Manager uses the same switch."/>
                     <CheckBox x:Name="WarningsBox" Margin="0,0,0,12" Content="About 5 minutes and about 1 minute before that restart, post a Discord webhook warning and write it to the log."/>
                     <Button Content="Save schedule" Width="140" HorizontalAlignment="Left" Margin="0,0,0,12" Click="SaveSchedule_Click"/>
                     <TextBlock TextWrapping="Wrap" Opacity="0.9"

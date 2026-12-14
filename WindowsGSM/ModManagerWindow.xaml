@@ -141,6 +141,9 @@
                         <Button Content="View on Steam" Width="110" Margin="0,0,8,8" Click="ViewInstalledOnSteam_Click"/>
                         <Button x:Name="RefreshInstalledButton" Content="Refresh" Width="90" Margin="0,0,8,8" Click="RefreshInstalled_Click"/>
                     </WrapPanel>
+                    <CheckBox x:Name="BackupBeforeModsBox" DockPanel.Dock="Top" Margin="0,0,0,8"
+                              Content="Back up before mod changes. Turn this off for a fast update while the server is stopped. An update, uninstall, or collection install then skips the zip."
+                              Checked="BackupBeforeModsBox_Changed" Unchecked="BackupBeforeModsBox_Changed"/>
                     <DataGrid x:Name="InstalledGrid"
                               AutoGenerateColumns="False"
                               CanUserAddRows="False"

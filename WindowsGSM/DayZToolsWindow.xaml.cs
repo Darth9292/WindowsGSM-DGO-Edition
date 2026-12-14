@@ -711,19 +711,21 @@ namespace WindowsGSM
         {
             ServerToolsOptions options = ServerToolsOptions.Load(_serverId);
             UpdateModsBox.IsChecked = options.UpdateModsBeforeRestart;
+            BackupBeforeModsBox.IsChecked = options.BackupBeforeModUpdate;
             WarningsBox.IsChecked = options.RestartWarnings;
         }
 
         private void SaveSchedule_Click(object sender, RoutedEventArgs e)
         {
-            var options = new ServerToolsOptions
-            {
-                UpdateModsBeforeRestart = UpdateModsBox.IsChecked == true,
-                RestartWarnings = WarningsBox.IsChecked == true
-            };
+            ServerToolsOptions options = ServerToolsOptions.Load(_serverId);
+            options.UpdateModsBeforeRestart = UpdateModsBox.IsChecked == true;
+            options.BackupBeforeModUpdate = BackupBeforeModsBox.IsChecked == true;
+            options.RestartWarnings = WarningsBox.IsChecked == true;
             options.Save(_serverId);
             StatusText.Text = options.UpdateModsBeforeRestart
-                ? "Saved. The next scheduled restart will back up the server and update outdated mods first."
+                ? (options.BackupBeforeModUpdate
+                    ? "Saved. The next scheduled restart will back up the server and update outdated mods first."
+                    : "Saved. The next scheduled restart will update outdated mods without a backup.")
                 : "Saved. Scheduled restarts will not update mods.";
         }
 
