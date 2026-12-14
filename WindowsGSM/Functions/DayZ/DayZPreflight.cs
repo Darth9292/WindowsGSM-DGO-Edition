@@ -150,6 +150,11 @@ namespace WindowsGSM.Functions.DayZ
                 messages.Add("Another server on this machine already uses game port " + gamePort + ".");
             }
 
+            if (gamePort > 0 && (UsesNextPort(gamePort, gamePorts) || gamePorts.Contains(gamePort + 1)))
+            {
+                messages.Add("DayZ uses the game port and the next port for players. Game port " + gamePort + " sits on another server. Leave a gap of 2 between DayZ game ports, such as 2302 and 2304.");
+            }
+
             if (gamePort > 0 && queryPorts.Contains(gamePort))
             {
                 messages.Add("Game port " + gamePort + " is already another server's query port.");
@@ -157,21 +162,25 @@ namespace WindowsGSM.Functions.DayZ
 
             if (gamePort > 0 && clientPorts.Contains(gamePort))
             {
-                messages.Add("Game port " + gamePort + " is already another server's client port. Leave client port empty, or give that server a different one.");
+                messages.Add("Game port " + gamePort + " is already another server's client port.");
             }
 
-            if (queryPort > 0 && (gamePorts.Contains(queryPort) || queryPorts.Contains(queryPort) || clientPorts.Contains(queryPort)))
+            if (queryPort > 0 && (gamePorts.Contains(queryPort) || UsesNextPort(queryPort, gamePorts) || queryPorts.Contains(queryPort) || clientPorts.Contains(queryPort)))
             {
                 messages.Add("Query port " + queryPort + " overlaps a port another server already uses.");
             }
 
-            if (clientPort > 0 && (clientPort == gamePort || clientPort == queryPort))
+            if (clientPort > 0 && clientPort == gamePort)
             {
-                messages.Add("The client port has to be different from this server's game port and query port.");
+                messages.Add("The client port has to be different from this server's game port.");
             }
-            else if (clientPort > 0 && (gamePorts.Contains(clientPort) || queryPorts.Contains(clientPort) || clientPorts.Contains(clientPort)))
+            else if (clientPort > 0 && clientPort == queryPort)
             {
-                messages.Add("Client port " + clientPort + " overlaps a port another server already uses. Leave it empty unless you pick a free port.");
+                messages.Add("The client port has to be different from this server's query port.");
+            }
+            else if (clientPort > 0 && (gamePorts.Contains(clientPort) || UsesNextPort(clientPort, gamePorts) || queryPorts.Contains(clientPort) || clientPorts.Contains(clientPort)))
+            {
+                messages.Add("Client port " + clientPort + " overlaps a port another server already uses.");
             }
 
             if (!string.IsNullOrWhiteSpace(instanceId) && instances.Contains(instanceId.Trim()))
@@ -180,6 +189,19 @@ namespace WindowsGSM.Functions.DayZ
             }
 
             return messages;
+        }
+
+        private static bool UsesNextPort(int port, HashSet<int> gamePorts)
+        {
+            foreach (int other in gamePorts)
+            {
+                if (other > 0 && port == other + 1)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void AddPort(HashSet<int> ports, string raw)
@@ -239,19 +261,40 @@ namespace WindowsGSM.Functions.DayZ
                     continue;
                 }
 
-                bool hasKey = false;
+                var keyFiles = new List<string>();
+                bool signed = false;
                 try
                 {
-                    hasKey = Directory.EnumerateFiles(path, "*.bikey", SearchOption.AllDirectories).Any();
+                    keyFiles.AddRange(Directory.EnumerateFiles(path, "*.bikey", SearchOption.AllDirectories));
+                    foreach (string ignored in Directory.EnumerateFiles(path, "*.bisign", SearchOption.AllDirectories))
+                    {
+                        signed = true;
+                        break;
+                    }
                 }
                 catch (IOException)
                 {
-                    hasKey = false;
+                    keyFiles.Clear();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    keyFiles.Clear();
                 }
 
-                if (!hasKey)
+                if (keyFiles.Count == 0 && signed)
                 {
-                    results.Add(Note(folder + " has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files."));
+                    results.Add(Problem(folder + " is signed but has no .bikey. Players are kicked for a signature error until the key is in the server keys folder."));
+                    continue;
+                }
+
+                string keysDir = Path.Combine(root, "keys");
+                foreach (string keyFile in keyFiles)
+                {
+                    string name = Path.GetFileName(keyFile);
+                    if (!File.Exists(Path.Combine(keysDir, name)))
+                    {
+                        results.Add(Problem(folder + " key " + name + " is not in the server keys folder."));
+                    }
                 }
             }
         }

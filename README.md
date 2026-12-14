@@ -157,13 +157,13 @@ Click a mod to see a larger picture, the description, the size, and when it was 
 * Search by name, a workshop link, or a workshop id. Tick the ones you want and choose **Install checked**, or double-click one mod to install just that one.
 * Paste a collection link and choose **Preview collection**. You see the mods in load order before anything downloads. **Install checked** then downloads them.
 * On **Installed**, the number on the left is the load order. The top mod loads first. Drag a row, or use **Move up** and **Move down**. Put frameworks above the mods that need them. Double-click a row to turn that mod on or off.
-* Type a name and choose **Save** to keep the current list as a profile. **Apply** switches to a saved profile. **Delete** removes one.
+* Type a name and choose **Save** to keep the current list as a profile. **Apply** puts that list back, including after the server files are wiped. Mods that are no longer on disk show as missing; check them and choose **Update checked** to download them again. **Delete** removes one. The profile is kept outside the server folder.
 * **Update checked** updates the ticked mods. **Update all** updates every mod that has a newer version on Steam. **Uninstall checked** removes the ticked mods.
 * **Show log** opens the download log. It stays hidden until an install needs it.
 
 On **Installed**, **Back up before mod changes** is on until you turn it off. While it is on and the server is stopped, an update, an uninstall, or a collection install makes a zip first. If that backup fails, nothing is changed. Turn it off when you need the mods updated and the server back up without waiting for the zip. The scheduled restart and the Discord mod update use the same switch. If the server is running, it asks before touching files, and you still need to restart before the change is live.
 
-On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Downloads use the account from **Tools → Steam Login**. That account needs to own DayZ.
+On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Each mod's `.bikey` is copied into the server `keys` folder when the mod is installed and again every time the server starts. Downloads use the account from **Tools → Steam Login**. That account needs to own DayZ.
 
 ## DayZ Tools
 
@@ -171,7 +171,7 @@ Select a DayZ server, then open **Tools → DayZ Tools**. The tabs are the serve
 
 ### Settings
 
-This is the server config, including the ports that the stock example file leaves out. Colored rows are the ones that were not in that example. An empty box means that line is not in the file, so the game keeps its own default. The client port is best left empty. A new server gets its own instance id so it does not share a save. **Reset to stock** puts the file and the launch line back to that stock setup. The server name, ports, player slots, instance id, and mods stay. Change what you need and choose **Save settings**. A save writes what you changed. It does not fill the file with every possible default unless you turn on **Write every on/off and number**. Restart the server after saving.
+This is the server config, including the ports that the stock example file leaves out. Colored rows are the ones that were not in that example. An empty box means that line is not in the file, so the game keeps its own default. The client port is the game port plus one, and it is filled in for you. A new server gets its own instance id so it does not share a save. **Reset to stock** puts the file and the launch line back to that stock setup. The server name, ports, player slots, instance id, and mods stay. Change what you need and choose **Save settings**. A save writes what you changed. It does not fill the file with every possible default unless you turn on **Write every on/off and number**. Restart the server after saving.
 
 ### Start check
 
@@ -217,9 +217,10 @@ The command box is for other BattlEye commands. Three of them are handled by Win
 
 ### Schedule
 
-The restart time is still set on the server's main page. These two boxes add to that restart. Choose **Save schedule** after you change them.
+The restart time is still set on the server's main page. These boxes add to that restart. Choose **Save schedule** after you change them.
 
 * **Update workshop mods before the restart** is off until you turn it on. A restart will not download mods on its own.
+* **Back up the stopped server before that mod update** is the same switch as **Back up before mod changes** in the Mod Manager. It is on until you turn it off. Turn it off when the zip is too slow for a restart.
 * **Warn about 5 minutes and 1 minute before the restart** posts to the server's Discord webhook, writes it in the log, and says it in game when game chat is connected.
 
 ## Discord
@@ -261,7 +262,7 @@ These do the same jobs as the buttons. `<prefix>` is whatever you saved, and `<s
 | --- | --- |
 | `<prefix>wgsm mods <server id>` | Enabled mods, top to bottom |
 | `<prefix>wgsm modcheck <server id>` | Which mods have a newer Steam version |
-| `<prefix>wgsm modupdate <server id>` | Backs up, then updates those mods. The server must be stopped |
+| `<prefix>wgsm modupdate <server id>` | Updates mods that have a newer Steam version. The server must be stopped. A backup runs first only when **Back up before mod changes** is on |
 | `<prefix>wgsm profiles <server id>` | Saved mod profiles |
 | `<prefix>wgsm profile <server id> save <name>` | Saves who is enabled, and the load order |
 | `<prefix>wgsm profile <server id> apply <name>` | Switches to that profile. Restart to load it |

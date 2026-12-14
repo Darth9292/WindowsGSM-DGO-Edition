@@ -92,7 +92,7 @@ namespace WindowsGSM.Functions.DayZ
             string problem = null;
             try
             {
-                DayZConfigFile.SyncRuntime(path, maxPlayers, queryPort);
+                DayZConfigFile.SyncRuntime(path, maxPlayers, queryPort, new WindowsGSM.Functions.ServerConfig(serverId).ServerPort);
             }
             catch (Exception ex)
             {

@@ -223,7 +223,23 @@ namespace WindowsGSM.Functions.DayZ
             return setting.Key + " = \"" + Escape(value ?? string.Empty) + "\";";
         }
 
-        public static void SyncRuntime(string configPath, string maxPlayers, string queryPort)
+        public static string ClientPortFor(string gamePort)
+        {
+            int port;
+            if (!int.TryParse((gamePort ?? string.Empty).Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out port))
+            {
+                return null;
+            }
+
+            if (port < 1 || port >= 65535)
+            {
+                return null;
+            }
+
+            return (port + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        public static void SyncRuntime(string configPath, string maxPlayers, string queryPort, string gamePort)
         {
             if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
             {
@@ -240,6 +256,12 @@ namespace WindowsGSM.Functions.DayZ
             if (IsWholeNumber(queryPort))
             {
                 updated = SetRootValue(updated, "steamQueryPort", queryPort.Trim());
+            }
+
+            string clientPort = ClientPortFor(gamePort);
+            if (!string.IsNullOrEmpty(clientPort))
+            {
+                updated = SetRootValue(updated, "clientPort", clientPort);
             }
 
             ReplaceIfChanged(configPath, original, updated);
@@ -328,7 +350,7 @@ namespace WindowsGSM.Functions.DayZ
         /// <summary>
         /// Replace serverDZ.cfg with the stock file. Keeps this server's name, slot count, query port, and instance id.
         /// </summary>
-        public static void WriteStock(string serverId, string hostname, string maxPlayers, string queryPort, string instanceId)
+        public static void WriteStock(string serverId, string hostname, string maxPlayers, string queryPort, string instanceId, string gamePort)
         {
             string path = PathFor(serverId);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -344,6 +366,12 @@ namespace WindowsGSM.Functions.DayZ
             if (IsWholeNumber(instanceId))
             {
                 text = SetRootValue(text, "instanceId", instanceId.Trim());
+            }
+
+            string clientPort = ClientPortFor(gamePort);
+            if (!string.IsNullOrEmpty(clientPort))
+            {
+                text = SetRootValue(text, "clientPort", clientPort);
             }
 
             string original = File.Exists(path) ? File.ReadAllText(path) : null;

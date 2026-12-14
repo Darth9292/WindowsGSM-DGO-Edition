@@ -9,6 +9,7 @@ namespace WindowsGSM.Functions.Workshop
     public sealed class ModProfileEntry
     {
         public string WorkshopId { get; set; }
+        public string Title { get; set; }
         public string FolderName { get; set; }
         public string Category { get; set; }
         public bool Active { get; set; }
@@ -18,16 +19,10 @@ namespace WindowsGSM.Functions.Workshop
     {
         public static List<string> Names(string serverId)
         {
-            string dir = DirectoryFor(serverId);
-            if (!Directory.Exists(dir))
-            {
-                return new List<string>();
-            }
-
-            return Directory.GetFiles(dir, "*.json")
-                .Select(path => Path.GetFileNameWithoutExtension(path))
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            AddNames(names, DirectoryFor(serverId));
+            AddNames(names, LegacyDirectory(serverId));
+            return names.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         public static string Save(string serverId, string name, IList<InstalledWorkshopMod> mods)
@@ -44,6 +39,7 @@ namespace WindowsGSM.Functions.Workshop
                 entries.Add(new ModProfileEntry
                 {
                     WorkshopId = mod.WorkshopId,
+                    Title = mod.Title,
                     FolderName = mod.FolderName,
                     Category = string.IsNullOrWhiteSpace(mod.Category) ? WorkshopModStore.ClientAndServer : mod.Category,
                     Active = mod.Active
@@ -76,9 +72,9 @@ namespace WindowsGSM.Functions.Workshop
                 return null;
             }
 
-            if (entries == null)
+            if (entries == null || entries.Count == 0)
             {
-                error = "That profile is empty.";
+                error = "That profile has no mods.";
                 return null;
             }
 
@@ -89,13 +85,22 @@ namespace WindowsGSM.Functions.Workshop
                 InstalledWorkshopMod match = Find(mods, entry, used);
                 if (match == null)
                 {
-                    continue;
+                    match = Restore(entry);
+                    if (match == null)
+                    {
+                        continue;
+                    }
                 }
 
                 match.Active = entry.Active;
                 if (!string.IsNullOrWhiteSpace(entry.Category))
                 {
                     match.Category = entry.Category;
+                }
+
+                if (!string.IsNullOrWhiteSpace(entry.Title))
+                {
+                    match.Title = entry.Title;
                 }
 
                 ordered.Add(match);
@@ -123,6 +128,12 @@ namespace WindowsGSM.Functions.Workshop
             }
 
             File.Delete(path);
+            string legacy = Path.Combine(LegacyDirectory(serverId), Safe(name) + ".json");
+            if (!string.Equals(legacy, path, StringComparison.OrdinalIgnoreCase) && File.Exists(legacy))
+            {
+                File.Delete(legacy);
+            }
+
             return null;
         }
 
@@ -175,6 +186,31 @@ namespace WindowsGSM.Functions.Workshop
             return null;
         }
 
+        private static InstalledWorkshopMod Restore(ModProfileEntry entry)
+        {
+            if (string.IsNullOrWhiteSpace(entry.WorkshopId) && string.IsNullOrWhiteSpace(entry.FolderName))
+            {
+                return null;
+            }
+
+            string folder = entry.FolderName;
+            if (string.IsNullOrWhiteSpace(folder) && !string.IsNullOrWhiteSpace(entry.WorkshopId))
+            {
+                folder = "@" + entry.WorkshopId;
+            }
+
+            return new InstalledWorkshopMod
+            {
+                WorkshopId = entry.WorkshopId,
+                Title = string.IsNullOrWhiteSpace(entry.Title) ? folder : entry.Title,
+                FolderName = folder,
+                Category = string.IsNullOrWhiteSpace(entry.Category) ? WorkshopModStore.ClientAndServer : entry.Category,
+                Active = entry.Active,
+                FilesPresent = false,
+                KeyFiles = new List<string>()
+            };
+        }
+
         private static string FileFor(string serverId, string name, out string error)
         {
             error = null;
@@ -188,6 +224,12 @@ namespace WindowsGSM.Functions.Workshop
             string path = Path.Combine(DirectoryFor(serverId), safe + ".json");
             if (!File.Exists(path))
             {
+                string legacy = Path.Combine(LegacyDirectory(serverId), safe + ".json");
+                if (File.Exists(legacy))
+                {
+                    return legacy;
+                }
+
                 error = "There is no profile named " + safe + ".";
                 return null;
             }
@@ -195,7 +237,25 @@ namespace WindowsGSM.Functions.Workshop
             return path;
         }
 
+        private static void AddNames(HashSet<string> names, string dir)
+        {
+            if (!Directory.Exists(dir))
+            {
+                return;
+            }
+
+            foreach (string path in Directory.GetFiles(dir, "*.json"))
+            {
+                names.Add(Path.GetFileNameWithoutExtension(path));
+            }
+        }
+
         private static string DirectoryFor(string serverId)
+        {
+            return ServerPath.Get("modprofiles", serverId);
+        }
+
+        private static string LegacyDirectory(string serverId)
         {
             return Path.Combine(ServerPath.GetServersConfigs(serverId), "modprofiles");
         }

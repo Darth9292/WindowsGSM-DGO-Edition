@@ -64,7 +64,7 @@ namespace WindowsGSM.GameServer
 
             try
             {
-                DayZConfigFile.SyncRuntime(configPath, _serverData.ServerMaxPlayer ?? Maxplayers, _serverData.ServerQueryPort ?? QueryPort);
+                DayZConfigFile.SyncRuntime(configPath, _serverData.ServerMaxPlayer ?? Maxplayers, _serverData.ServerQueryPort ?? QueryPort, _serverData.ServerPort ?? Port);
                 DayZConfigFile.AssignInstanceId(configPath, _serverData.ServerID);
             }
             catch (Exception ex)
@@ -140,10 +140,11 @@ namespace WindowsGSM.GameServer
             startup.dwFlags = 0x00000001;
             startup.wShowWindow = 7;
             PROCESS_INFORMATION info;
-            const uint flags = 0x00000010 | 0x00000200;
+            // CREATE_NEW_CONSOLE only. CREATE_NEW_PROCESS_GROUP turns Ctrl+C off, and DayZ saves on Ctrl+C.
+            const uint flags = 0x00000010;
             if (!CreateProcess(exe, command, IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, workingDirectory, ref startup, out info))
             {
-                Note("DayZ could not be started in its own console group (" + Marshal.GetLastWin32Error() + "). Stop will still ask it to save.");
+                Note("DayZ could not be started in its own console (" + Marshal.GetLastWin32Error() + "). Stop will still ask it to save.");
                 try
                 {
                     var fallback = new Process
@@ -229,7 +230,10 @@ namespace WindowsGSM.GameServer
                         return false;
                     }
 
-                    bool sent = GenerateConsoleCtrlEvent(1, (uint)process.Id) || GenerateConsoleCtrlEvent(0, 0);
+                    // Ctrl+C goes to this console only, so a second server on its own console is left alone.
+                    // Ctrl+Break covers a server that was started earlier, when Ctrl+C was turned off.
+                    bool sent = GenerateConsoleCtrlEvent(0, 0);
+                    sent = GenerateConsoleCtrlEvent(1, (uint)process.Id) || sent;
                     if (sent)
                     {
                         Thread.Sleep(300);
@@ -262,6 +266,7 @@ namespace WindowsGSM.GameServer
             {
                 Note(DayZSharedSettings.AlignForStart(_serverData));
                 Note(DayZSharedSettings.AlignModsForStart(_serverData));
+                Note(WorkshopInstaller.SyncKeys(_serverData.ServerID));
             }
             catch (Exception ex)
             {
@@ -273,7 +278,7 @@ namespace WindowsGSM.GameServer
             string configPath = Path.IsPathRooted(configName) ? configName : Path.Combine(root, configName);
             try
             {
-                DayZConfigFile.SyncRuntime(configPath, _serverData.ServerMaxPlayer, _serverData.ServerQueryPort);
+                DayZConfigFile.SyncRuntime(configPath, _serverData.ServerMaxPlayer, _serverData.ServerQueryPort, _serverData.ServerPort);
             }
             catch (Exception ex)
             {

@@ -644,6 +644,7 @@ namespace WindowsGSM
 
             var rows = _installed.ToList();
             _installed.Clear();
+            int missing = 0;
             foreach (InstalledWorkshopMod mod in ordered)
             {
                 InstalledModRow row = null;
@@ -656,16 +657,36 @@ namespace WindowsGSM
                     }
                 }
 
-                if (row != null)
+                if (row == null)
+                {
+                    row = Track(mod);
+                }
+                else
                 {
                     row.RefreshLabels();
-                    _installed.Add(row);
                 }
+
+                if (!mod.FilesPresent)
+                {
+                    missing++;
+                }
+
+                _installed.Add(row);
             }
 
             SaveInstalled();
             ApplyInstalledFilter();
-            SetStatus("Applied profile " + ModProfiles.Safe(ProfileNameBox.Text) + ". Restart the server to load it.");
+            string applied = "Applied profile " + ModProfiles.Safe(ProfileNameBox.Text) + ".";
+            if (missing > 0)
+            {
+                applied += " " + missing + (missing == 1 ? " mod is" : " mods are") + " not on disk. Check them and choose Update checked to download them again.";
+            }
+            else
+            {
+                applied += " Restart the server to load it.";
+            }
+
+            SetStatus(applied);
         }
 
         private void DeleteProfile_Click(object sender, RoutedEventArgs e)

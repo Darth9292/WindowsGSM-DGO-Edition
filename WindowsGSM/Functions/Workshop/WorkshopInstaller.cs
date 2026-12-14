@@ -326,7 +326,7 @@ namespace WindowsGSM.Functions.Workshop
             if (game.UsesDayZLayout)
             {
                 RemoveKeys(Path.Combine(serverRoot, "keys"), previousKeys, keysUsedByOthers);
-                keys = CopyKeys(dest, Path.Combine(serverRoot, "keys"));
+                keys = CopyKeys(dest, Path.Combine(serverRoot, "keys"), null);
                 if (keys.Count == 0 && log != null)
                 {
                     log("No .bikey file was found. Clients may not be able to join until a key is in the server keys folder.");
@@ -429,34 +429,247 @@ namespace WindowsGSM.Functions.Workshop
             return cleaned;
         }
 
-        private static List<string> KeyNamesInMod(string modRoot)
+        /// <summary>
+        /// Copy every enabled mod's .bikey into the server keys folder. DayZ checks signatures from that folder at startup.
+        /// </summary>
+        public static string SyncKeys(string serverId)
         {
-            var names = new List<string>();
-            bool foundDir = false;
-            foreach (string folder in new[] { "keys", "Keys", "key", "Key" })
+            if (string.IsNullOrWhiteSpace(serverId))
             {
-                string dir = Path.Combine(modRoot, folder);
-                if (!Directory.Exists(dir))
+                return null;
+            }
+
+            string root = ServerPath.GetServersServerFiles(serverId);
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+            {
+                return null;
+            }
+
+            var folders = new List<string>();
+            var store = new WorkshopModStore();
+            List<string> clientMods;
+            List<string> serverMods;
+            if (store.HasDayZModFiles(serverId, out clientMods, out serverMods))
+            {
+                AddModFolder(folders, clientMods);
+                AddModFolder(folders, serverMods);
+            }
+            else
+            {
+                var config = new ServerConfig(serverId);
+                AddModFolder(folders, WindowsGSM.Functions.DayZ.DayZLaunchLine.List(config.ServerParam, "mod"));
+                AddModFolder(folders, WindowsGSM.Functions.DayZ.DayZLaunchLine.List(config.ServerParam, "serverMod"));
+            }
+
+            if (folders.Count == 0)
+            {
+                return null;
+            }
+
+            string keysDir = Path.Combine(root, "keys");
+            var copied = new List<string>();
+            var missing = new List<string>();
+            List<InstalledWorkshopMod> mods = null;
+            WorkshopGame game;
+            if (WorkshopCatalog.TryGet(GameServer.DAYZ.FullName, out game))
+            {
+                try
+                {
+                    mods = store.Load(serverId, game);
+                }
+                catch (IOException)
+                {
+                    mods = null;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    mods = null;
+                }
+            }
+
+            bool storeChanged = false;
+            foreach (string folder in folders)
+            {
+                string modRoot = Path.Combine(root, folder);
+                if (!Directory.Exists(modRoot))
                 {
                     continue;
                 }
 
-                foundDir = true;
-                foreach (string file in Directory.GetFiles(dir, "*.bikey"))
+                List<string> names = CopyKeys(modRoot, keysDir, copied);
+                if (names.Count == 0 && HasBisign(modRoot))
                 {
-                    AddKeyName(names, Path.GetFileName(file));
+                    missing.Add(folder);
+                }
+
+                if (mods == null || names.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (InstalledWorkshopMod mod in mods)
+                {
+                    if (!string.Equals(mod.FolderName, folder, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (!SameKeyList(mod.KeyFiles, names))
+                    {
+                        mod.KeyFiles = names;
+                        storeChanged = true;
+                    }
                 }
             }
 
-            if (!foundDir)
+            if (storeChanged && mods != null)
             {
-                foreach (string file in Directory.GetFiles(modRoot, "*.bikey"))
+                try
                 {
-                    AddKeyName(names, Path.GetFileName(file));
+                    store.Save(serverId, mods, false);
                 }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+
+            string message = null;
+            if (copied.Count > 0)
+            {
+                message = "Copied " + string.Join(", ", copied) + " into the server keys folder.";
+            }
+
+            if (missing.Count > 0)
+            {
+                string warn = "No signature key for " + string.Join(", ", missing) + ". Players can be kicked until that mod's .bikey is in the server keys folder.";
+                message = message == null ? warn : message + " " + warn;
+            }
+
+            return message;
+        }
+
+        private static void AddModFolder(List<string> folders, IEnumerable<string> names)
+        {
+            if (names == null)
+            {
+                return;
+            }
+
+            foreach (string name in names)
+            {
+                if (!WorkshopModStore.IsSingleSegment(name))
+                {
+                    continue;
+                }
+
+                bool found = false;
+                foreach (string existing in folders)
+                {
+                    if (string.Equals(existing, name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found)
+                {
+                    folders.Add(name);
+                }
+            }
+        }
+
+        private static bool SameKeyList(IList<string> left, IList<string> right)
+        {
+            int leftCount = left == null ? 0 : left.Count;
+            int rightCount = right == null ? 0 : right.Count;
+            if (leftCount != rightCount)
+            {
+                return false;
+            }
+
+            if (right == null)
+            {
+                return true;
+            }
+
+            foreach (string name in right)
+            {
+                bool found = false;
+                if (left != null)
+                {
+                    foreach (string other in left)
+                    {
+                        if (string.Equals(other, name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!found)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool HasBisign(string modRoot)
+        {
+            try
+            {
+                foreach (string ignored in Directory.EnumerateFiles(modRoot, "*.bisign", SearchOption.AllDirectories))
+                {
+                    return true;
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            return false;
+        }
+
+        private static List<string> KeyNamesInMod(string modRoot)
+        {
+            var names = new List<string>();
+            foreach (string file in FindBikeys(modRoot))
+            {
+                AddKeyName(names, Path.GetFileName(file));
             }
 
             return names;
+        }
+
+        private static List<string> FindBikeys(string modRoot)
+        {
+            var files = new List<string>();
+            if (string.IsNullOrWhiteSpace(modRoot) || !Directory.Exists(modRoot))
+            {
+                return files;
+            }
+
+            try
+            {
+                files.AddRange(Directory.EnumerateFiles(modRoot, "*.bikey", SearchOption.AllDirectories));
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            return files;
         }
 
         private static void AddKeyName(List<string> names, string name)
@@ -477,47 +690,54 @@ namespace WindowsGSM.Functions.Workshop
             names.Add(name);
         }
 
-        private static List<string> CopyKeys(string modRoot, string keysDir)
+        private static List<string> CopyKeys(string modRoot, string keysDir, List<string> changed)
         {
             var names = new List<string>();
-            bool foundDir = false;
-            foreach (string name in new[] { "keys", "Keys", "key", "Key" })
+            foreach (string file in FindBikeys(modRoot))
             {
-                string dir = Path.Combine(modRoot, name);
-                if (!Directory.Exists(dir))
-                {
-                    continue;
-                }
-
-                foundDir = true;
-                foreach (string file in Directory.GetFiles(dir, "*.bikey"))
-                {
-                    CopyKey(file, keysDir, names);
-                }
-            }
-
-            if (!foundDir)
-            {
-                foreach (string file in Directory.GetFiles(modRoot, "*.bikey"))
-                {
-                    CopyKey(file, keysDir, names);
-                }
+                CopyKey(file, keysDir, names, changed);
             }
 
             return names;
         }
 
-        private static void CopyKey(string file, string keysDir, List<string> names)
+        private static void CopyKey(string file, string keysDir, List<string> names, List<string> changed)
         {
             Directory.CreateDirectory(keysDir);
             string name = Path.GetFileName(file);
             string dest = Path.Combine(keysDir, name);
-            File.Copy(file, dest, true);
-            File.SetAttributes(dest, FileAttributes.Normal);
-            if (!names.Exists(existing => string.Equals(existing, name, StringComparison.OrdinalIgnoreCase)))
+            bool different = !File.Exists(dest) || !SameBytes(file, dest);
+            if (different)
             {
-                names.Add(name);
+                File.Copy(file, dest, true);
+                File.SetAttributes(dest, FileAttributes.Normal);
+                if (changed != null)
+                {
+                    AddKeyName(changed, name);
+                }
             }
+
+            AddKeyName(names, name);
+        }
+
+        private static bool SameBytes(string leftPath, string rightPath)
+        {
+            byte[] left = File.ReadAllBytes(leftPath);
+            byte[] right = File.ReadAllBytes(rightPath);
+            if (left.Length != right.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < left.Length; i++)
+            {
+                if (left[i] != right[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static void RemoveKeys(string keysDir, IReadOnlyList<string> previous, IReadOnlyList<string> stillUsed)

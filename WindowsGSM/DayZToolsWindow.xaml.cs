@@ -120,6 +120,11 @@ namespace WindowsGSM
                     {
                         TextBoxHelper.SetWatermark(editor.Text, "Suggested " + setting.DefaultValue);
                     }
+                    else if (setting.Key == "clientPort")
+                    {
+                        editor.Text.IsReadOnly = true;
+                        editor.Text.ToolTip = "Follows the game port. Game port 2302 keeps client port 2303.";
+                    }
                     else if (!setting.InStockExample && setting.Kind != DayZValueKind.GamePort && setting.Kind != DayZValueKind.QueryPort)
                     {
                         string hint = string.IsNullOrWhiteSpace(setting.DefaultValue)
@@ -134,6 +139,18 @@ namespace WindowsGSM
                 _editors.Add(editor);
                 SettingsStack.Children.Add(panel);
             }
+
+            SettingEditor gamePortEditor = Find("gamePort");
+            SettingEditor clientPortEditor = Find("clientPort");
+            if (gamePortEditor != null && gamePortEditor.Text != null && clientPortEditor != null && clientPortEditor.Text != null)
+            {
+                gamePortEditor.Text.TextChanged += (sender, args) => ShowClientPort(gamePortEditor, clientPortEditor);
+            }
+        }
+
+        private static void ShowClientPort(SettingEditor gamePort, SettingEditor clientPort)
+        {
+            clientPort.Text.Text = DayZConfigFile.ClientPortFor(gamePort.Current()) ?? string.Empty;
         }
 
         private static System.Windows.DependencyProperty TextElementForeground()
@@ -224,6 +241,8 @@ namespace WindowsGSM
                     }
 
                     return string.IsNullOrWhiteSpace(config.ServerMaxPlayer) ? setting.DefaultValue : config.ServerMaxPlayer;
+                case "clientPort":
+                    return DayZConfigFile.ClientPortFor(config.ServerPort) ?? string.Empty;
             }
 
             if (_document.Values.ContainsKey(setting.Key))
@@ -286,6 +305,11 @@ namespace WindowsGSM
                 }
 
                 string current = editor.Current().Trim();
+                if (setting.Key == "clientPort")
+                {
+                    current = DayZConfigFile.ClientPortFor(gamePort.Current()) ?? string.Empty;
+                }
+
                 bool structural = setting.Kind == DayZValueKind.Bool01 || setting.Kind == DayZValueKind.BoolTF || setting.Kind == DayZValueKind.Number || setting.Kind == DayZValueKind.Choice;
                 bool write = setting.Kind == DayZValueKind.QueryPort
                     || editor.Present
@@ -294,6 +318,11 @@ namespace WindowsGSM
                 if (current.Length == 0)
                 {
                     write = false;
+                }
+
+                if (setting.Key == "clientPort" && current.Length > 0)
+                {
+                    write = true;
                 }
 
                 if (!write)
@@ -387,7 +416,6 @@ namespace WindowsGSM
 
             int game = ParsePort(Find("gamePort").Current());
             int query = ParsePort(Find("steamQueryPort").Current());
-            int client = ParsePort(Find("clientPort").Current());
             if (game < 1 || game > 65535)
             {
                 return "The game port has to be between 1 and 65535.";
@@ -405,9 +433,8 @@ namespace WindowsGSM
 
             var main = Owner as MainWindow;
             IEnumerable<string> others = main == null ? null : main.OtherGamePorts(_serverId);
-            SettingEditor clientEditor = Find("clientPort");
             SettingEditor instance = Find("instanceId");
-            int clientCheck = clientEditor != null && clientEditor.Changed() ? client : 0;
+            int clientCheck = game > 0 && game < 65535 ? game + 1 : 0;
             string instanceCheck = instance != null && instance.Changed() ? instance.Current() : null;
             foreach (string message in DayZPreflight.Overlaps(_serverId, game, query, clientCheck, instanceCheck, others))
             {
@@ -443,7 +470,7 @@ namespace WindowsGSM
                 ? current.Values["hostname"]
                 : config.ServerName;
             string instanceId = current.Values.ContainsKey("instanceId") ? current.Values["instanceId"] : null;
-            DayZConfigFile.WriteStock(_serverId, hostname, config.ServerMaxPlayer, config.ServerQueryPort, instanceId);
+            DayZConfigFile.WriteStock(_serverId, hostname, config.ServerMaxPlayer, config.ServerQueryPort, instanceId, config.ServerPort);
 
             string param = "-config=serverDZ.cfg -profiles=profile -doLogs -adminLog -freezeCheck";
             param = DayZLaunchLine.SetList(param, "mod", DayZLaunchLine.List(config.ServerParam, "mod"));
@@ -459,7 +486,7 @@ namespace WindowsGSM
             }
 
             LoadSettings();
-            StatusText.Text = "Settings are back to the stock file. The server name, ports, player slots, instance id, and mods were kept. Restart the server before this applies.";
+            StatusText.Text = "Settings are back to the stock file. The server name, ports, player slots, instance id, and mods were kept. The client port is the game port plus one. Restart the server before this applies.";
         }
 
         private void ReloadSettings_Click(object sender, RoutedEventArgs e)

@@ -1945,6 +1945,12 @@ namespace WindowsGSM
                     {
                         Log(server.ID, "[Notice] " + modNote);
                     }
+
+                    string keyNote = Functions.Workshop.WorkshopInstaller.SyncKeys(server.ID);
+                    if (!string.IsNullOrWhiteSpace(keyNote))
+                    {
+                        Log(server.ID, "[Notice] " + keyNote);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -2136,16 +2142,15 @@ namespace WindowsGSM
             {
                 if (server.Game == GameServer.DAYZ.FullName)
                 {
-                    if (!saveRequested)
+                    try
                     {
-                        try
+                        if (await gameServer.Stop(p))
                         {
-                            saveRequested = await gameServer.Stop(p);
+                            saveRequested = true;
                         }
-                        catch
-                        {
-                            saveRequested = false;
-                        }
+                    }
+                    catch
+                    {
                     }
                 }
                 else

@@ -587,7 +587,20 @@ namespace WindowsGSM.DiscordBot
 
                 store.Save(server.Id, ordered, game.UsesDayZLayout);
                 await RefreshModWindow(server.Id);
-                await Send(message, server.Name, "Applied profile " + ModProfiles.Safe(name) + ". Restart the server to load that order.");
+                int missing = 0;
+                foreach (InstalledWorkshopMod mod in ordered)
+                {
+                    if (!mod.FilesPresent)
+                    {
+                        missing++;
+                    }
+                }
+
+                string applied = "Applied profile " + ModProfiles.Safe(name) + ".";
+                applied += missing > 0
+                    ? " " + missing + " of those mods are not on disk yet. Update them to download the files."
+                    : " Restart the server to load that order.";
+                await Send(message, server.Name, applied);
                 return;
             }
 
