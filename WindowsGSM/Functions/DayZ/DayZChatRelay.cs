@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -538,6 +539,7 @@ namespace WindowsGSM.Functions.DayZ
             private readonly Func<bool> _stillRunning;
             private readonly Action<string> _log;
             private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
+            private readonly BlockingCollection<string> _chatToDiscord = new BlockingCollection<string>();
             private BattlEyeRCon _rcon;
             private string _password;
 
@@ -624,6 +626,7 @@ namespace WindowsGSM.Functions.DayZ
             public void Loop()
             {
                 Task.Run(() => WatchPing());
+                Task.Run(() => PostQueuedChat());
                 try
                 {
                     while (!_cancel.IsCancellationRequested && _stillRunning())
@@ -710,6 +713,7 @@ namespace WindowsGSM.Functions.DayZ
                 }
                 finally
                 {
+                    _chatToDiscord.CompleteAdding();
                     _cancel.Cancel();
                     lock (Gate)
                     {
@@ -779,14 +783,39 @@ namespace WindowsGSM.Functions.DayZ
                 }
             }
 
+            private void PostQueuedChat()
+            {
+                try
+                {
+                    foreach (string line in _chatToDiscord.GetConsumingEnumerable())
+                    {
+                        if (_cancel.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        Post(ChannelId, line).GetAwaiter().GetResult();
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+
             private void OnServerMessage(string line)
             {
-                if (ChannelId == 0 || !IsGameChat(line))
+                if (ChannelId == 0 || !IsGameChat(line) || _cancel.IsCancellationRequested)
                 {
                     return;
                 }
 
-                Post(ChannelId, line.Trim()).GetAwaiter().GetResult();
+                try
+                {
+                    _chatToDiscord.Add(line.Trim());
+                }
+                catch (InvalidOperationException)
+                {
+                }
             }
 
             private void Wait(int milliseconds)

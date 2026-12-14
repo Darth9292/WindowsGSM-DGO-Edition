@@ -201,11 +201,29 @@ namespace WindowsGSM.Functions.Workshop
 
             try
             {
-                DeleteDirectory(dest);
+                var keyNames = new List<string>();
+                if (mod.KeyFiles != null)
+                {
+                    foreach (string name in mod.KeyFiles)
+                    {
+                        AddKeyName(keyNames, name);
+                    }
+                }
+
+                if (Directory.Exists(dest))
+                {
+                    foreach (string name in KeyNamesInMod(dest))
+                    {
+                        AddKeyName(keyNames, name);
+                    }
+                }
+
                 if (game.UsesDayZLayout)
                 {
-                    RemoveKeys(Path.Combine(serverRoot, "keys"), mod.KeyFiles, keysUsedByOthers);
+                    RemoveKeys(Path.Combine(serverRoot, "keys"), keyNames, keysUsedByOthers);
                 }
+
+                DeleteDirectory(dest);
             }
             catch (Exception ex)
             {
@@ -385,6 +403,54 @@ namespace WindowsGSM.Functions.Workshop
             }
 
             return cleaned;
+        }
+
+        private static List<string> KeyNamesInMod(string modRoot)
+        {
+            var names = new List<string>();
+            bool foundDir = false;
+            foreach (string folder in new[] { "keys", "Keys", "key", "Key" })
+            {
+                string dir = Path.Combine(modRoot, folder);
+                if (!Directory.Exists(dir))
+                {
+                    continue;
+                }
+
+                foundDir = true;
+                foreach (string file in Directory.GetFiles(dir, "*.bikey"))
+                {
+                    AddKeyName(names, Path.GetFileName(file));
+                }
+            }
+
+            if (!foundDir)
+            {
+                foreach (string file in Directory.GetFiles(modRoot, "*.bikey"))
+                {
+                    AddKeyName(names, Path.GetFileName(file));
+                }
+            }
+
+            return names;
+        }
+
+        private static void AddKeyName(List<string> names, string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\' }) >= 0)
+            {
+                return;
+            }
+
+            foreach (string existing in names)
+            {
+                if (string.Equals(existing, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+
+            names.Add(name);
         }
 
         private static List<string> CopyKeys(string modRoot, string keysDir)

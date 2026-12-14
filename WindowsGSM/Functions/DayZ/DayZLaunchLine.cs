@@ -107,6 +107,37 @@ namespace WindowsGSM.Functions.DayZ
             }
         }
 
+        public static string SetValue(string serverParam, string name, string value)
+        {
+            string param = Without(serverParam, name);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return param;
+            }
+
+            return AppendToken(param, "-" + name + "=" + Quote(value.Trim()));
+        }
+
+        public static string SetList(string serverParam, string name, IList<string> values)
+        {
+            string param = Without(serverParam, name);
+            var clean = new List<string>();
+            if (values != null)
+            {
+                foreach (string value in values)
+                {
+                    AddList(clean, value);
+                }
+            }
+
+            if (clean.Count == 0)
+            {
+                return param;
+            }
+
+            return AppendToken(param, "-" + name + "=" + Quote(string.Join(";", clean)));
+        }
+
         public static string Without(string serverParam, params string[] names)
         {
             string param = serverParam ?? string.Empty;
@@ -159,6 +190,26 @@ namespace WindowsGSM.Functions.DayZ
                     items.Add(item);
                 }
             }
+        }
+
+        private static string AppendToken(string param, string token)
+        {
+            if (string.IsNullOrEmpty(param))
+            {
+                return token;
+            }
+
+            return param + " " + token;
+        }
+
+        private static string Quote(string value)
+        {
+            if (value.IndexOf(' ') >= 0 || value.IndexOf('\t') >= 0)
+            {
+                return "\"" + value + "\"";
+            }
+
+            return value;
         }
 
         private static void AppendFlag(StringBuilder built, string name, bool enabled)

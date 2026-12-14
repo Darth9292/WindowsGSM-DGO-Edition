@@ -51,7 +51,7 @@ namespace WindowsGSM.Functions.DayZ
 
             const string ports = "Ports";
             Add(ports, "gamePort", "Game port (-port)", "The port players connect to. It is a launch parameter, not a line in serverDZ.cfg, which is why the stock example never shows it. WindowsGSM also stores this as the server port. It must be different from the Steam query port. Restart to apply.", "2302", DayZValueKind.GamePort, false);
-            Add(ports, "steamQueryPort", "Steam query port", "The port Steam uses for the server browser and for this app's player count. It is not the game port. Stock examples often leave it out, and a server with the wrong value runs but never appears in the browser. Saving writes it into serverDZ.cfg and into WindowsGSM's query port.", "27016", DayZValueKind.QueryPort, false);
+            Add(ports, "steamQueryPort", "Steam query port", "The port Steam uses for the server browser and for this app's player count. It has to be different from the game port. Stock examples often leave it out, and a server with the wrong value runs but never appears in the browser. This is the same port as Edit Config. Saving either one writes both.", "27016", DayZValueKind.QueryPort, false);
             Add(ports, "clientPort", "Client port", "Forces the port a connecting game uses. Leave it alone unless you have a reason to pin it. Not in the stock example.", "2304", DayZValueKind.Number, false);
 
             const string launch = "Launch line";
@@ -76,7 +76,7 @@ namespace WindowsGSM.Functions.DayZ
             Add(name, "motd", "Message of the day", "One chat line per row. Written as motd[] in the config. Not in the stock example.", "", DayZValueKind.Motd, false);
             Add(name, "motdInterval", "MOTD interval (seconds)", "Gap between message lines.", "60", DayZValueKind.Number, false);
             Add(name, "enableWhitelist", "Whitelist only", "1 lets in only Steam IDs from the whitelist file. An empty whitelist locks everyone out, including you.", "0", DayZValueKind.Bool01, true);
-            Add(name, "maxPlayers", "Max players", "Slot count. Raising it raises RAM use. Saving also updates WindowsGSM's max players.", "60", DayZValueKind.Number, true);
+            Add(name, "maxPlayers", "Max players", "Slot count. Raising it raises RAM use. This is the same number as Edit Config. Saving either one writes both.", "60", DayZValueKind.Number, true);
             Add(name, "MaxPing", "Max ping kick", "Players above this ping are kicked. The capital M is required. The misspelled or lowercase form is ignored. Not in the stock example.", "300", DayZValueKind.Number, false);
             Add(name, "pingWarning", "Ping warning", "Ping at which the player sees a yellow warning.", "200", DayZValueKind.Number, false);
             Add(name, "pingCritical", "Ping critical", "Ping at which the warning turns red. Keep it below Max ping.", "250", DayZValueKind.Number, false);
@@ -112,7 +112,7 @@ namespace WindowsGSM.Functions.DayZ
             Add(world, "lootHistory", "Loot history files", "How many persistence history files to keep. Dropped from the official docs, still read by configs in the wild.", "1", DayZValueKind.Number, false);
             Add(world, "storeHouseStateDisabled", "Do not save door state", "True stops saving house doors. A workaround for persistence trouble, not a normal setting.", "false", DayZValueKind.BoolTF, false);
             Add(world, "enableCfgGameplayFile", "Use cfggameplay.json", "1 makes the server read cfggameplay.json for stamina, base building, and other gameplay rules. 0 ignores that file.", "0", DayZValueKind.Bool01, true);
-            Add(world, "missionTemplate", "Mission template", "Must match a folder in mpmissions, for example dayzOffline.chernarusplus. A typo here is why a server starts and then sits doing nothing. This is the template inside class Missions.", "dayzOffline.chernarusplus", DayZValueKind.Mission, true);
+            Add(world, "missionTemplate", "Mission template", "Must match a folder in mpmissions, for example dayzOffline.chernarusplus. A typo here is why a server starts and then sits doing nothing. This is the template inside class Missions, and it is the same mission as the Map box in Edit Config. Saving either one writes both.", "dayzOffline.chernarusplus", DayZValueKind.Mission, true);
 
             const string integrity = "Integrity";
             Add(integrity, "verifySignatures", "Verify signatures", "Checks mod PBOs against their keys. Only 2 is supported.", "2", DayZValueKind.Number, true);

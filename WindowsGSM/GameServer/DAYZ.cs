@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.Workshop;
@@ -153,6 +152,16 @@ namespace WindowsGSM.GameServer
 
         private string BuildArguments(string root)
         {
+            try
+            {
+                Note(DayZSharedSettings.AlignForStart(_serverData));
+                Note(DayZSharedSettings.AlignModsForStart(_serverData));
+            }
+            catch (Exception ex)
+            {
+                Note("Could not line up the Map box and serverDZ.cfg before start. " + ex.Message);
+            }
+
             string original = _serverData.ServerParam ?? string.Empty;
             string configName = DayZLaunchLine.Value(original, "config") ?? "serverDZ.cfg";
             string configPath = Path.IsPathRooted(configName) ? configName : Path.Combine(root, configName);
@@ -162,19 +171,19 @@ namespace WindowsGSM.GameServer
             }
             catch (Exception ex)
             {
-                Notice = "Could not update the DayZ config before start. " + ex.Message;
+                Note("Could not update the DayZ config before start. " + ex.Message);
             }
 
             if (!File.Exists(configPath))
             {
-                Notice = Path.GetFileName(configPath) + " not found (" + configPath + ")";
+                Note(Path.GetFileName(configPath) + " not found (" + configPath + ")");
             }
 
             int gamePort;
             int queryPort;
             if (int.TryParse(_serverData.ServerPort, out gamePort) && int.TryParse(_serverData.ServerQueryPort, out queryPort) && queryPort >= gamePort && queryPort <= gamePort + 2)
             {
-                Notice = "Query port " + queryPort + " sits on the game ports " + gamePort + " to " + (gamePort + 2) + ". Move the query port so the server can show in the browser.";
+                Note("Query port " + queryPort + " sits on the game ports " + gamePort + " to " + (gamePort + 2) + ". Move the query port so the server can show in the browser.");
             }
 
             string param = DayZLaunchLine.Without(original, "port", "ip", "mod", "serverMod");
@@ -191,15 +200,6 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrEmpty(_serverData.ServerPort))
             {
                 param += " -port=" + _serverData.ServerPort;
-            }
-
-            if (DayZLaunchLine.Value(original, "mission") == null)
-            {
-                string mission = MissionArgument(root);
-                if (!string.IsNullOrEmpty(mission))
-                {
-                    param += " " + Quote("-mission=" + mission);
-                }
             }
 
             string mods = JoinMods(original, "mod", WorkshopModStore.ClientModsFile);
@@ -230,23 +230,14 @@ namespace WindowsGSM.GameServer
             return param.Trim();
         }
 
-        private string MissionArgument(string root)
+        private void Note(string text)
         {
-            string map = string.IsNullOrWhiteSpace(_serverData.ServerMap) ? Defaultmap : _serverData.ServerMap.Trim();
-            if (!Regex.IsMatch(map, @"\A[A-Za-z0-9_.-]+\z") || map == "." || map == "..")
+            if (string.IsNullOrWhiteSpace(text))
             {
-                Notice = "Map must be a mission folder name, for example dayzOffline.chernarusplus. The mission already in serverDZ.cfg will be used.";
-                return null;
+                return;
             }
 
-            string folder = Path.Combine(root, "mpmissions", map);
-            if (!Directory.Exists(folder))
-            {
-                Notice = "Mission folder not found (" + folder + "). The mission already in serverDZ.cfg will be used.";
-                return null;
-            }
-
-            return folder;
+            Notice = string.IsNullOrEmpty(Notice) ? text : Notice + " " + text;
         }
 
         private string JoinMods(string original, string flag, string fileName)
@@ -260,8 +251,14 @@ namespace WindowsGSM.GameServer
                     DayZLaunchLine.AddList(mods, line);
                 }
             }
+            else
+            {
+                foreach (string item in DayZLaunchLine.List(original, flag))
+                {
+                    DayZLaunchLine.AddList(mods, item);
+                }
+            }
 
-            DayZLaunchLine.AddList(mods, string.Join(";", DayZLaunchLine.List(original, flag)));
             return mods.Count == 0 ? string.Empty : string.Join(";", mods);
         }
 

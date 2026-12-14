@@ -391,6 +391,7 @@
     <Compile Include="Functions\DayZ\DayZRptLog.cs" />
     <Compile Include="Functions\DayZ\DayZRcon.cs" />
     <Compile Include="Functions\DayZ\DayZSettingCatalog.cs" />
+    <Compile Include="Functions\DayZ\DayZSharedSettings.cs" />
     <Compile Include="Functions\DayZ\ServerToolsOptions.cs" />
     <Compile Include="DiscordBot\ServerToolsCommands.cs" />
     <Compile Include="Functions\ServerCache.cs" />

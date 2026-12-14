@@ -137,6 +137,47 @@ namespace WindowsGSM
                 editor.Present = IsPresent(editor.Setting, launch);
                 editor.Set(editor.Loaded);
             }
+
+            string shown = DayZSharedSettings.ChooseShownMission(config.ServerMap, _document.MissionTemplate);
+            SettingEditor missionEditor = Find("missionTemplate");
+            if (missionEditor != null && !string.IsNullOrEmpty(shown))
+            {
+                if (!string.Equals(config.ServerMap, shown, StringComparison.OrdinalIgnoreCase))
+                {
+                    ServerConfig.SetSetting(_serverId, ServerConfig.SettingName.ServerMap, shown);
+                }
+
+                if (!string.Equals(missionEditor.Loaded, shown, StringComparison.OrdinalIgnoreCase))
+                {
+                    missionEditor.Loaded = shown;
+                    missionEditor.Present = true;
+                    missionEditor.Set(shown);
+                }
+            }
+        }
+
+        public void ReloadFromDisk()
+        {
+            LoadSettings();
+            StatusText.Text = "Reloaded. Edit Config saved the shared ports, mission, and launch line.";
+        }
+
+        public void ShowSharedMission(string mission)
+        {
+            SettingEditor editor = Find("missionTemplate");
+            if (editor == null || editor.Changed() || string.IsNullOrWhiteSpace(mission))
+            {
+                return;
+            }
+
+            if (string.Equals(editor.Current().Trim(), mission.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            editor.Loaded = mission.Trim();
+            editor.Present = true;
+            editor.Set(editor.Loaded);
         }
 
         private string LoadedValue(DayZSetting setting, ServerConfig config, DayZLaunchState launch)
@@ -268,7 +309,8 @@ namespace WindowsGSM
                 FilePatching = On("filePatching"),
                 NoFilePatching = On("noFilePatching")
             };
-            ServerConfig.SetSetting(_serverId, ServerConfig.SettingName.ServerParam, DayZLaunchLine.Write(_serverParam, state));
+            string savedParam = DayZLaunchLine.Write(_serverParam, state);
+            ServerConfig.SetSetting(_serverId, ServerConfig.SettingName.ServerParam, savedParam);
             ServerConfig.SetSetting(_serverId, ServerConfig.SettingName.ServerPort, gamePort.Current().Trim());
             ServerConfig.SetSetting(_serverId, ServerConfig.SettingName.ServerQueryPort, queryPort.Current().Trim());
             SettingEditor slots = Find("maxPlayers");
@@ -276,6 +318,15 @@ namespace WindowsGSM
             {
                 ServerConfig.SetSetting(_serverId, ServerConfig.SettingName.ServerMaxPlayer, slots.Current().Trim());
             }
+
+            string effectiveMission = missionTemplate;
+            if (string.IsNullOrWhiteSpace(effectiveMission) && mission != null && mission.Present)
+            {
+                effectiveMission = mission.Loaded;
+            }
+
+            DayZSharedSettings.MirrorMissionFromTools(_serverId, effectiveMission, ref savedParam);
+            _serverParam = savedParam;
 
             var main = Owner as MainWindow;
             if (main != null)

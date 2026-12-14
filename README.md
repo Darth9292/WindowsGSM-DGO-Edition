@@ -171,7 +171,7 @@ This is the server config, including the ports that the stock example file leave
 
 **Run start check** lists problems before you start, such as a bad port or a missing file. The same check runs on its own when the server starts, and problems are written to the log. If nothing is wrong, it says so and stays quiet in the start log.
 
-When the server starts, WindowsGSM writes the max players and the query port into `serverDZ.cfg` and keeps the previous file as `.bak`. The name in the server list stays separate from the hostname players see. The Map box is used as the mission when that folder exists and the start parameters do not already choose one.
+Edit Config and DayZ Tools share the game port, the query port, the max players, and the mission. Saving either screen writes both, and a screen that is already open reloads so it keeps the save you just made. The name in the server list stays separate from the hostname players see. The mod manager and the `-mod` / `-serverMod` text in the start parameters are the same list. Saving either one updates the other. At start, max players and the query port are written into `serverDZ.cfg` again, and the previous file is kept as `.bak`.
 
 **Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn **Embed Console** on and start the server again. Stop asks DayZ to save before the process is closed.
 

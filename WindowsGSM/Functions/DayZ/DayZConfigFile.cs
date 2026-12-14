@@ -242,6 +242,41 @@ namespace WindowsGSM.Functions.DayZ
                 updated = SetRootValue(updated, "steamQueryPort", queryPort.Trim());
             }
 
+            ReplaceIfChanged(configPath, original, updated);
+        }
+
+        public static string ReadMissionTemplate(string configPath)
+        {
+            if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
+            {
+                return null;
+            }
+
+            string text = File.ReadAllText(configPath);
+            int at = text.IndexOf("class Missions", StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                return null;
+            }
+
+            Match match = Regex.Match(text.Substring(at), "template\\s*=\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups[1].Value : null;
+        }
+
+        public static void SetMissionTemplate(string configPath, string mission)
+        {
+            if (string.IsNullOrWhiteSpace(configPath) || string.IsNullOrWhiteSpace(mission) || !File.Exists(configPath))
+            {
+                return;
+            }
+
+            string original = File.ReadAllText(configPath);
+            string updated = ReplaceMissionTemplate(original, mission.Trim());
+            ReplaceIfChanged(configPath, original, updated);
+        }
+
+        private static void ReplaceIfChanged(string configPath, string original, string updated)
+        {
             if (updated == original)
             {
                 return;
@@ -260,6 +295,37 @@ namespace WindowsGSM.Functions.DayZ
                     File.Delete(temporary);
                 }
             }
+        }
+
+        private static string ReplaceMissionTemplate(string text, string mission)
+        {
+            string quoted = Escape(mission);
+            int at = text.IndexOf("class Missions", StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                if (text.Length > 0 && !text.EndsWith("\n"))
+                {
+                    text += Environment.NewLine;
+                }
+
+                return text
+                    + "class Missions" + Environment.NewLine
+                    + "{" + Environment.NewLine
+                    + "    class DayZ" + Environment.NewLine
+                    + "    {" + Environment.NewLine
+                    + "        template=\"" + quoted + "\";" + Environment.NewLine
+                    + "    };" + Environment.NewLine
+                    + "};" + Environment.NewLine;
+            }
+
+            Match match = Regex.Match(text.Substring(at), "template\\s*=\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase);
+            if (!match.Success)
+            {
+                return text;
+            }
+
+            int start = at + match.Groups[1].Index;
+            return text.Remove(start, match.Groups[1].Length).Insert(start, quoted);
         }
 
         private static bool IsWholeNumber(string value)

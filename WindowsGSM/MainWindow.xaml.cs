@@ -24,6 +24,7 @@ using System.Management;
 using System.Windows.Media.Imaging;
 using ControlzEx.Theming;
 using WindowsGSM.Functions;
+using WindowsGSM.Functions.DayZ;
 using Label = System.Windows.Controls.Label;
 using Orientation = System.Windows.Controls.Orientation;
 using System.Windows.Documents;
@@ -1884,6 +1885,29 @@ namespace WindowsGSM
 
         private async Task<dynamic> Server_BeginStart(ServerTable server)
         {
+            if (server.Game == GameServer.DAYZ.FullName)
+            {
+                try
+                {
+                    var fresh = new ServerConfig(server.ID);
+                    string missionNote = DayZSharedSettings.AlignForStart(fresh);
+                    if (!string.IsNullOrWhiteSpace(missionNote))
+                    {
+                        Log(server.ID, "[Notice] " + missionNote);
+                    }
+
+                    string modNote = DayZSharedSettings.AlignModsForStart(fresh);
+                    if (!string.IsNullOrWhiteSpace(modNote))
+                    {
+                        Log(server.ID, "[Notice] " + modNote);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log(server.ID, "[Notice] Could not line up the Map box and serverDZ.cfg before start. " + ex.Message);
+                }
+            }
+
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
             if (gameServer == null) { return null; }
 
@@ -3693,6 +3717,38 @@ namespace WindowsGSM
             numericUpDown_EC_ServerPort.Value = int.TryParse(serverConfig.ServerPort, out var port) ? port : int.Parse(gameServer.Port);
             numericUpDown_EC_ServerQueryPort.Value = int.TryParse(serverConfig.ServerQueryPort, out var queryPort) ? queryPort : int.Parse(gameServer.QueryPort);
             textbox_EC_ServerMap.Text = serverConfig.ServerMap;
+            if (serverConfig.ServerGame == GameServer.DAYZ.FullName)
+            {
+                string cfgMission = null;
+                try
+                {
+                    cfgMission = DayZConfigFile.ReadMissionTemplate(DayZSharedSettings.ConfigPath(serverId, serverConfig.ServerParam));
+                }
+                catch (Exception)
+                {
+                    cfgMission = null;
+                }
+
+                string shown = DayZSharedSettings.ChooseShownMission(serverConfig.ServerMap, cfgMission);
+                if (!string.IsNullOrEmpty(shown))
+                {
+                    textbox_EC_ServerMap.Text = shown;
+                    if (!string.Equals(serverConfig.ServerMap, shown, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerMap, shown);
+                    }
+
+                    foreach (Window window in System.Windows.Application.Current.Windows)
+                    {
+                        DayZToolsWindow tools = window as DayZToolsWindow;
+                        if (tools != null && tools.ServerId == serverId)
+                        {
+                            tools.ShowSharedMission(shown);
+                        }
+                    }
+                }
+            }
+
             textbox_EC_ServerGSLT.Text = serverConfig.ServerGSLT;
             textbox_EC_ServerParam.Text = serverConfig.ServerParam;
             return true;
@@ -3712,6 +3768,22 @@ namespace WindowsGSM
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerMap, textbox_EC_ServerMap.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerGSLT, textbox_EC_ServerGSLT.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerParam, textbox_EC_ServerParam.Text.Trim());
+            if (textbox_EC_ServerGame.Text.Trim() == GameServer.DAYZ.FullName)
+            {
+                bool modsChanged;
+                string problem = DayZSharedSettings.MirrorFromEditConfig(
+                    server.ID,
+                    textbox_EC_ServerMap.Text,
+                    numericUpDown_EC_ServerMaxplayer.Value.ToString(),
+                    numericUpDown_EC_ServerQueryPort.Value.ToString(),
+                    textbox_EC_ServerParam.Text.Trim(),
+                    out modsChanged);
+                ReloadOpenDayZEditors(server.ID, modsChanged);
+                if (!string.IsNullOrEmpty(problem))
+                {
+                    MessageBox.Show(problem, "Edit Config", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
 
             LoadServerTable();
             MahAppFlyout_EditConfig.IsOpen = false;
@@ -4225,6 +4297,32 @@ namespace WindowsGSM
                 if (int.TryParse(config.ServerMaxPlayer, out maxPlayers))
                 {
                     numericUpDown_EC_ServerMaxplayer.Value = maxPlayers;
+                }
+
+                textbox_EC_ServerMap.Text = config.ServerMap ?? string.Empty;
+                textbox_EC_ServerParam.Text = config.ServerParam ?? string.Empty;
+            }
+        }
+
+        private void ReloadOpenDayZEditors(string serverId, bool reloadMods)
+        {
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                DayZToolsWindow tools = window as DayZToolsWindow;
+                if (tools != null && tools.ServerId == serverId)
+                {
+                    tools.ReloadFromDisk();
+                }
+
+                if (!reloadMods)
+                {
+                    continue;
+                }
+
+                ModManagerWindow mods = window as ModManagerWindow;
+                if (mods != null && mods.ServerId == serverId)
+                {
+                    mods.ReloadAfterSharedSave();
                 }
             }
         }

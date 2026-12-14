@@ -740,6 +740,14 @@ namespace WindowsGSM
             }
         }
 
+        public void ReloadAfterSharedSave()
+        {
+            Dispatcher.BeginInvoke(new Action(async () =>
+            {
+                await ReloadInstalledAsync();
+            }));
+        }
+
         private async void RefreshInstalled_Click(object sender, RoutedEventArgs e)
         {
             await ReloadInstalledAsync();

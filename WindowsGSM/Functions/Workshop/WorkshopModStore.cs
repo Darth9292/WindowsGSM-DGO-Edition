@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
+using WindowsGSM.Functions.DayZ;
 
 namespace WindowsGSM.Functions.Workshop
 {
@@ -87,6 +88,117 @@ namespace WindowsGSM.Functions.Workshop
 
             File.WriteAllText(Path.Combine(configDir, ClientModsFile), string.Join("\n", client));
             File.WriteAllText(Path.Combine(configDir, ServerModsFile), string.Join("\n", server));
+            string param = new ServerConfig(serverId).ServerParam ?? string.Empty;
+            string next = DayZLaunchLine.SetList(param, "mod", client);
+            next = DayZLaunchLine.SetList(next, "serverMod", server);
+            if (!string.Equals(next, param, StringComparison.Ordinal))
+            {
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerParam, next);
+                RefreshEditConfig(serverId);
+            }
+        }
+
+        public bool HasDayZModFiles(string serverId, out List<string> clientMods, out List<string> serverMods)
+        {
+            string dir = Path.GetDirectoryName(StorePath(serverId));
+            string clientPath = Path.Combine(dir, ClientModsFile);
+            string serverPath = Path.Combine(dir, ServerModsFile);
+            clientMods = ReadCfg(clientPath);
+            serverMods = ReadCfg(serverPath);
+            return File.Exists(clientPath) || File.Exists(serverPath);
+        }
+
+        public void ApplyLaunchLists(string serverId, IList<string> clientMods, IList<string> serverMods)
+        {
+            string configDir = Path.GetDirectoryName(StorePath(serverId));
+            Directory.CreateDirectory(configDir);
+            File.WriteAllText(Path.Combine(configDir, ClientModsFile), JoinLines(clientMods));
+            File.WriteAllText(Path.Combine(configDir, ServerModsFile), JoinLines(serverMods));
+            WorkshopGame game;
+            if (!WorkshopCatalog.TryGet(GameServer.DAYZ.FullName, out game))
+            {
+                return;
+            }
+
+            Save(serverId, OrderLikeLaunch(Load(serverId, game), clientMods, serverMods), false);
+        }
+
+        private static void RefreshEditConfig(string serverId)
+        {
+            System.Windows.Application app = System.Windows.Application.Current;
+            if (app == null)
+            {
+                return;
+            }
+
+            app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                System.Windows.Application current = System.Windows.Application.Current;
+                if (current == null)
+                {
+                    return;
+                }
+
+                foreach (System.Windows.Window window in current.Windows)
+                {
+                    MainWindow main = window as MainWindow;
+                    if (main != null)
+                    {
+                        main.ApplyEndpointFromConfig(serverId);
+                    }
+                }
+            }));
+        }
+
+        private static string JoinLines(IList<string> lines)
+        {
+            if (lines == null || lines.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return string.Join("\n", lines);
+        }
+
+        private static List<InstalledWorkshopMod> OrderLikeLaunch(List<InstalledWorkshopMod> mods, IList<string> clientMods, IList<string> serverMods)
+        {
+            var ordered = new List<InstalledWorkshopMod>();
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Take(ordered, used, mods, clientMods);
+            Take(ordered, used, mods, serverMods);
+            if (mods != null)
+            {
+                foreach (InstalledWorkshopMod mod in mods)
+                {
+                    string folder = mod.FolderName ?? string.Empty;
+                    if (used.Add(folder))
+                    {
+                        ordered.Add(mod);
+                    }
+                }
+            }
+
+            return ordered;
+        }
+
+        private static void Take(List<InstalledWorkshopMod> ordered, HashSet<string> used, List<InstalledWorkshopMod> mods, IList<string> names)
+        {
+            if (names == null || mods == null)
+            {
+                return;
+            }
+
+            foreach (string name in names)
+            {
+                foreach (InstalledWorkshopMod mod in mods)
+                {
+                    if (string.Equals(mod.FolderName, name, StringComparison.OrdinalIgnoreCase) && used.Add(mod.FolderName))
+                    {
+                        ordered.Add(mod);
+                        break;
+                    }
+                }
+            }
         }
 
         public static bool IsInside(string parent, string child)
