@@ -34,7 +34,7 @@ namespace WindowsGSM.Functions.Workshop
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         }
 
-        public WorkshopOwnModsResult Load(string workshopAppId, string guardCode)
+        public WorkshopOwnModsResult Load(string workshopAppId, string guardCode, Action<string> progress = null)
         {
             var result = new WorkshopOwnModsResult();
             if (string.IsNullOrWhiteSpace(workshopAppId) || !Regex.IsMatch(workshopAppId, @"^\d+$"))
@@ -57,6 +57,7 @@ namespace WindowsGSM.Functions.Workshop
                 string refresh;
                 if (_pending == null && TryReadSession(username, out steamId, out refresh))
                 {
+                    Report(progress, "Loading your workshop mods.");
                     string pageError;
                     List<WorkshopItem> saved = LoadPages(workshopAppId, steamId, refresh, out pageError);
                     if (saved != null)
@@ -90,25 +91,27 @@ namespace WindowsGSM.Functions.Workshop
 
                 if (_pending.CodeType == 2 || _pending.CodeType == 3)
                 {
-                    if (string.IsNullOrWhiteSpace(guardCode))
+                    if (!string.IsNullOrWhiteSpace(guardCode))
                     {
-                        result.NeedsGuardCode = true;
-                        result.GuardHint = _pending.CodeType == 2
-                            ? "Enter the Steam Guard code from the email, then choose Send code."
-                            : "Enter the code from the Steam authenticator, then choose Send code.";
-                        return result;
+                        string codeError = SubmitCode(guardCode.Trim());
+                        if (codeError != null)
+                        {
+                            result.Error = codeError;
+                            return result;
+                        }
                     }
-
-                    string codeError = SubmitCode(guardCode.Trim());
-                    if (codeError != null)
+                    else if (!_pending.NeedsApproval || !_pending.AskedForCode)
                     {
-                        result.Error = codeError;
+                        _pending.AskedForCode = true;
+                        result.NeedsGuardCode = true;
+                        result.GuardHint = GuardHint(_pending);
                         return result;
                     }
                 }
 
+                Report(progress, WaitingMessage(_pending));
                 string refreshToken;
-                string pollError = Poll(out steamId, out refreshToken);
+                string pollError = Poll(progress, out steamId, out refreshToken);
                 if (pollError != null)
                 {
                     result.Error = pollError;
@@ -117,6 +120,7 @@ namespace WindowsGSM.Functions.Workshop
 
                 SaveSession(username, steamId, refreshToken);
                 _pending = null;
+                Report(progress, "Signed in. Loading your workshop mods.");
                 string listError;
                 List<WorkshopItem> items = LoadPages(workshopAppId, steamId, refreshToken, out listError);
                 if (items == null)
@@ -164,7 +168,7 @@ namespace WindowsGSM.Functions.Workshop
             string json = "{\"account_name\":" + JsonConvert.SerializeObject(username)
                 + ",\"encrypted_password\":" + JsonConvert.SerializeObject(encrypted)
                 + ",\"encryption_timestamp\":" + JsonConvert.SerializeObject(timestamp)
-                + ",\"remember_login\":true,\"persistence\":1,\"platform_type\":1,\"website_id\":\"Client\",\"device_friendly_name\":\"WindowsGSM\"}";
+                + ",\"remember_login\":true,\"persistence\":1,\"platform_type\":2,\"website_id\":\"Community\",\"device_friendly_name\":\"WindowsGSM\"}";
             HttpResult began = Post(
                 "https://api.steampowered.com/IAuthenticationService/BeginAuthSessionViaCredentials/v1/",
                 "input_json=" + Uri.EscapeDataString(json),
@@ -184,13 +188,47 @@ namespace WindowsGSM.Functions.Workshop
             }
 
             int codeType = 0;
-            foreach (Match match in Regex.Matches(began.Body ?? string.Empty, "\"confirmation_type\"\\s*:\\s*(\\d+)"))
+            bool needsApproval = false;
+            foreach (Match match in Regex.Matches(began.Body ?? string.Empty, "confirmation_?[Tt]ype\"?\\s*:\\s*\"?(\\d+)"))
             {
                 int type;
-                if (int.TryParse(match.Groups[1].Value, out type) && (type == 2 || type == 3))
+                if (!int.TryParse(match.Groups[1].Value, out type))
                 {
-                    codeType = type;
-                    break;
+                    continue;
+                }
+
+                if (type == 2 || type == 3)
+                {
+                    if (codeType != 2)
+                    {
+                        codeType = type;
+                    }
+                }
+                else if (type == 4 || type == 5)
+                {
+                    needsApproval = true;
+                    if (codeType == 0)
+                    {
+                        codeType = type;
+                    }
+                }
+            }
+
+            int interval = 5;
+            int parsedInterval;
+            if (int.TryParse(Digits(began.Body, "interval"), out parsedInterval))
+            {
+                if (parsedInterval < 1)
+                {
+                    interval = 1;
+                }
+                else if (parsedInterval > 5)
+                {
+                    interval = 5;
+                }
+                else
+                {
+                    interval = parsedInterval;
                 }
             }
 
@@ -200,15 +238,45 @@ namespace WindowsGSM.Functions.Workshop
                 ClientId = clientId,
                 RequestId = requestId,
                 SteamId = steamId,
-                CodeType = codeType
+                CodeType = codeType,
+                Interval = interval,
+                NeedsApproval = needsApproval
             };
             return null;
         }
 
+        private static string GuardHint(PendingLogin pending)
+        {
+            string hint = pending.CodeType == 2
+                ? "Enter the Steam Guard code from the email, then choose Send code."
+                : "Enter the code from the Steam authenticator, then choose Send code.";
+            if (pending.NeedsApproval)
+            {
+                hint += " Or approve the prompt in the Steam app, then choose My mods again.";
+            }
+
+            return hint;
+        }
+
+        private static string WaitingMessage(PendingLogin pending)
+        {
+            if (pending.CodeType == 4 || (pending.NeedsApproval && pending.CodeType != 0))
+            {
+                return "Approve the sign-in in the Steam mobile app.";
+            }
+
+            if (pending.CodeType == 5)
+            {
+                return "Approve the sign-in email from Steam.";
+            }
+
+            return "Finishing the Steam sign-in.";
+        }
+
         private string SubmitCode(string code)
         {
-            string json = "{\"client_id\":" + _pending.ClientId
-                + ",\"steamid\":" + _pending.SteamId
+            string json = "{\"client_id\":" + JsonConvert.SerializeObject(_pending.ClientId)
+                + ",\"steamid\":" + JsonConvert.SerializeObject(_pending.SteamId)
                 + ",\"code\":" + JsonConvert.SerializeObject(code)
                 + ",\"code_type\":" + _pending.CodeType + "}";
             HttpResult updated = Post(
@@ -222,16 +290,27 @@ namespace WindowsGSM.Functions.Workshop
             }
 
             _pending.CodeType = 0;
+            _pending.NeedsApproval = false;
             return null;
         }
 
-        private string Poll(out string steamId, out string refreshToken)
+        private string Poll(Action<string> progress, out string steamId, out string refreshToken)
         {
             steamId = _pending.SteamId;
             refreshToken = null;
-            for (int attempt = 0; attempt < 24; attempt++)
+            int interval = _pending.Interval < 1 ? 5 : _pending.Interval;
+            bool waitingOnYou = _pending.CodeType == 4 || _pending.CodeType == 5 || (_pending.NeedsApproval && _pending.CodeType != 0);
+            int attempts = waitingOnYou ? 2 : 4;
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
-                string json = "{\"client_id\":" + _pending.ClientId + ",\"request_id\":" + JsonConvert.SerializeObject(_pending.RequestId) + "}";
+                if (attempt > 0)
+                {
+                    Thread.Sleep(interval * 1000);
+                    Report(progress, "Still waiting for Steam to finish the sign-in.");
+                }
+
+                string json = "{\"client_id\":" + JsonConvert.SerializeObject(_pending.ClientId)
+                    + ",\"request_id\":" + JsonConvert.SerializeObject(_pending.RequestId) + "}";
                 HttpResult polled = Post(
                     "https://api.steampowered.com/IAuthenticationService/PollAuthSessionStatus/v1/",
                     "input_json=" + Uri.EscapeDataString(json),
@@ -241,6 +320,23 @@ namespace WindowsGSM.Functions.Workshop
                 {
                     _pending = null;
                     return problem;
+                }
+
+                string nextId = Digits(polled.Body, "new_client_id");
+                if (!string.IsNullOrEmpty(nextId))
+                {
+                    _pending.ClientId = nextId;
+                }
+
+                if (polled.Body != null && Regex.IsMatch(polled.Body, "\"had_remote_interaction\"\\s*:\\s*true"))
+                {
+                    Report(progress, "The Steam app is showing the approval. Accept it there.");
+                }
+
+                string agreement = Quoted(polled.Body, "agreement_session_url");
+                if (!string.IsNullOrEmpty(agreement))
+                {
+                    return "Steam needs an agreement accepted before this login can finish. Accept it on the Steam website, then choose My mods again.";
                 }
 
                 refreshToken = Quoted(polled.Body, "refresh_token");
@@ -255,10 +351,37 @@ namespace WindowsGSM.Functions.Workshop
                     return null;
                 }
 
-                Thread.Sleep(5000);
+                _pending.Polls++;
             }
 
-            return "Steam didn't finish signing in. Approve the login in the Steam app, then choose My mods again.";
+            if (_pending.Polls >= 18)
+            {
+                _pending = null;
+                return "That sign-in expired. Choose My mods again.";
+            }
+
+            if (_pending.CodeType == 4 || _pending.CodeType == 5 || _pending.NeedsApproval)
+            {
+                return "Steam is still waiting for approval. Approve it in the Steam app, then choose My mods again.";
+            }
+
+            return "Steam didn't finish signing in. Choose My mods again.";
+        }
+
+        private static void Report(Action<string> progress, string message)
+        {
+            if (progress == null || string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+
+            try
+            {
+                progress(message);
+            }
+            catch
+            {
+            }
         }
 
         private List<WorkshopItem> LoadPages(string workshopAppId, string steamId, string refreshToken, out string error)
@@ -615,11 +738,8 @@ namespace WindowsGSM.Functions.Workshop
         {
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = string.IsNullOrEmpty(body) ? "GET" : "POST";
-            request.UserAgent = UserAgent;
-            request.Timeout = 20000;
             request.CookieContainer = cookies ?? new CookieContainer();
-            request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-            request.AllowAutoRedirect = true;
+            Apply(request);
             if (!string.IsNullOrEmpty(body))
             {
                 byte[] bytes = Encoding.UTF8.GetBytes(body);
@@ -638,13 +758,20 @@ namespace WindowsGSM.Functions.Workshop
         {
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = "GET";
+            request.CookieContainer = cookies ?? new CookieContainer();
+            request.Accept = "text/html";
+            Apply(request);
+            return Read(request);
+        }
+
+        private static void Apply(HttpWebRequest request)
+        {
             request.UserAgent = UserAgent;
             request.Timeout = 20000;
-            request.CookieContainer = cookies ?? new CookieContainer();
+            request.ReadWriteTimeout = 20000;
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             request.AllowAutoRedirect = true;
-            request.Accept = "text/html";
-            return Read(request);
+            request.ServicePoint.Expect100Continue = false;
         }
 
         private static HttpResult Read(HttpWebRequest request)
@@ -694,6 +821,10 @@ namespace WindowsGSM.Functions.Workshop
             public string RequestId;
             public string SteamId;
             public int CodeType;
+            public int Interval;
+            public int Polls;
+            public bool NeedsApproval;
+            public bool AskedForCode;
         }
 
         private sealed class HttpResult

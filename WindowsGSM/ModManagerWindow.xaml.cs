@@ -150,11 +150,15 @@ namespace WindowsGSM
                 return;
             }
 
-            SetBusy(true, "Signing in to the saved Steam account. Approve the login if the Steam app asks.", false);
+            SetBusy(true, "Signing in to the saved Steam account.", false);
             try
             {
                 string appId = _game.WorkshopAppId;
-                WorkshopOwnModsResult result = await Task.Run(() => _account.Load(appId, guardCode));
+                var dispatcher = Dispatcher;
+                WorkshopOwnModsResult result = await Task.Run(() => _account.Load(appId, guardCode, message =>
+                {
+                    dispatcher.BeginInvoke(new Action(() => SetStatus(message)));
+                }));
                 if (!IsLoaded)
                 {
                     return;
