@@ -52,7 +52,7 @@ namespace WindowsGSM
             HeaderText.Text = serverName;
             SubText.Text = gameName + "   ·   Workshop " + _game.WorkshopAppId;
             HintText.Text = _game.UsesDayZLayout
-                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. DayZ downloads use the Steam account from Install Game Server, Set Account."
+                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. DayZ downloads use the account saved in Tools, Steam Login. That account needs to own DayZ."
                 : "Select a mod to read it, then install the ones you check. Preview a collection before installing it, and save the list as a profile. Launch options for this game are not changed from here.";
             if (!_serverStopped)
             {

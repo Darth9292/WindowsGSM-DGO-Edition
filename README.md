@@ -140,6 +140,12 @@ The first time, a normal WindowsGSM still looks at the original project for upda
 
 After that, use **Help → Software Updates** inside WindowsGSM. It closes, updates, and opens again. The game servers keep running. If a window ever offers the original WindowsGSM project, decline it.
 
+## Steam Login
+
+Open **Tools → Steam Login**. This is the account SteamCMD uses to install servers and download Workshop mods. Save the username and password there. DayZ mods download when that account owns DayZ. The Steam client on the computer you play on can stay signed in there.
+
+If a download asks for a Steam Guard code, type it on that same window and choose **Send code** while the download is still running. An email code works. A phone authenticator cannot finish an update while nobody is at the machine.
+
 ## Mod Manager
 
 Select a server, then open **Tools → Mod Manager**. This is where workshop mods are searched, installed, ordered, and updated.
@@ -157,7 +163,7 @@ Click a mod to see a larger picture, the description, the size, and when it was 
 
 If the server is stopped, it makes a backup before an update, an uninstall, or a collection install. If that backup fails, nothing is changed. If the server is running, it asks before touching files, and you still need to restart before the change is live.
 
-On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Downloads use the Steam account from **Install Game Server → Set Account**. That account needs to own DayZ.
+On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Downloads use the account from **Tools → Steam Login**. That account needs to own DayZ.
 
 ## DayZ Tools
 

@@ -19,7 +19,20 @@ namespace WindowsGSM.Functions.Workshop
 
     public sealed class WorkshopInstaller
     {
+        private static WorkshopInstaller _active;
         private Process _process;
+
+        public static bool SendToRunning(string text)
+        {
+            WorkshopInstaller active = _active;
+            if (active == null || !active.IsRunning || string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            active.SendInput(text.Trim());
+            return true;
+        }
 
         public bool CancelRequested { get; private set; }
 
@@ -97,7 +110,7 @@ namespace WindowsGSM.Functions.Workshop
 
             if (!anonymous && !haveAccount)
             {
-                return Fail("This workshop needs a Steam account. Open Install Game Server and choose Set Account, then try again.");
+                return Fail("This workshop needs a Steam account. Open Tools and choose Steam Login, then try again.");
             }
 
             if (log != null)
@@ -132,7 +145,18 @@ namespace WindowsGSM.Functions.Workshop
                 return Fail(string.IsNullOrWhiteSpace(steam.Error) ? "Couldn't start SteamCMD." : steam.Error);
             }
 
-            await Task.Run(() => _process.WaitForExit());
+            _active = this;
+            try
+            {
+                await Task.Run(() => _process.WaitForExit());
+            }
+            finally
+            {
+                if (ReferenceEquals(_active, this))
+                {
+                    _active = null;
+                }
+            }
             if (CancelRequested)
             {
                 return new WorkshopInstallResult { Cancelled = true, Error = "Cancelled." };
@@ -146,7 +170,7 @@ namespace WindowsGSM.Functions.Workshop
 
             if (text.IndexOf("Success. Downloaded item", StringComparison.OrdinalIgnoreCase) < 0)
             {
-                return Fail("SteamCMD did not download the workshop item. If it asked for a Steam Guard code, send it and install again.");
+                return Fail("SteamCMD did not download the workshop item. If it asked for a Steam Guard code, open Tools → Steam Login, send the code, and install again.");
             }
 
             string source = ParseDownloadPath(text);

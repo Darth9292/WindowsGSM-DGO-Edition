@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Linq;
+using System.Collections.Generic;
 using System.Text;
 using WindowsGSM.Functions;
 
@@ -573,8 +574,97 @@ namespace WindowsGSM.Installer
             return Tuple.Create(username, password);
         }
 
+        public string SavedUsername
+        {
+            get
+            {
+                Tuple<string, string> account = ReadAccountSafe();
+                return account.Item1 ?? string.Empty;
+            }
+        }
+
+        public bool HasSavedPassword
+        {
+            get
+            {
+                Tuple<string, string> account = ReadAccountSafe();
+                return !string.IsNullOrEmpty(account.Item2);
+            }
+        }
+
+        public string SaveAccount(string username, string newPassword)
+        {
+            username = (username ?? string.Empty).Trim();
+            newPassword = newPassword ?? string.Empty;
+            if (username.Length == 0)
+            {
+                return "Type the Steam username.";
+            }
+
+            if (username.IndexOf('"') >= 0 || newPassword.IndexOf('"') >= 0)
+            {
+                return "The username and password cannot contain a quote.";
+            }
+
+            string password = newPassword;
+            if (password.Length == 0)
+            {
+                password = ReadAccountSafe().Item2 ?? string.Empty;
+            }
+
+            if (password.Length == 0)
+            {
+                return "Type the Steam password.";
+            }
+
+            CreateUserDataTxtIfNotExist();
+            var lines = new List<string>(File.ReadAllLines(_userDataPath));
+            bool wroteUser = false;
+            bool wrotePass = false;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0 || line.StartsWith("//"))
+                {
+                    continue;
+                }
+
+                int split = line.IndexOf('=');
+                if (split <= 0)
+                {
+                    continue;
+                }
+
+                string key = line.Substring(0, split).Trim();
+                if (key == "steamUser")
+                {
+                    lines[i] = "steamUser=\"" + username + "\"";
+                    wroteUser = true;
+                }
+                else if (key == "steamPass")
+                {
+                    lines[i] = "steamPass=\"" + password + "\"";
+                    wrotePass = true;
+                }
+            }
+
+            if (!wroteUser)
+            {
+                lines.Add("steamUser=\"" + username + "\"");
+            }
+
+            if (!wrotePass)
+            {
+                lines.Add("steamPass=\"" + password + "\"");
+            }
+
+            File.WriteAllLines(_userDataPath, lines);
+            return null;
+        }
+
         public void CreateUserDataTxtIfNotExist()
         {
+            Directory.CreateDirectory(_installPath);
             if (!File.Exists(_userDataPath))
             {
                 File.Create(_userDataPath).Dispose();

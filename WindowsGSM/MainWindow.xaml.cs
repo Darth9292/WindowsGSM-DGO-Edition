@@ -1250,7 +1250,7 @@ namespace WindowsGSM
         {
             // Set the elements visibility of Install Server Flyout
             var selectedgame = (Images.Row)comboBox_InstallGameServer.SelectedItem;
-            button_InstallSetAccount.IsEnabled = false;
+            button_InstallSetAccount.IsEnabled = true;
             textBox_InstallToken.Visibility = Visibility.Hidden;
             button_InstallSendToken.Visibility = Visibility.Hidden;
             if (selectedgame == null) { return; }
@@ -1273,14 +1273,58 @@ namespace WindowsGSM
 
         private void Button_SetAccount_Click(object sender, RoutedEventArgs e)
         {
-            var steamCMD = new Installer.SteamCMD();
-            steamCMD.CreateUserDataTxtIfNotExist();
+            OpenSteamLogin();
+        }
 
-            string userDataPath = ServerPath.GetBin("steamcmd", "userData.txt");
-            if (File.Exists(userDataPath))
+        private void Tools_SteamLogin_Click(object sender, RoutedEventArgs e)
+        {
+            OpenSteamLogin();
+        }
+
+        private void OpenSteamLogin()
+        {
+            foreach (Window window in System.Windows.Application.Current.Windows)
             {
-                Process.Start(userDataPath);
+                SteamLoginWindow existing = window as SteamLoginWindow;
+                if (existing != null)
+                {
+                    existing.Activate();
+                    return;
+                }
             }
+
+            var dialog = new SteamLoginWindow(this) { Owner = this };
+            ApplyCurrentTheme(dialog);
+            dialog.Show();
+        }
+
+        public bool SendSteamGuardCode(string code)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                return false;
+            }
+
+            bool sent = false;
+            try
+            {
+                if (Installer != null && !Installer.HasExited)
+                {
+                    Installer.StandardInput.WriteLine(code.Trim());
+                    sent = true;
+                }
+            }
+            catch
+            {
+                // SteamCMD already exited.
+            }
+
+            if (Functions.Workshop.WorkshopInstaller.SendToRunning(code))
+            {
+                sent = true;
+            }
+
+            return sent;
         }
 
         private void Button_SendToken_Click(object sender, RoutedEventArgs e)

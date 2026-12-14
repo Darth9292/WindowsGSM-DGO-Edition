@@ -238,7 +238,7 @@
                         </DockPanel>
 
                         <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top">
-                            <Button x:Name="button_InstallSetAccount" Content="Set Account" DockPanel.Dock="Left" Width="120" Margin="0,0,5,0" Click="Button_SetAccount_Click"/>
+                            <Button x:Name="button_InstallSetAccount" Content="Steam Login" DockPanel.Dock="Left" Width="120" Margin="0,0,5,0" Click="Button_SetAccount_Click"/>
                             <Button x:Name="button_Install" Content="Install" VerticalAlignment="Top" Click="Button_Install_Click"/>
                         </DockPanel>
 
@@ -614,6 +614,7 @@
                         </MenuItem>
                     </MenuItem>
                     <MenuItem Header="Tools" Height="30">
+                        <MenuItem Header="Steam Login" Click="Tools_SteamLogin_Click"/>
                         <MenuItem Header="Mod Manager" Click="Tools_ModManager_Click"/>
                         <MenuItem Header="DayZ Tools" Click="Tools_DayZTools_Click"/>
                         <MenuItem Header="Global Server List Check" Click="Tools_GlobalServerListCheck_Click"/>
