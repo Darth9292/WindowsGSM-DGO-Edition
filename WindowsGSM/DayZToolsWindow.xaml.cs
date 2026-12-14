@@ -88,11 +88,21 @@ namespace WindowsGSM
                 if (setting.Kind == DayZValueKind.Bool01 || setting.Kind == DayZValueKind.BoolTF || setting.Kind == DayZValueKind.LaunchBool)
                 {
                     editor.Box = new CheckBox { Content = setting.Kind == DayZValueKind.BoolTF ? "On (true)" : "On" };
+                    if (!setting.InStockExample && setting.Kind != DayZValueKind.LaunchBool)
+                    {
+                        editor.Box.IsThreeState = true;
+                        editor.Box.ToolTip = "A square means this line is not in the file, so the game uses its own default. Click to turn it on or off.";
+                    }
+
                     panel.Children.Add(editor.Box);
                 }
                 else if (setting.Kind == DayZValueKind.Choice)
                 {
                     editor.Choice = new ComboBox { IsEditable = false, Width = 160, HorizontalAlignment = HorizontalAlignment.Left };
+                    if (!setting.InStockExample)
+                    {
+                        editor.Choice.ToolTip = "Leave this unselected and the line stays out of the file, so the game uses its own default.";
+                    }
                     if (setting.Choices != null)
                     {
                         foreach (string choice in setting.Choices)
@@ -109,6 +119,13 @@ namespace WindowsGSM
                     if (setting.Kind == DayZValueKind.LaunchText && !string.IsNullOrWhiteSpace(setting.DefaultValue))
                     {
                         TextBoxHelper.SetWatermark(editor.Text, "Suggested " + setting.DefaultValue);
+                    }
+                    else if (!setting.InStockExample && setting.Kind != DayZValueKind.GamePort && setting.Kind != DayZValueKind.QueryPort)
+                    {
+                        string hint = string.IsNullOrWhiteSpace(setting.DefaultValue)
+                            ? "Leave empty for the game default"
+                            : "Leave empty for the game default. Example " + setting.DefaultValue;
+                        TextBoxHelper.SetWatermark(editor.Text, hint);
                     }
 
                     panel.Children.Add(editor.Text);
@@ -214,6 +231,12 @@ namespace WindowsGSM
                 return _document.Values[setting.Key];
             }
 
+            // A sample in the catalog is not a value this server is using. Leave the box empty so a save does not write it.
+            if (!setting.InStockExample)
+            {
+                return string.Empty;
+            }
+
             return setting.DefaultValue ?? string.Empty;
         }
 
@@ -268,7 +291,7 @@ namespace WindowsGSM
                     || editor.Present
                     || editor.Changed()
                     || (writeAll && structural && current.Length > 0 && setting.Key != "clientPort");
-                if (current.Length == 0 && setting.Kind != DayZValueKind.Bool01 && setting.Kind != DayZValueKind.BoolTF)
+                if (current.Length == 0)
                 {
                     write = false;
                 }
@@ -380,21 +403,15 @@ namespace WindowsGSM
                 return "The game port and the Steam query port have to be different, or the server will not show in the browser.";
             }
 
-            if (client > 0 && (client == game || client == query))
-            {
-                return "The client port has to be different from the game port and the Steam query port.";
-            }
-
             var main = Owner as MainWindow;
-            if (main != null)
+            IEnumerable<string> others = main == null ? null : main.OtherGamePorts(_serverId);
+            SettingEditor clientEditor = Find("clientPort");
+            SettingEditor instance = Find("instanceId");
+            int clientCheck = clientEditor != null && clientEditor.Changed() ? client : 0;
+            string instanceCheck = instance != null && instance.Changed() ? instance.Current() : null;
+            foreach (string message in DayZPreflight.Overlaps(_serverId, game, query, clientCheck, instanceCheck, others))
             {
-                foreach (string other in main.OtherGamePorts(_serverId))
-                {
-                    if (other == game.ToString(CultureInfo.InvariantCulture))
-                    {
-                        return "Another server on this machine already uses game port " + game + ".";
-                    }
-                }
+                return message;
             }
 
             string fps = ValueOr("limitFPS", string.Empty);
@@ -405,6 +422,44 @@ namespace WindowsGSM
             }
 
             return null;
+        }
+
+        private void ResetSettings_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBoxResult choice = MessageBox.Show(
+                this,
+                "Reset this server's DayZ settings to the stock file?\n\nJoin and admin passwords are cleared. Rules, time, and the mission go back to the stock file, so the mission becomes dayzOffline.chernarusplus. Every line that is not in that file is removed. The launch line goes back to the new-server line.\n\nThe server name, game port, query port, player slots, instance id, and mod list stay, so the save folder is not moved.",
+                "Reset to stock",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (choice != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            var config = new ServerConfig(_serverId);
+            DayZConfigDocument current = DayZConfigFile.Load(_serverId);
+            string hostname = current.Values.ContainsKey("hostname") && !string.IsNullOrWhiteSpace(current.Values["hostname"])
+                ? current.Values["hostname"]
+                : config.ServerName;
+            string instanceId = current.Values.ContainsKey("instanceId") ? current.Values["instanceId"] : null;
+            DayZConfigFile.WriteStock(_serverId, hostname, config.ServerMaxPlayer, config.ServerQueryPort, instanceId);
+
+            string param = "-config=serverDZ.cfg -profiles=profile -doLogs -adminLog -freezeCheck";
+            param = DayZLaunchLine.SetList(param, "mod", DayZLaunchLine.List(config.ServerParam, "mod"));
+            param = DayZLaunchLine.SetList(param, "serverMod", DayZLaunchLine.List(config.ServerParam, "serverMod"));
+            ServerConfig.SetSetting(_serverId, ServerConfig.SettingName.ServerParam, param);
+            DayZSharedSettings.MirrorMissionFromTools(_serverId, DayZSharedSettings.DefaultMission, ref param);
+            _serverParam = param;
+
+            var main = Owner as MainWindow;
+            if (main != null)
+            {
+                main.ApplyEndpointFromConfig(_serverId);
+            }
+
+            LoadSettings();
+            StatusText.Text = "Settings are back to the stock file. The server name, ports, player slots, instance id, and mods were kept. Restart the server before this applies.";
         }
 
         private void ReloadSettings_Click(object sender, RoutedEventArgs e)
@@ -980,6 +1035,11 @@ namespace WindowsGSM
             {
                 if (Box != null)
                 {
+                    if (Box.IsChecked == null)
+                    {
+                        return string.Empty;
+                    }
+
                     bool on = Box.IsChecked == true;
                     if (Setting.Kind == DayZValueKind.BoolTF)
                     {
@@ -999,6 +1059,21 @@ namespace WindowsGSM
 
             public bool Changed()
             {
+                if (Box != null && Box.IsThreeState)
+                {
+                    bool hadValue = !string.IsNullOrWhiteSpace(Loaded);
+                    bool hasValue = Box.IsChecked != null;
+                    if (!hadValue && !hasValue)
+                    {
+                        return false;
+                    }
+
+                    if (hadValue != hasValue)
+                    {
+                        return true;
+                    }
+                }
+
                 if (Setting.Kind == DayZValueKind.Bool01 || Setting.Kind == DayZValueKind.BoolTF || Setting.Kind == DayZValueKind.LaunchBool)
                 {
                     return DayZConfigFile.IsTrue(Current()) != DayZConfigFile.IsTrue(Loaded);
@@ -1011,13 +1086,25 @@ namespace WindowsGSM
             {
                 if (Box != null)
                 {
+                    if (Box.IsThreeState && string.IsNullOrWhiteSpace(value))
+                    {
+                        Box.IsChecked = null;
+                        return;
+                    }
+
                     Box.IsChecked = DayZConfigFile.IsTrue(value);
                     return;
                 }
 
                 if (Choice != null)
                 {
-                    if (!Choice.Items.Contains(value) && !string.IsNullOrWhiteSpace(value))
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        Choice.SelectedIndex = -1;
+                        return;
+                    }
+
+                    if (!Choice.Items.Contains(value))
                     {
                         Choice.Items.Add(value);
                     }

@@ -245,6 +245,117 @@ namespace WindowsGSM.Functions.DayZ
             ReplaceIfChanged(configPath, original, updated);
         }
 
+        /// <summary>
+        /// A new serverDZ.cfg always ships with instanceId 1. Give this server a free id so it does not share a save folder.
+        /// </summary>
+        public static void AssignInstanceId(string configPath, string serverId)
+        {
+            if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath) || !IsWholeNumber(serverId))
+            {
+                return;
+            }
+
+            int chosen = int.Parse(serverId.Trim(), System.Globalization.CultureInfo.InvariantCulture);
+            if (chosen < 1)
+            {
+                return;
+            }
+
+            var used = new HashSet<int>();
+            string servers = ServerPath.Get(ServerPath.FolderName.Servers);
+            if (Directory.Exists(servers))
+            {
+                foreach (string dir in Directory.GetDirectories(servers))
+                {
+                    string otherId = Path.GetFileName(dir);
+                    if (string.Equals(otherId, serverId, StringComparison.OrdinalIgnoreCase) || !File.Exists(PathFor(otherId)))
+                    {
+                        continue;
+                    }
+
+                    DayZConfigDocument other = Load(otherId);
+                    if (other.Values.TryGetValue("instanceId", out string raw) && int.TryParse((raw ?? string.Empty).Trim(), out int id) && id > 0)
+                    {
+                        used.Add(id);
+                    }
+                }
+            }
+
+            while (used.Contains(chosen))
+            {
+                chosen++;
+            }
+
+            string original = File.ReadAllText(configPath);
+            string updated = SetRootValue(original, "instanceId", chosen.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            ReplaceIfChanged(configPath, original, updated);
+        }
+
+        /// <summary>
+        /// The serverDZ.cfg a new server is given. hostname and maxPlayers are filled in by the caller.
+        /// </summary>
+        public const string StockTemplate =
+            "hostname = \"{{hostname}}\";\r\n" +
+            "password = \"\";\r\n" +
+            "passwordAdmin = \"\";\r\n" +
+            "enableWhitelist = 0;\r\n" +
+            "maxPlayers = {{maxplayers}};\r\n" +
+            "verifySignatures = 2;\r\n" +
+            "forceSameBuild = 1;\r\n" +
+            "disableVoN = 0;\r\n" +
+            "vonCodecQuality = 20;\r\n" +
+            "disable3rdPerson = 0;\r\n" +
+            "disableCrosshair = 0;\r\n" +
+            "serverTime = \"SystemTime\";\r\n" +
+            "serverTimeAcceleration = 12;\r\n" +
+            "serverNightTimeAcceleration = 1;\r\n" +
+            "serverTimePersistent = 0;\r\n" +
+            "guaranteedUpdates = 1;\r\n" +
+            "loginQueueConcurrentPlayers = 5;\r\n" +
+            "loginQueueMaxPlayers = 500;\r\n" +
+            "instanceId = 1;\r\n" +
+            "storeHouseStateDisabled = false;\r\n" +
+            "storageAutoFix = 1;\r\n" +
+            "\r\n" +
+            "class Missions\r\n" +
+            "{\r\n" +
+            "    class DayZ\r\n" +
+            "    {\r\n" +
+            "        template=\"dayzOffline.chernarusplus\";\r\n" +
+            "    };\r\n" +
+            "};\r\n";
+
+        /// <summary>
+        /// Replace serverDZ.cfg with the stock file. Keeps this server's name, slot count, query port, and instance id.
+        /// </summary>
+        public static void WriteStock(string serverId, string hostname, string maxPlayers, string queryPort, string instanceId)
+        {
+            string path = PathFor(serverId);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string slots = IsWholeNumber(maxPlayers) ? maxPlayers.Trim() : "60";
+            string text = StockTemplate
+                .Replace("{{hostname}}", Escape(hostname ?? string.Empty))
+                .Replace("{{maxplayers}}", slots);
+            if (IsWholeNumber(queryPort))
+            {
+                text = SetRootValue(text, "steamQueryPort", queryPort.Trim());
+            }
+
+            if (IsWholeNumber(instanceId))
+            {
+                text = SetRootValue(text, "instanceId", instanceId.Trim());
+            }
+
+            string original = File.Exists(path) ? File.ReadAllText(path) : null;
+            if (original == null)
+            {
+                File.WriteAllText(path, text, new UTF8Encoding(false));
+                return;
+            }
+
+            ReplaceIfChanged(path, original, text);
+        }
+
         public static string ReadMissionTemplate(string configPath)
         {
             if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))

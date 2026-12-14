@@ -52,7 +52,7 @@ namespace WindowsGSM.Functions.DayZ
             const string ports = "Ports";
             Add(ports, "gamePort", "Game port (-port)", "The port players connect to. It is a launch parameter, not a line in serverDZ.cfg, which is why the stock example never shows it. WindowsGSM also stores this as the server port. It must be different from the Steam query port. Restart to apply.", "2302", DayZValueKind.GamePort, false);
             Add(ports, "steamQueryPort", "Steam query port", "The port Steam uses for the server browser and for this app's player count. It has to be different from the game port. Stock examples often leave it out, and a server with the wrong value runs but never appears in the browser. This is the same port as Edit Config. Saving either one writes both.", "27016", DayZValueKind.QueryPort, false);
-            Add(ports, "clientPort", "Client port", "Forces the port a connecting game uses. Leave it alone unless you have a reason to pin it. Not in the stock example.", "2304", DayZValueKind.Number, false);
+            Add(ports, "clientPort", "Client port", "Best left empty. Several servers on one machine do not need it: players already connect to each server's own game port. Filling this in forces every player onto that one port. The sample value 2304 is also the next server's game port, so copying it makes the servers collide. Set a number only when players must use a port other than the game port, and pick one no other server on this machine already uses.", "", DayZValueKind.Number, false);
 
             const string launch = "Launch line";
             Add(launch, "config", "Config file (-config)", "Which file the server reads. Without -config the server ignores serverDZ.cfg and starts on engine defaults. Saving adds this to the launch line.", "serverDZ.cfg", DayZValueKind.LaunchText, false);
@@ -106,7 +106,7 @@ namespace WindowsGSM.Functions.DayZ
             Add(time, "serverTimePersistent", "Persistent clock", "1 saves the clock across restarts so the world does not jump back to morning.", "0", DayZValueKind.Bool01, true);
 
             const string world = "Persistence and mission";
-            Add(world, "instanceId", "Instance id", "Which storage folder this server owns. Two servers with the same id will fight over one save.", "1", DayZValueKind.Number, true);
+            Add(world, "instanceId", "Instance id", "Which storage folder this server owns. Two servers with the same id will fight over one save. A new server is given a free id, starting from its WindowsGSM server number. Changing this on a server that already has a world points it at a different save folder.", "1", DayZValueKind.Number, true);
             Add(world, "shardId", "Shard id", "Groups servers that share characters. Six characters. 000 to 099 belong to official servers and will refuse to start. Any value removes the server from the Community tab.", "", DayZValueKind.Text, true);
             Add(world, "storageAutoFix", "Auto-fix corrupted saves", "1 replaces a corrupted save with an empty one. The corrupted data is gone, so keep backups.", "1", DayZValueKind.Bool01, true);
             Add(world, "lootHistory", "Loot history files", "How many persistence history files to keep. Dropped from the official docs, still read by configs in the wild.", "1", DayZValueKind.Number, false);
@@ -142,7 +142,7 @@ namespace WindowsGSM.Functions.DayZ
             Add(net, "networkRangeDistantEffect", "Distant effect range (m)", "Range for distant effects, which is why gunshots carry. 4000 is the usual value.", "4000", DayZValueKind.Number, false);
             Add(net, "defaultVisibility", "Terrain view cap (m)", "The server ceiling for terrain view distance. A client can ask for less, not more.", "1375", DayZValueKind.Number, false);
             Add(net, "defaultObjectViewDistance", "Object view cap (m)", "The same ceiling for objects.", "1375", DayZValueKind.Number, false);
-            Add(net, "simulatedPlayersBatch", "Players simulated per frame", "Lower buys server FPS and costs responsiveness.", "20", DayZValueKind.Number, false);
+            Add(net, "simulatedPlayersBatch", "Players simulated per frame", "Leave this empty and the game simulates every player every frame. A number here is a cap. 20 is only an example from the docs, not the value the game uses when the line is missing.", "", DayZValueKind.Number, false);
             Add(net, "multithreadedReplication", "Multithreaded replication", "1 spreads replication across threads. Thread count comes from dayzSettings.xml, not from here.", "1", DayZValueKind.Bool01, false);
 
             const string batch = "Object batching";

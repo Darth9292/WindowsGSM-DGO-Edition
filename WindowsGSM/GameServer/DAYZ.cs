@@ -63,6 +63,7 @@ namespace WindowsGSM.GameServer
             try
             {
                 DayZConfigFile.SyncRuntime(configPath, _serverData.ServerMaxPlayer ?? Maxplayers, _serverData.ServerQueryPort ?? QueryPort);
+                DayZConfigFile.AssignInstanceId(configPath, _serverData.ServerID);
             }
             catch (Exception ex)
             {

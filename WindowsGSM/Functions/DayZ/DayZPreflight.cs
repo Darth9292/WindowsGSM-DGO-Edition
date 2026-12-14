@@ -55,16 +55,16 @@ namespace WindowsGSM.Functions.DayZ
                 results.Add(Note("steamQueryPort in serverDZ.cfg is " + cfgQuery + " but WindowsGSM queries port " + queryPort + ". The player count will be wrong until they match."));
             }
 
-            if (otherGamePorts != null)
+            int clientPort = 0;
+            if (doc != null && doc.Values.ContainsKey("clientPort"))
             {
-                foreach (string other in otherGamePorts)
-                {
-                    if (int.TryParse(other, out int otherPort) && otherPort == gamePort)
-                    {
-                        results.Add(Problem("Another server on this machine already uses game port " + gamePort + "."));
-                        break;
-                    }
-                }
+                int.TryParse(doc.Values["clientPort"], out clientPort);
+            }
+
+            string instanceId = doc != null && doc.Values.ContainsKey("instanceId") ? doc.Values["instanceId"] : null;
+            foreach (string message in Overlaps(serverId, gamePort, queryPort, clientPort, instanceId, otherGamePorts))
+            {
+                results.Add(Problem(message));
             }
 
             if (doc != null && doc.Values.ContainsKey("verifySignatures") && doc.Values["verifySignatures"] != "2")
@@ -96,6 +96,110 @@ namespace WindowsGSM.Functions.DayZ
             }
 
             return results;
+        }
+
+        public static List<string> Overlaps(string serverId, int gamePort, int queryPort, int clientPort, string instanceId, IEnumerable<string> otherGamePorts)
+        {
+            var messages = new List<string>();
+            var gamePorts = new HashSet<int>();
+            var queryPorts = new HashSet<int>();
+            var clientPorts = new HashSet<int>();
+            var instances = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (otherGamePorts != null)
+            {
+                foreach (string other in otherGamePorts)
+                {
+                    AddPort(gamePorts, other);
+                }
+            }
+
+            string servers = ServerPath.Get(ServerPath.FolderName.Servers);
+            if (Directory.Exists(servers))
+            {
+                foreach (string dir in Directory.GetDirectories(servers))
+                {
+                    string otherId = Path.GetFileName(dir);
+                    if (string.Equals(otherId, serverId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    AddPort(gamePorts, ReadSetting(otherId, ServerConfig.SettingName.ServerPort));
+                    AddPort(queryPorts, ReadSetting(otherId, ServerConfig.SettingName.ServerQueryPort));
+                    if (!File.Exists(DayZConfigFile.PathFor(otherId)))
+                    {
+                        continue;
+                    }
+
+                    DayZConfigDocument other = DayZConfigFile.Load(otherId);
+                    if (other.Values.TryGetValue("clientPort", out string client))
+                    {
+                        AddPort(clientPorts, client);
+                    }
+
+                    if (other.Values.TryGetValue("instanceId", out string id) && !string.IsNullOrWhiteSpace(id))
+                    {
+                        instances.Add(id.Trim());
+                    }
+                }
+            }
+
+            if (gamePort > 0 && gamePorts.Contains(gamePort))
+            {
+                messages.Add("Another server on this machine already uses game port " + gamePort + ".");
+            }
+
+            if (gamePort > 0 && queryPorts.Contains(gamePort))
+            {
+                messages.Add("Game port " + gamePort + " is already another server's query port.");
+            }
+
+            if (gamePort > 0 && clientPorts.Contains(gamePort))
+            {
+                messages.Add("Game port " + gamePort + " is already another server's client port. Leave client port empty, or give that server a different one.");
+            }
+
+            if (queryPort > 0 && (gamePorts.Contains(queryPort) || queryPorts.Contains(queryPort) || clientPorts.Contains(queryPort)))
+            {
+                messages.Add("Query port " + queryPort + " overlaps a port another server already uses.");
+            }
+
+            if (clientPort > 0 && (clientPort == gamePort || clientPort == queryPort))
+            {
+                messages.Add("The client port has to be different from this server's game port and query port.");
+            }
+            else if (clientPort > 0 && (gamePorts.Contains(clientPort) || queryPorts.Contains(clientPort) || clientPorts.Contains(clientPort)))
+            {
+                messages.Add("Client port " + clientPort + " overlaps a port another server already uses. Leave it empty unless you pick a free port.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(instanceId) && instances.Contains(instanceId.Trim()))
+            {
+                messages.Add("Instance id " + instanceId.Trim() + " is already used by another DayZ server, so the two servers would share one save folder.");
+            }
+
+            return messages;
+        }
+
+        private static void AddPort(HashSet<int> ports, string raw)
+        {
+            if (int.TryParse((raw ?? string.Empty).Trim(), out int port) && port > 0)
+            {
+                ports.Add(port);
+            }
+        }
+
+        private static string ReadSetting(string serverId, string settingName)
+        {
+            try
+            {
+                return ServerConfig.GetSetting(serverId, settingName);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static void CheckMods(string serverId, string root, List<DayZCheck> results)

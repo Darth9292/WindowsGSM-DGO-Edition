@@ -171,7 +171,7 @@ Select a DayZ server, then open **Tools → DayZ Tools**. The tabs are the serve
 
 ### Settings
 
-This is the server config, including the ports that the stock example file leaves out. Colored rows are the ones that were not in that example. Change what you need and choose **Save settings**. A save writes what you changed. It does not fill the file with every possible default unless you turn on **Write every on/off and number**. Restart the server after saving.
+This is the server config, including the ports that the stock example file leaves out. Colored rows are the ones that were not in that example. An empty box means that line is not in the file, so the game keeps its own default. The client port is best left empty. A new server gets its own instance id so it does not share a save. **Reset to stock** puts the file and the launch line back to that stock setup. The server name, ports, player slots, instance id, and mods stay. Change what you need and choose **Save settings**. A save writes what you changed. It does not fill the file with every possible default unless you turn on **Write every on/off and number**. Restart the server after saving.
 
 ### Start check
 

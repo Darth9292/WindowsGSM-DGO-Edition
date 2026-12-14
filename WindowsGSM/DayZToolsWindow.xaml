@@ -18,12 +18,13 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Button DockPanel.Dock="Right" Content="Save settings" Width="120" Margin="8,0,0,0" Click="SaveSettings_Click"/>
                         <Button DockPanel.Dock="Right" Content="Reload" Width="80" Margin="8,0,0,0" Click="ReloadSettings_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reset to stock" Width="120" Margin="8,0,0,0" Click="ResetSettings_Click" ToolTip="Rewrite serverDZ.cfg to the stock file and clear extra launch options. The server name, ports, player slots, instance id, and mods stay."/>
                         <TextBox x:Name="SettingsSearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="SettingsSearchBox_TextChanged" ToolTip="Filter by setting name"/>
                     </DockPanel>
                     <CheckBox x:Name="WriteAllBox" DockPanel.Dock="Top" Margin="0,0,0,8"
-                              Content="Write every on/off and number that is still at the shown default. Names, passwords, the message of the day, and the client port are written only if you change them or they are already in the file."/>
+                              Content="Write every on/off and number that has a value in its box. Empty boxes are left out of the file. Names, passwords, and the message of the day are written only if you change them or they are already in the file."/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.9"
-                               Text="Lines marked in the accent color are not in the stock serverDZ.cfg example. The game port is not a line in that file at all. It is the -port launch parameter, and it is also the port WindowsGSM stores for this server. A save leaves a setting out of the file when you did not change it and it was not already there, so the server keeps its own default. Restart the server after saving."/>
+                               Text="Lines marked in the accent color are not in the stock serverDZ.cfg example. An empty box, an unselected list, or a square checkbox means that line is not in this server's file, so the game keeps its own default. A number mentioned in a description is an example, not a value already saved. The game port is the -port launch parameter, and it is also the port WindowsGSM stores for this server. Restart the server after saving."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="SettingsStack"/>
                     </ScrollViewer>
