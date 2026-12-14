@@ -156,7 +156,7 @@ namespace WindowsGSM.Functions
             ServerMaxPlayer = gameServer.Maxplayers;
             ServerGSLT = string.Empty;
             ServerParam = gameServer.Additional;
-            EmbedConsole = false;
+            EmbedConsole = serverGame == GameServer.DAYZ.FullName;
 
             AutoRestart = false;
             AutoStart = false;

@@ -126,6 +126,32 @@ namespace WindowsGSM.Functions
             return _lineNumber;
         }
 
+        public void Publish(string text)
+        {
+            if (text == null)
+            {
+                return;
+            }
+
+            var app = System.Windows.Application.Current;
+            if (app == null)
+            {
+                return;
+            }
+
+            string serverId = _serverId;
+            app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                int id;
+                if (!int.TryParse(serverId, out id) || !MainWindow._serverMetadata.ContainsKey(id) || MainWindow._serverMetadata[id].ServerConsole == null)
+                {
+                    return;
+                }
+
+                MainWindow._serverMetadata[id].ServerConsole.Add(text);
+            }));
+        }
+
         public void Add(string text)
         {
             if (_serverId == "0")

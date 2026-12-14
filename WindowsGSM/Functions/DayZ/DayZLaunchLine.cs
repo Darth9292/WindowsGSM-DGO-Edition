@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -77,7 +79,7 @@ namespace WindowsGSM.Functions.DayZ
             return match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
         }
 
-        private static bool HasFlag(string param, string name)
+        public static bool HasFlag(string param, string name)
         {
             return Regex.IsMatch(param ?? string.Empty, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "(?=\\s|$)");
         }
@@ -102,6 +104,60 @@ namespace WindowsGSM.Functions.DayZ
             else
             {
                 built.Append(value);
+            }
+        }
+
+        public static string Without(string serverParam, params string[] names)
+        {
+            string param = serverParam ?? string.Empty;
+            foreach (string name in names)
+            {
+                param = Regex.Replace(param, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "(?:=(?:\"[^\"]*\"|\\S+))?(?=\\s|$)", " ");
+            }
+
+            return Regex.Replace(param, "\\s+", " ").Trim();
+        }
+
+        public static List<string> List(string serverParam, string name)
+        {
+            var items = new List<string>();
+            foreach (Match match in Regex.Matches(serverParam ?? string.Empty, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "=(?:\"([^\"]*)\"|(\\S+))"))
+            {
+                AddList(items, match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value);
+            }
+
+            return items;
+        }
+
+        public static void AddList(List<string> items, string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            foreach (string part in raw.Split(';'))
+            {
+                string item = part.Trim().Trim('"');
+                if (item.Length == 0)
+                {
+                    continue;
+                }
+
+                bool exists = false;
+                foreach (string have in items)
+                {
+                    if (string.Equals(have, item, StringComparison.OrdinalIgnoreCase))
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+
+                if (!exists)
+                {
+                    items.Add(item);
+                }
             }
         }
 

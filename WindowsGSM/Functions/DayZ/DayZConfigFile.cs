@@ -223,6 +223,146 @@ namespace WindowsGSM.Functions.DayZ
             return setting.Key + " = \"" + Escape(value ?? string.Empty) + "\";";
         }
 
+        public static void SyncRuntime(string configPath, string maxPlayers, string queryPort)
+        {
+            if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
+            {
+                return;
+            }
+
+            string original = File.ReadAllText(configPath);
+            string updated = original;
+            if (IsWholeNumber(maxPlayers))
+            {
+                updated = SetRootValue(updated, "maxPlayers", maxPlayers.Trim());
+            }
+
+            if (IsWholeNumber(queryPort))
+            {
+                updated = SetRootValue(updated, "steamQueryPort", queryPort.Trim());
+            }
+
+            if (updated == original)
+            {
+                return;
+            }
+
+            string temporary = configPath + ".sync.tmp";
+            File.WriteAllText(temporary, updated, new UTF8Encoding(false));
+            try
+            {
+                File.Replace(temporary, configPath, configPath + ".bak", true);
+            }
+            finally
+            {
+                if (File.Exists(temporary))
+                {
+                    File.Delete(temporary);
+                }
+            }
+        }
+
+        private static bool IsWholeNumber(string value)
+        {
+            return !string.IsNullOrWhiteSpace(value) && Regex.IsMatch(value.Trim(), @"^\d+$");
+        }
+
+        private static string SetRootValue(string text, string key, string value)
+        {
+            int depth = 0;
+            int i = 0;
+            while (i < text.Length)
+            {
+                char c = text[i];
+                if (c == '"')
+                {
+                    i++;
+                    while (i < text.Length && text[i] != '"')
+                    {
+                        if (text[i] == '\\')
+                        {
+                            i++;
+                        }
+
+                        i++;
+                    }
+
+                    i++;
+                    continue;
+                }
+
+                if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
+                {
+                    while (i < text.Length && text[i] != '\n')
+                    {
+                        i++;
+                    }
+
+                    continue;
+                }
+
+                if (c == '{')
+                {
+                    depth++;
+                    i++;
+                    continue;
+                }
+
+                if (c == '}')
+                {
+                    if (depth > 0)
+                    {
+                        depth--;
+                    }
+
+                    i++;
+                    continue;
+                }
+
+                if (depth == 0 && IsKeyAt(text, i, key))
+                {
+                    int equals = text.IndexOf('=', i);
+                    int semi = equals < 0 ? -1 : text.IndexOf(';', equals + 1);
+                    if (equals >= 0 && semi > equals)
+                    {
+                        return text.Remove(equals + 1, semi - equals - 1).Insert(equals + 1, " " + value);
+                    }
+
+                    break;
+                }
+
+                i++;
+            }
+
+            if (text.Length > 0 && !text.EndsWith("\n"))
+            {
+                text += Environment.NewLine;
+            }
+
+            return text + key + " = " + value + ";" + Environment.NewLine;
+        }
+
+        private static bool IsKeyAt(string text, int index, string key)
+        {
+            if (index > 0 && (char.IsLetterOrDigit(text[index - 1]) || text[index - 1] == '_'))
+            {
+                return false;
+            }
+
+            if (index + key.Length > text.Length || !text.Substring(index, key.Length).Equals(key, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            int after = index + key.Length;
+            while (after < text.Length && char.IsWhiteSpace(text[after]))
+            {
+                after++;
+            }
+
+            return after < text.Length && text[after] == '=';
+        }
+
         public static bool IsTrue(string value)
         {
             if (string.IsNullOrWhiteSpace(value))

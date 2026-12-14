@@ -388,6 +388,7 @@
     <Compile Include="Functions\DayZ\DayZCrashSummary.cs" />
     <Compile Include="Functions\DayZ\DayZLaunchLine.cs" />
     <Compile Include="Functions\DayZ\DayZPreflight.cs" />
+    <Compile Include="Functions\DayZ\DayZRptLog.cs" />
     <Compile Include="Functions\DayZ\DayZRcon.cs" />
     <Compile Include="Functions\DayZ\DayZSettingCatalog.cs" />
     <Compile Include="Functions\DayZ\ServerToolsOptions.cs" />

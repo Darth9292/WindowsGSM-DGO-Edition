@@ -171,6 +171,10 @@ This is the server config, including the ports that the stock example file leave
 
 **Run start check** lists problems before you start, such as a bad port or a missing file. The same check runs on its own when the server starts, and problems are written to the log. If nothing is wrong, it says so and stays quiet in the start log.
 
+When the server starts, WindowsGSM writes the max players and the query port into `serverDZ.cfg` and keeps the previous file as `.bak`. The name in the server list stays separate from the hostname players see. The Map box is used as the mission when that folder exists and the start parameters do not already choose one.
+
+**Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn **Embed Console** on and start the server again. Stop asks DayZ to save before the process is closed.
+
 ### Players and bans
 
 **Refresh players** shows who is on the server. **Add ban**, **Remove selected**, and **Save bans** edit DayZ's `ban.txt`. A Steam64 id is the 17-digit number. That ban takes effect the next time the player connects. It does not kick someone who is already in the game. Kicking someone who is online, and BattlEye's own ban list, are on the RCon tab.
