@@ -7,5 +7,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCopyright("Copyright © 2026")]
 [assembly: ComVisible(false)]
 [assembly: Guid("a8d4e2c1-5b7f-4c3a-9e60-1d2f8a6b4c90")]
-[assembly: AssemblyVersion("1.24.11.0")]
-[assembly: AssemblyFileVersion("1.24.11.0")]
+[assembly: AssemblyVersion("1.24.12.0")]
+[assembly: AssemblyFileVersion("1.24.12.0")]

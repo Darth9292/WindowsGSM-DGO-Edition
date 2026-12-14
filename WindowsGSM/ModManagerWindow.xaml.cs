@@ -708,7 +708,9 @@ namespace WindowsGSM
                 List<InstalledWorkshopMod> current = _installed.Select(row => row.Model).ToList();
                 string serverId = _serverId;
                 string appId = _game.WorkshopAppId;
-                LaunchLineImport import = await Task.Run(() => _store.ImportLaunchLine(serverId, appId, current));
+                MainWindow main = Owner as MainWindow;
+                string shown = main == null ? null : main.ShownLaunchLine(serverId);
+                LaunchLineImport import = await Task.Run(() => _store.ImportLaunchLine(serverId, appId, current, shown));
                 if (!IsLoaded)
                 {
                     return;

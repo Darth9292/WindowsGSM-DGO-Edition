@@ -70,13 +70,13 @@ namespace WindowsGSM.Functions.DayZ
 
         public static string Value(string param, string name)
         {
-            Match match = Regex.Match(param ?? string.Empty, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "=(?:\"([^\"]*)\"|(\\S+))");
-            if (!match.Success)
+            List<ArgSpan> args = FindArgs(param ?? string.Empty, name);
+            if (args.Count == 0)
             {
                 return null;
             }
 
-            return match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+            return args[0].Value;
         }
 
         public static bool HasFlag(string param, string name)
@@ -143,7 +143,7 @@ namespace WindowsGSM.Functions.DayZ
             string param = serverParam ?? string.Empty;
             foreach (string name in names)
             {
-                param = Regex.Replace(param, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "(?:=(?:\"[^\"]*\"|\\S+))?(?=\\s|$)", " ");
+                param = RemoveArgs(param, name);
             }
 
             return Regex.Replace(param, "\\s+", " ").Trim();
@@ -152,12 +152,166 @@ namespace WindowsGSM.Functions.DayZ
         public static List<string> List(string serverParam, string name)
         {
             var items = new List<string>();
-            foreach (Match match in Regex.Matches(serverParam ?? string.Empty, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "=(?:\"([^\"]*)\"|(\\S+))"))
+            foreach (ArgSpan arg in FindArgs(serverParam ?? string.Empty, name))
             {
-                AddList(items, match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value);
+                AddList(items, arg.Value);
             }
 
             return items;
+        }
+
+        private struct ArgSpan
+        {
+            public int Start;
+            public int End;
+            public string Value;
+        }
+
+        private static List<ArgSpan> FindArgs(string param, string name)
+        {
+            var found = new List<ArgSpan>();
+            if (string.IsNullOrEmpty(param) || string.IsNullOrEmpty(name))
+            {
+                return found;
+            }
+
+            string needle = "-" + name;
+            int from = 0;
+            while (from < param.Length)
+            {
+                int dash = param.IndexOf(needle, from, StringComparison.OrdinalIgnoreCase);
+                if (dash < 0)
+                {
+                    break;
+                }
+
+                int afterName = dash + needle.Length;
+                if (afterName < param.Length)
+                {
+                    char next = param[afterName];
+                    if (next != '=' && !char.IsWhiteSpace(next))
+                    {
+                        from = dash + 1;
+                        continue;
+                    }
+                }
+
+                if (!ArgStarts(param, dash))
+                {
+                    from = dash + 1;
+                    continue;
+                }
+
+                int start = dash;
+                if (dash > 0 && (param[dash - 1] == '"' || param[dash - 1] == '\''))
+                {
+                    start = dash - 1;
+                }
+
+                int cursor = afterName;
+                while (cursor < param.Length && char.IsWhiteSpace(param[cursor]))
+                {
+                    cursor++;
+                }
+
+                if (cursor >= param.Length || param[cursor] != '=')
+                {
+                    from = dash + 1;
+                    continue;
+                }
+
+                cursor++;
+                while (cursor < param.Length && char.IsWhiteSpace(param[cursor]))
+                {
+                    cursor++;
+                }
+
+                int end;
+                string value = ReadArgValue(param, start, cursor, out end);
+                found.Add(new ArgSpan { Start = start, End = end, Value = value });
+                from = end > dash ? end : dash + needle.Length;
+            }
+
+            return found;
+        }
+
+        private static bool ArgStarts(string param, int dash)
+        {
+            int at = dash;
+            if (at > 0 && (param[at - 1] == '"' || param[at - 1] == '\''))
+            {
+                at--;
+            }
+
+            return at == 0 || char.IsWhiteSpace(param[at - 1]);
+        }
+
+        private static string ReadArgValue(string param, int start, int valueAt, out int end)
+        {
+            if (valueAt >= param.Length)
+            {
+                end = param.Length;
+                return string.Empty;
+            }
+
+            bool wrapped = start < valueAt && (param[start] == '"' || param[start] == '\'');
+            if (!wrapped && (param[valueAt] == '"' || param[valueAt] == '\''))
+            {
+                char quote = param[valueAt];
+                int close = param.IndexOf(quote, valueAt + 1);
+                if (close < 0)
+                {
+                    end = param.Length;
+                    return param.Substring(valueAt + 1).Trim();
+                }
+
+                end = close + 1;
+                return param.Substring(valueAt + 1, close - valueAt - 1);
+            }
+
+            if (wrapped)
+            {
+                char quote = param[start];
+                int close = param.IndexOf(quote, valueAt);
+                if (close < 0)
+                {
+                    end = param.Length;
+                    return param.Substring(valueAt).Trim();
+                }
+
+                end = close + 1;
+                return param.Substring(valueAt, close - valueAt);
+            }
+
+            int stop = valueAt;
+            while (stop < param.Length && !char.IsWhiteSpace(param[stop]))
+            {
+                stop++;
+            }
+
+            end = stop;
+            return param.Substring(valueAt, stop - valueAt);
+        }
+
+        private static string RemoveArgs(string param, string name)
+        {
+            List<ArgSpan> cuts = FindArgs(param, name);
+            cuts.Sort((left, right) => right.Start.CompareTo(left.Start));
+            foreach (ArgSpan cut in cuts)
+            {
+                if (cut.End <= cut.Start || cut.Start < 0 || cut.End > param.Length)
+                {
+                    continue;
+                }
+
+                param = param.Remove(cut.Start, cut.End - cut.Start).Insert(cut.Start, " ");
+            }
+
+            param = Regex.Replace(
+                param,
+                "(?i)(?:^|\\s)\"?-" + Regex.Escape(name) + "(?=\\s|\"|$)",
+                " ");
+            return param;
         }
 
         public static void AddList(List<string> items, string raw)

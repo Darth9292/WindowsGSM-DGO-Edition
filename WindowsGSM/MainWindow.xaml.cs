@@ -3856,6 +3856,16 @@ namespace WindowsGSM
             return true;
         }
 
+        public string ShownLaunchLine(string serverId)
+        {
+            if (!MahAppFlyout_EditConfig.IsOpen || !string.Equals(textbox_EC_ServerID.Text, serverId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return textbox_EC_ServerParam.Text;
+        }
+
         private void Button_EditConfig_Save_Click(object sender, RoutedEventArgs e)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;

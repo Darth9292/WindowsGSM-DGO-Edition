@@ -110,15 +110,26 @@ namespace WindowsGSM.Functions.Workshop
             return File.Exists(clientPath) || File.Exists(serverPath);
         }
 
-        public LaunchLineImport ImportLaunchLine(string serverId, string workshopAppId, IList<InstalledWorkshopMod> current)
+        public LaunchLineImport ImportLaunchLine(string serverId, string workshopAppId, IList<InstalledWorkshopMod> current, string launchLine)
         {
             var result = new LaunchLineImport();
-            string param = new ServerConfig(serverId).ServerParam ?? string.Empty;
+            string param = string.IsNullOrWhiteSpace(launchLine) ? (new ServerConfig(serverId).ServerParam ?? string.Empty) : launchLine;
             List<string> client = NormalizeFolders(DayZLaunchLine.List(param, "mod"));
             List<string> server = NormalizeFolders(DayZLaunchLine.List(param, "serverMod"));
             if (client.Count == 0 && server.Count == 0)
             {
-                result.Error = "The launch line in WindowsGSM.cfg has no -mod or -serverMod list.";
+                List<string> fileClient;
+                List<string> fileServer;
+                if (HasDayZModFiles(serverId, out fileClient, out fileServer))
+                {
+                    client = NormalizeFolders(fileClient);
+                    server = NormalizeFolders(fileServer);
+                }
+            }
+
+            if (client.Count == 0 && server.Count == 0)
+            {
+                result.Error = "No mod folders were found on the -mod or -serverMod line in WindowsGSM.cfg.";
                 return result;
             }
 
@@ -666,10 +677,11 @@ namespace WindowsGSM.Functions.Workshop
                 return null;
             }
 
-            string item = raw.Trim().Trim('"');
-            if (item.IndexOfAny(new[] { '/', '\\' }) >= 0)
+            string item = raw.Trim().Trim('"', '\'', '\\', '/', ';');
+            int cut = item.LastIndexOfAny(new[] { '/', '\\', ':' });
+            if (cut >= 0 && cut < item.Length - 1)
             {
-                item = Path.GetFileName(item.TrimEnd('/', '\\'));
+                item = item.Substring(cut + 1).Trim('"', '\'', '\\', '/', ';');
             }
 
             if (string.IsNullOrWhiteSpace(item))
