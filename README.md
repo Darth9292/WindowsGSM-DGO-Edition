@@ -179,7 +179,7 @@ This is the server config, including the ports that the stock example file leave
 
 Edit Config and DayZ Tools share the game port, the query port, the max players, and the mission. Saving either screen writes both, and a screen that is already open reloads so it keeps the save you just made. The name in the server list stays separate from the hostname players see. The mod manager and the `-mod` / `-serverMod` text in the start parameters are the same list. Saving either one updates the other. At start, max players and the query port are written into `serverDZ.cfg` again, and the previous file is kept as `.bak`.
 
-**Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn **Embed Console** on and start the server again. Stop asks DayZ to save before the process is closed.
+**Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn **Embed Console** on and start the server again. Stop asks DayZ to save, through RCon when that is connected and otherwise through the server console, and waits for the save to finish before the process is closed.
 
 ### Players and bans
 

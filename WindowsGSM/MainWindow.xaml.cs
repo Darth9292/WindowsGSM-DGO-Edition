@@ -2095,17 +2095,32 @@ namespace WindowsGSM
 
         private async Task<bool> Server_BeginStop(ServerTable server, Process p)
         {
-            if (server.Game == GameServer.DAYZ.FullName && p != null && !p.HasExited)
+            bool Exited()
+            {
+                if (p == null)
+                {
+                    return true;
+                }
+
+                try
+                {
+                    p.Refresh();
+                    return p.HasExited;
+                }
+                catch
+                {
+                    return true;
+                }
+            }
+
+            bool saveRequested = false;
+            if (server.Game == GameServer.DAYZ.FullName && !Exited())
             {
                 Functions.DayZ.RconCommandResult shutdown = await Functions.DayZ.DayZChatRelay.CommandAsync(server.ID, "#shutdown");
                 if (shutdown.Sent)
                 {
+                    saveRequested = true;
                     Log(server.ID, "[RCon] " + shutdown.Text);
-                    Log(server.ID, "[RCon] Waiting for DayZ to save and exit.");
-                    for (int i = 0; i < 45 && !p.HasExited; i++)
-                    {
-                        await Task.Delay(1000);
-                    }
                 }
                 else if (!string.IsNullOrWhiteSpace(shutdown.Text))
                 {
@@ -2117,14 +2132,37 @@ namespace WindowsGSM
             _serverMetadata[int.Parse(server.ID)].Process = null;
 
             dynamic gameServer = GameServer.Data.Class.Get(server.Game, pluginList: PluginsList);
-            if (p != null && !p.HasExited)
+            if (!Exited())
             {
-                await gameServer.Stop(p);
+                if (server.Game == GameServer.DAYZ.FullName)
+                {
+                    if (!saveRequested)
+                    {
+                        try
+                        {
+                            saveRequested = await gameServer.Stop(p);
+                        }
+                        catch
+                        {
+                            saveRequested = false;
+                        }
+                    }
+                }
+                else
+                {
+                    await gameServer.Stop(p);
+                }
             }
 
-            for (int i = 0; i < 10; i++)
+            int waitSeconds = server.Game == GameServer.DAYZ.FullName && saveRequested ? 180 : 10;
+            if (saveRequested)
             {
-                if (p == null || p.HasExited) { break; }
+                Log(server.ID, "Waiting for DayZ to save and exit. This can take a few minutes.");
+            }
+
+            for (int i = 0; i < waitSeconds; i++)
+            {
+                if (Exited()) { break; }
                 await Task.Delay(1000);
             }
 
@@ -2135,9 +2173,17 @@ namespace WindowsGSM
             ServerCache.SaveProcessName(server.ID, string.Empty);
             ServerCache.SaveWindowsIntPtr(server.ID, (IntPtr)0);
 
-            if (p != null && !p.HasExited)
+            if (!Exited())
             {
-                p.Kill();
+                try
+                {
+                    p.Kill();
+                }
+                catch
+                {
+                    return true;
+                }
+
                 return false;
             }
 

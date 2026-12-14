@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.Workshop;
@@ -98,20 +100,12 @@ namespace WindowsGSM.GameServer
             string root = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
             string param = BuildArguments(root);
             string profiles = ProfilesDirectory(root, param);
-
-            Process p = new Process
+            string exe = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, StartPath);
+            Process p = StartInConsoleGroup(exe, param, root);
+            if (p == null)
             {
-                StartInfo =
-                {
-                    WorkingDirectory = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID),
-                    FileName = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, StartPath),
-                    Arguments = param,
-                    WindowStyle = ProcessWindowStyle.Minimized,
-                    UseShellExecute = false
-                },
-                EnableRaisingEvents = true
-            };
-            p.Start();
+                return null;
+            }
             if (AllowsEmbedConsole)
             {
                 if (DayZLaunchLine.HasFlag(param, "noLogs"))
@@ -127,28 +121,139 @@ namespace WindowsGSM.GameServer
             return p;
         }
 
-        public async Task Stop(Process p)
+        public async Task<bool> Stop(Process p)
         {
-            await Task.Run(() =>
-            {
-                if (p == null || p.HasExited)
-                {
-                    return;
-                }
+            return await Task.Run(() => RequestSave(p));
+        }
 
-                SignalCtrlC(p);
-                if (!p.HasExited)
+        private Process StartInConsoleGroup(string exe, string arguments, string workingDirectory)
+        {
+            var command = new StringBuilder(32768);
+            command.Append('"').Append(exe).Append('"');
+            if (!string.IsNullOrEmpty(arguments))
+            {
+                command.Append(' ').Append(arguments);
+            }
+
+            var startup = new STARTUPINFO();
+            startup.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+            startup.dwFlags = 0x00000001;
+            startup.wShowWindow = 7;
+            PROCESS_INFORMATION info;
+            const uint flags = 0x00000010 | 0x00000200;
+            if (!CreateProcess(exe, command, IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, workingDirectory, ref startup, out info))
+            {
+                Note("DayZ could not be started in its own console group (" + Marshal.GetLastWin32Error() + "). Stop will still ask it to save.");
+                try
                 {
-                    try
+                    var fallback = new Process
                     {
-                        p.CloseMainWindow();
+                        StartInfo =
+                        {
+                            WorkingDirectory = workingDirectory,
+                            FileName = exe,
+                            Arguments = arguments ?? string.Empty,
+                            WindowStyle = ProcessWindowStyle.Minimized,
+                            UseShellExecute = false
+                        },
+                        EnableRaisingEvents = true
+                    };
+                    fallback.Start();
+                    return fallback;
+                }
+                catch (Exception ex)
+                {
+                    Error = ex.Message;
+                    return null;
+                }
+            }
+
+            if (info.hThread != IntPtr.Zero)
+            {
+                CloseHandle(info.hThread);
+            }
+
+            if (info.hProcess != IntPtr.Zero)
+            {
+                CloseHandle(info.hProcess);
+            }
+
+            try
+            {
+                Process process = Process.GetProcessById(info.dwProcessId);
+                process.EnableRaisingEvents = true;
+                return process;
+            }
+            catch (Exception ex)
+            {
+                Error = "DayZ started but the process could not be tracked. " + ex.Message;
+                return null;
+            }
+        }
+
+        private static bool RequestSave(Process process)
+        {
+            if (process == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                if (process.HasExited)
+                {
+                    return true;
+                }
+            }
+            catch
+            {
+                return true;
+            }
+
+            lock (ConsoleLock)
+            {
+                bool attached = false;
+                bool ignored = false;
+                try
+                {
+                    FreeConsole();
+                    attached = AttachConsole((uint)process.Id);
+                    if (!attached)
+                    {
+                        return false;
                     }
-                    catch
+
+                    ignored = SetConsoleCtrlHandler(KeepWindowsGsmAlive, true);
+                    if (!ignored)
                     {
-                        // The window may already be gone.
+                        return false;
+                    }
+
+                    bool sent = GenerateConsoleCtrlEvent(1, (uint)process.Id) || GenerateConsoleCtrlEvent(0, 0);
+                    if (sent)
+                    {
+                        Thread.Sleep(300);
+                    }
+
+                    return sent;
+                }
+                catch
+                {
+                    return false;
+                }
+                finally
+                {
+                    if (ignored)
+                    {
+                        SetConsoleCtrlHandler(KeepWindowsGsmAlive, false);
+                    }
+
+                    if (attached)
+                    {
+                        FreeConsole();
                     }
                 }
-            });
+            }
         }
 
         private string BuildArguments(string root)
@@ -284,61 +389,46 @@ namespace WindowsGSM.GameServer
             return value;
         }
 
-        private static bool SignalCtrlC(Process process)
+        private static readonly object ConsoleLock = new object();
+        private static readonly ConsoleCtrlDelegate KeepWindowsGsmAlive = ctrlType => true;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct STARTUPINFO
         {
-            lock (ConsoleLock)
-            {
-                bool attached = false;
-                bool ignored = false;
-                try
-                {
-                    if (process.HasExited)
-                    {
-                        return true;
-                    }
-
-                    attached = AttachConsole((uint)process.Id);
-                    if (!attached)
-                    {
-                        return false;
-                    }
-
-                    ignored = SetConsoleCtrlHandler(null, true);
-                    if (!ignored || !GenerateConsoleCtrlEvent(0, 0))
-                    {
-                        return false;
-                    }
-
-                    try
-                    {
-                        process.WaitForExit(15000);
-                        return process.HasExited;
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                }
-                catch
-                {
-                    return false;
-                }
-                finally
-                {
-                    if (attached)
-                    {
-                        FreeConsole();
-                    }
-
-                    if (ignored)
-                    {
-                        SetConsoleCtrlHandler(null, false);
-                    }
-                }
-            }
+            public int cb;
+            public string lpReserved;
+            public string lpDesktop;
+            public string lpTitle;
+            public int dwX;
+            public int dwY;
+            public int dwXSize;
+            public int dwYSize;
+            public int dwXCountChars;
+            public int dwYCountChars;
+            public int dwFillAttribute;
+            public int dwFlags;
+            public short wShowWindow;
+            public short cbReserved2;
+            public IntPtr lpReserved2;
+            public IntPtr hStdInput;
+            public IntPtr hStdOutput;
+            public IntPtr hStdError;
         }
 
-        private static readonly object ConsoleLock = new object();
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_INFORMATION
+        {
+            public IntPtr hProcess;
+            public IntPtr hThread;
+            public int dwProcessId;
+            public int dwThreadId;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CreateProcess(string applicationName, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, uint creationFlags, IntPtr environment, string currentDirectory, ref STARTUPINFO startupInfo, out PROCESS_INFORMATION processInformation);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AttachConsole(uint processId);
