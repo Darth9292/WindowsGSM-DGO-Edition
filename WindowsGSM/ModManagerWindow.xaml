@@ -140,6 +140,7 @@
                         <Button Content="Open folder" Width="100" Margin="0,0,8,8" Click="OpenFolder_Click"/>
                         <Button Content="View on Steam" Width="110" Margin="0,0,8,8" Click="ViewInstalledOnSteam_Click"/>
                         <Button x:Name="RefreshInstalledButton" Content="Refresh" Width="90" Margin="0,0,8,8" Click="RefreshInstalled_Click"/>
+                        <Button x:Name="LoadCfgButton" Content="Load from .cfg" Width="130" Margin="0,0,8,8" Click="LoadCfg_Click" ToolTip="Read the -mod and -serverMod list in this server's WindowsGSM.cfg and put those mods back."/>
                     </WrapPanel>
                     <CheckBox x:Name="BackupBeforeModsBox" DockPanel.Dock="Top" Margin="0,0,0,8"
                               Content="Back up before mod changes. Turn this off for a fast update while the server is stopped. An update, uninstall, or collection install then skips the zip."

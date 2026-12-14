@@ -399,34 +399,7 @@ namespace WindowsGSM.Functions.Workshop
 
         private static string FolderFromLabel(string label, string workshopId)
         {
-            if (string.IsNullOrWhiteSpace(label))
-            {
-                return "@" + workshopId;
-            }
-
-            string cleaned = label.Trim();
-            foreach (char c in Path.GetInvalidFileNameChars())
-            {
-                cleaned = cleaned.Replace(c.ToString(), string.Empty);
-            }
-
-            cleaned = cleaned.Replace(" ", string.Empty).Trim('.', ' ');
-            if (cleaned.Length == 0)
-            {
-                return "@" + workshopId;
-            }
-
-            if (!cleaned.StartsWith("@"))
-            {
-                cleaned = "@" + cleaned;
-            }
-
-            if (cleaned.Length > 80)
-            {
-                cleaned = cleaned.Substring(0, 80);
-            }
-
-            return cleaned;
+            return DayZModFiles.FolderLabel(label, workshopId);
         }
 
         /// <summary>

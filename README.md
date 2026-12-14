@@ -158,6 +158,7 @@ Click a mod to see a larger picture, the description, the size, and when it was 
 * Paste a collection link and choose **Preview collection**. You see the mods in load order before anything downloads. **Install checked** then downloads them.
 * On **Installed**, the number on the left is the load order. The top mod loads first. Drag a row, or use **Move up** and **Move down**. Put frameworks above the mods that need them. Double-click a row to turn that mod on or off.
 * Type a name and choose **Save** to keep the current list as a profile. **Apply** puts that list back, including after the server files are wiped. Mods that are no longer on disk show as missing; check them and choose **Update checked** to download them again. **Delete** removes one. The profile is kept outside the server folder.
+* **Load from .cfg** reads the `-mod` and `-serverMod` list in that server's WindowsGSM.cfg and puts those mods back in the installed list. Mods that are not on disk show as missing. Check them and choose **Update checked** when they have a workshop id.
 * **Update checked** updates the ticked mods. **Update all** updates every mod that has a newer version on Steam. **Uninstall checked** removes the ticked mods.
 * **Show log** opens the download log. It stays hidden until an install needs it.
 

@@ -63,6 +63,7 @@ namespace WindowsGSM
 
             if (!_game.UsesDayZLayout)
             {
+                LoadCfgButton.Visibility = Visibility.Collapsed;
                 FilterClient.Visibility = Visibility.Collapsed;
                 FilterServer.Visibility = Visibility.Collapsed;
                 foreach (var column in InstalledGrid.Columns)
@@ -689,6 +690,91 @@ namespace WindowsGSM
             SetStatus(applied);
         }
 
+        private async void LoadCfg_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_game.UsesDayZLayout)
+            {
+                return;
+            }
+
+            if (!ConfirmServerRunning("load mods from the launch line"))
+            {
+                return;
+            }
+
+            SetBusy(true, "Reading the launch line...", false);
+            try
+            {
+                List<InstalledWorkshopMod> current = _installed.Select(row => row.Model).ToList();
+                string serverId = _serverId;
+                string appId = _game.WorkshopAppId;
+                LaunchLineImport import = await Task.Run(() => _store.ImportLaunchLine(serverId, appId, current));
+                if (!IsLoaded)
+                {
+                    return;
+                }
+
+                if (import.Error != null)
+                {
+                    SetBusy(false, import.Error, false);
+                    return;
+                }
+
+                var rows = _installed.ToList();
+                _suppressSave = true;
+                _installed.Clear();
+                foreach (InstalledWorkshopMod mod in import.Mods)
+                {
+                    InstalledModRow row = null;
+                    foreach (InstalledModRow candidate in rows)
+                    {
+                        if (candidate.Model == mod)
+                        {
+                            row = candidate;
+                            break;
+                        }
+                    }
+
+                    if (row == null)
+                    {
+                        row = Track(mod);
+                    }
+                    else
+                    {
+                        row.RefreshLabels();
+                    }
+
+                    _installed.Add(row);
+                }
+
+                _suppressSave = false;
+                SaveInstalled();
+                ApplyInstalledFilter();
+                string status = "Loaded " + import.Listed + (import.Listed == 1 ? " mod" : " mods") + " from the launch line.";
+                if (import.Missing > 0)
+                {
+                    status += " " + import.Missing + (import.Missing == 1 ? " is" : " are") + " not on disk. Check them and choose Update checked to download them again.";
+                }
+                else
+                {
+                    status += " Restart the server to load them.";
+                }
+
+                if (import.NoWorkshopId > 0)
+                {
+                    status += " " + import.NoWorkshopId + (import.NoWorkshopId == 1 ? " has" : " have") + " no workshop id, so Update checked cannot download " + (import.NoWorkshopId == 1 ? "it." : "them.");
+                }
+
+                SetBusy(false, status, false);
+                await RefreshSteamStatusAsync();
+            }
+            catch (Exception ex)
+            {
+                _suppressSave = false;
+                SetBusy(false, ex.Message, false);
+            }
+        }
+
         private void DeleteProfile_Click(object sender, RoutedEventArgs e)
         {
             string name = string.IsNullOrWhiteSpace(ProfileNameBox.Text) ? (ProfileCombo.SelectedItem == null ? string.Empty : ProfileCombo.SelectedItem.ToString()) : ProfileNameBox.Text;
@@ -1169,6 +1255,7 @@ namespace WindowsGSM
             ProfileSaveButton.IsEnabled = !busy;
             ProfileApplyButton.IsEnabled = !busy;
             ProfileDeleteButton.IsEnabled = !busy;
+            LoadCfgButton.IsEnabled = !busy;
             NextButton.IsEnabled = !busy && IsPagedList();
             PreviousButton.IsEnabled = !busy && _page > 1 && IsPagedList();
             SendCodeButton.IsEnabled = steam;

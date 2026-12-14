@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using WindowsGSM.Functions.DayZ;
+using WindowsGSM.Installer;
 
 namespace WindowsGSM.Functions.Workshop
 {
@@ -71,7 +72,8 @@ namespace WindowsGSM.Functions.Workshop
             var server = new List<string>();
             foreach (InstalledWorkshopMod mod in mods)
             {
-                if (!mod.Active || !mod.FilesPresent || !IsSingleSegment(mod.FolderName))
+                // A missing folder stays on the launch line so the list can be downloaded again.
+                if (!mod.Active || !IsSingleSegment(mod.FolderName))
                 {
                     continue;
                 }
@@ -106,6 +108,48 @@ namespace WindowsGSM.Functions.Workshop
             clientMods = ReadCfg(clientPath);
             serverMods = ReadCfg(serverPath);
             return File.Exists(clientPath) || File.Exists(serverPath);
+        }
+
+        public LaunchLineImport ImportLaunchLine(string serverId, string workshopAppId, IList<InstalledWorkshopMod> current)
+        {
+            var result = new LaunchLineImport();
+            string param = new ServerConfig(serverId).ServerParam ?? string.Empty;
+            List<string> client = NormalizeFolders(DayZLaunchLine.List(param, "mod"));
+            List<string> server = NormalizeFolders(DayZLaunchLine.List(param, "serverMod"));
+            if (client.Count == 0 && server.Count == 0)
+            {
+                result.Error = "The launch line in WindowsGSM.cfg has no -mod or -serverMod list.";
+                return result;
+            }
+
+            string serverRoot = ServerPath.GetServersServerFiles(serverId);
+            Dictionary<string, string[]> cache = IndexWorkshopCache(workshopAppId);
+            var ordered = new List<InstalledWorkshopMod>();
+            var used = new HashSet<InstalledWorkshopMod>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string folder in client)
+            {
+                TakeLaunchMod(result, ordered, used, current, seen, serverRoot, cache, folder, false);
+            }
+
+            foreach (string folder in server)
+            {
+                TakeLaunchMod(result, ordered, used, current, seen, serverRoot, cache, folder, true);
+            }
+
+            if (current != null)
+            {
+                foreach (InstalledWorkshopMod mod in current)
+                {
+                    if (!used.Contains(mod))
+                    {
+                        ordered.Add(mod);
+                    }
+                }
+            }
+
+            result.Mods = ordered;
+            return result;
         }
 
         public void ApplyLaunchLists(string serverId, IList<string> clientMods, IList<string> serverMods)
@@ -461,6 +505,287 @@ namespace WindowsGSM.Functions.Workshop
         {
             return ServerPath.GetServersConfigs(serverId, StoreFileName);
         }
+
+        private static void TakeLaunchMod(
+            LaunchLineImport result,
+            List<InstalledWorkshopMod> ordered,
+            HashSet<InstalledWorkshopMod> used,
+            IList<InstalledWorkshopMod> current,
+            HashSet<string> seen,
+            string serverRoot,
+            Dictionary<string, string[]> cache,
+            string folder,
+            bool serverOnly)
+        {
+            if (!seen.Add(folder))
+            {
+                return;
+            }
+
+            string workshopId;
+            string title;
+            bool present;
+            IdentifyFolder(serverRoot, cache, folder, out workshopId, out title, out present);
+            InstalledWorkshopMod match = TakeMatch(current, used, folder, workshopId);
+            if (match == null)
+            {
+                match = new InstalledWorkshopMod
+                {
+                    FolderName = folder,
+                    Title = string.IsNullOrWhiteSpace(title) ? folder : title,
+                    WorkshopId = workshopId,
+                    FilesPresent = present,
+                    KeyFiles = new List<string>()
+                };
+            }
+            else
+            {
+                match.FolderName = folder;
+                match.FilesPresent = present;
+                if (string.IsNullOrWhiteSpace(match.WorkshopId))
+                {
+                    match.WorkshopId = workshopId;
+                }
+
+                if (string.IsNullOrWhiteSpace(match.Title))
+                {
+                    match.Title = string.IsNullOrWhiteSpace(title) ? folder : title;
+                }
+            }
+
+            match.Active = true;
+            match.Category = serverOnly ? ServerOnly : ClientAndServer;
+            ordered.Add(match);
+            used.Add(match);
+            result.Listed++;
+            if (!present)
+            {
+                result.Missing++;
+            }
+
+            if (string.IsNullOrWhiteSpace(match.WorkshopId))
+            {
+                result.NoWorkshopId++;
+            }
+        }
+
+        private static InstalledWorkshopMod TakeMatch(IList<InstalledWorkshopMod> current, HashSet<InstalledWorkshopMod> used, string folder, string workshopId)
+        {
+            if (current == null)
+            {
+                return null;
+            }
+
+            foreach (InstalledWorkshopMod mod in current)
+            {
+                if (!used.Contains(mod) && string.Equals(mod.FolderName, folder, StringComparison.OrdinalIgnoreCase))
+                {
+                    return mod;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(workshopId))
+            {
+                return null;
+            }
+
+            foreach (InstalledWorkshopMod mod in current)
+            {
+                if (!used.Contains(mod) && string.Equals(mod.WorkshopId, workshopId, StringComparison.Ordinal))
+                {
+                    return mod;
+                }
+            }
+
+            return null;
+        }
+
+        private static void IdentifyFolder(string serverRoot, Dictionary<string, string[]> cache, string folder, out string workshopId, out string title, out bool present)
+        {
+            workshopId = null;
+            title = null;
+            string full = Path.Combine(serverRoot, folder);
+            present = Directory.Exists(full) && IsInside(serverRoot, full);
+            if (present)
+            {
+                string shortName;
+                string display;
+                string publishedId;
+                DayZModFiles.ReadNames(full, out shortName, out display, out publishedId);
+                workshopId = publishedId;
+                title = string.IsNullOrWhiteSpace(display) ? shortName : display;
+            }
+
+            string bare = folder.StartsWith("@", StringComparison.Ordinal) ? folder.Substring(1) : folder;
+            if (string.IsNullOrWhiteSpace(workshopId) && IsDigits(bare))
+            {
+                workshopId = bare;
+            }
+
+            string[] hit;
+            if (cache != null && cache.TryGetValue(folder, out hit))
+            {
+                if (string.IsNullOrWhiteSpace(workshopId))
+                {
+                    workshopId = hit[0];
+                }
+
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    title = hit[1];
+                }
+            }
+        }
+
+        private static List<string> NormalizeFolders(List<string> raw)
+        {
+            var items = new List<string>();
+            if (raw == null)
+            {
+                return items;
+            }
+
+            foreach (string value in raw)
+            {
+                string folder = ModFolder(value);
+                if (folder == null || ContainsFolder(items, folder))
+                {
+                    continue;
+                }
+
+                items.Add(folder);
+            }
+
+            return items;
+        }
+
+        private static string ModFolder(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return null;
+            }
+
+            string item = raw.Trim().Trim('"');
+            if (item.IndexOfAny(new[] { '/', '\\' }) >= 0)
+            {
+                item = Path.GetFileName(item.TrimEnd('/', '\\'));
+            }
+
+            if (string.IsNullOrWhiteSpace(item))
+            {
+                return null;
+            }
+
+            if (!item.StartsWith("@", StringComparison.Ordinal))
+            {
+                item = "@" + item;
+            }
+
+            return IsSingleSegment(item) ? item : null;
+        }
+
+        private static Dictionary<string, string[]> IndexWorkshopCache(string workshopAppId)
+        {
+            var map = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(workshopAppId))
+            {
+                return map;
+            }
+
+            string root;
+            try
+            {
+                root = Path.GetDirectoryName(SteamCMD.WorkshopContentDirectory(workshopAppId, "item"));
+            }
+            catch
+            {
+                return map;
+            }
+
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+            {
+                return map;
+            }
+
+            string[] dirs;
+            try
+            {
+                dirs = Directory.GetDirectories(root);
+            }
+            catch
+            {
+                return map;
+            }
+
+            foreach (string dir in dirs)
+            {
+                string id = Path.GetFileName(dir);
+                if (!IsDigits(id))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    string shortName;
+                    string display;
+                    string publishedId;
+                    DayZModFiles.ReadNames(DayZModFiles.FindModRoot(dir), out shortName, out display, out publishedId);
+                    if (IsDigits(publishedId))
+                    {
+                        id = publishedId;
+                    }
+
+                    string title = string.IsNullOrWhiteSpace(display) ? shortName : display;
+                    RememberFolder(map, "@" + id, id, title);
+                    RememberFolder(map, DayZModFiles.FolderLabel(shortName, id), id, title);
+                    RememberFolder(map, DayZModFiles.FolderLabel(display, id), id, title);
+                }
+                catch
+                {
+                }
+            }
+
+            return map;
+        }
+
+        private static void RememberFolder(Dictionary<string, string[]> map, string folder, string workshopId, string title)
+        {
+            if (string.IsNullOrWhiteSpace(folder) || string.IsNullOrWhiteSpace(workshopId) || map.ContainsKey(folder))
+            {
+                return;
+            }
+
+            map[folder] = new[] { workshopId, title ?? string.Empty };
+        }
+
+        private static bool IsDigits(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return false;
+            }
+
+            foreach (char c in value)
+            {
+                if (c < '0' || c > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    public sealed class LaunchLineImport
+    {
+        public string Error { get; set; }
+        public List<InstalledWorkshopMod> Mods { get; set; }
+        public int Listed { get; set; }
+        public int Missing { get; set; }
+        public int NoWorkshopId { get; set; }
     }
 
     static class DayZModFiles
@@ -513,6 +838,38 @@ namespace WindowsGSM.Functions.Workshop
             {
                 displayName = shortName;
             }
+        }
+
+        public static string FolderLabel(string label, string workshopId)
+        {
+            if (string.IsNullOrWhiteSpace(label))
+            {
+                return "@" + workshopId;
+            }
+
+            string cleaned = label.Trim();
+            foreach (char c in Path.GetInvalidFileNameChars())
+            {
+                cleaned = cleaned.Replace(c.ToString(), string.Empty);
+            }
+
+            cleaned = cleaned.Replace(" ", string.Empty).Trim('.', ' ');
+            if (cleaned.Length == 0)
+            {
+                return "@" + workshopId;
+            }
+
+            if (!cleaned.StartsWith("@", StringComparison.Ordinal))
+            {
+                cleaned = "@" + cleaned;
+            }
+
+            if (cleaned.Length > 80)
+            {
+                cleaned = cleaned.Substring(0, 80);
+            }
+
+            return cleaned;
         }
 
         private static string Digits(string value)
