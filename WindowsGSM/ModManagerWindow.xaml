@@ -53,6 +53,7 @@
                 <DockPanel Margin="0,8,0,0">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Button x:Name="SearchButton" DockPanel.Dock="Right" Content="Search" Width="90" Margin="8,0,0,0" Click="Search_Click"/>
+                        <Button x:Name="MyModsButton" DockPanel.Dock="Right" Content="My mods" Width="90" Margin="8,0,0,0" Click="MyMods_Click" ToolTip="List workshop mods published by the SteamCMD account, including unlisted ones."/>
                         <TextBox x:Name="SearchBox" Height="26" VerticalContentAlignment="Center" KeyDown="SearchBox_KeyDown" ToolTip="Name, workshop ID, or a Steam workshop URL"/>
                     </DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">

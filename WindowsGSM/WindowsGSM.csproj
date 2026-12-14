@@ -374,6 +374,7 @@
     <Compile Include="Functions\PluginManagement.cs" />
     <Compile Include="Functions\ProcessManagement.cs" />
     <Compile Include="Functions\ServerAddon.cs" />
+    <Compile Include="Functions\Workshop\SteamWorkshopAccount.cs" />
     <Compile Include="Functions\Workshop\SteamWorkshopClient.cs" />
     <Compile Include="Functions\Workshop\WorkshopThumbnails.cs" />
     <Compile Include="Functions\Workshop\WorkshopCatalog.cs" />

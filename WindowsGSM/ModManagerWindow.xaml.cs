@@ -26,6 +26,8 @@ namespace WindowsGSM
         private readonly SteamWorkshopClient _client = new SteamWorkshopClient();
         private readonly WorkshopModStore _store = new WorkshopModStore();
         private readonly WorkshopInstaller _installer = new WorkshopInstaller();
+        private readonly SteamWorkshopAccount _account = new SteamWorkshopAccount();
+        private bool _accountWaitingForCode;
         private readonly ObservableCollection<SearchRow> _searchRows = new ObservableCollection<SearchRow>();
         private readonly ObservableCollection<InstalledModRow> _installed = new ObservableCollection<InstalledModRow>();
         private string _query = string.Empty;
@@ -54,8 +56,8 @@ namespace WindowsGSM
             HeaderText.Text = serverName;
             SubText.Text = gameName + "   ·   Workshop " + _game.WorkshopAppId;
             HintText.Text = _game.UsesDayZLayout
-                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. DayZ downloads use the account saved in Tools, Steam Login. That account needs to own DayZ."
-                : "Select a mod to read it, then install the ones you check. Preview a collection before installing it, and save the list as a profile. Launch options for this game are not changed from here.";
+                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. My mods lists items published by the SteamCMD account, including unlisted ones. DayZ downloads use the account saved in Tools, Steam Login. That account needs to own DayZ."
+                : "Select a mod to read it, then install the ones you check. Preview a collection before installing it, and save the list as a profile. My mods lists items published by the SteamCMD account, including unlisted ones. Launch options for this game are not changed from here.";
             if (!_serverStopped)
             {
                 HintText.Text += " The server is running, so restart it before a mod change takes effect.";
@@ -126,6 +128,65 @@ namespace WindowsGSM
             {
                 e.Handled = true;
                 Search_Click(sender, e);
+            }
+        }
+
+        private async void MyMods_Click(object sender, RoutedEventArgs e)
+        {
+            string code = null;
+            if (_accountWaitingForCode)
+            {
+                code = GuardCodeBox.Text.Trim();
+                GuardCodeBox.Clear();
+            }
+
+            await LoadOwnModsAsync(code);
+        }
+
+        private async Task LoadOwnModsAsync(string guardCode)
+        {
+            if (_busy)
+            {
+                return;
+            }
+
+            SetBusy(true, "Signing in to the saved Steam account. Approve the login if the Steam app asks.", false);
+            try
+            {
+                string appId = _game.WorkshopAppId;
+                WorkshopOwnModsResult result = await Task.Run(() => _account.Load(appId, guardCode));
+                if (!IsLoaded)
+                {
+                    return;
+                }
+
+                if (result.NeedsGuardCode)
+                {
+                    _accountWaitingForCode = true;
+                    SetBusy(false, result.GuardHint, true);
+                    return;
+                }
+
+                _accountWaitingForCode = false;
+                if (result.Items != null && result.Items.Count > 0)
+                {
+                    _collectionPreview = false;
+                    ShowWorkshop(result.Items, "Your mods", false);
+                }
+
+                if (!string.IsNullOrWhiteSpace(result.Error) && (result.Items == null || result.Items.Count == 0))
+                {
+                    SetBusy(false, result.Error, false);
+                    return;
+                }
+
+                int count = result.Items == null ? 0 : result.Items.Count;
+                SetBusy(false, count + (count == 1 ? " mod" : " mods") + " from the saved Steam account. Check the ones you want and choose Install checked.", false);
+            }
+            catch (Exception ex)
+            {
+                _accountWaitingForCode = false;
+                SetBusy(false, ex.Message, false);
             }
         }
 
@@ -1145,8 +1206,22 @@ namespace WindowsGSM
             Process.Start("https://steamcommunity.com/sharedfiles/filedetails/?id=" + workshopId);
         }
 
-        private void SendCode_Click(object sender, RoutedEventArgs e)
+        private async void SendCode_Click(object sender, RoutedEventArgs e)
         {
+            if (_accountWaitingForCode)
+            {
+                string code = GuardCodeBox.Text.Trim();
+                GuardCodeBox.Clear();
+                if (code.Length == 0)
+                {
+                    SetStatus("Type the Steam Guard code first.");
+                    return;
+                }
+
+                await LoadOwnModsAsync(code);
+                return;
+            }
+
             if (!_installer.IsRunning)
             {
                 SetStatus("SteamCMD is not waiting for a code.");
@@ -1248,6 +1323,7 @@ namespace WindowsGSM
             BusyBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             BusyBar.IsIndeterminate = busy;
             SearchButton.IsEnabled = !busy;
+            MyModsButton.IsEnabled = !busy;
             InstallButton.IsEnabled = !busy;
             UpdateButton.IsEnabled = !busy;
             UpdateAllButton.IsEnabled = !busy;

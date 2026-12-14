@@ -155,6 +155,7 @@ It works for DayZ, ARK, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to
 Click a mod to see a larger picture, the description, the size, and when it was updated.
 
 * Search by name, a workshop link, or a workshop id. Tick the ones you want and choose **Install checked**, or double-click one mod to install just that one.
+* **My mods** lists the workshop items published by the account in **Tools → Steam Login**, including unlisted ones. The first time, Steam may ask for a Guard code or an approval in the Steam app. Check the ones you want and choose **Install checked**.
 * Paste a collection link and choose **Preview collection**. You see the mods in load order before anything downloads. **Install checked** then downloads them.
 * On **Installed**, the number on the left is the load order. The top mod loads first. Drag a row, or use **Move up** and **Move down**. Put frameworks above the mods that need them. Double-click a row to turn that mod on or off.
 * Type a name and choose **Save** to keep the current list as a profile. **Apply** puts that list back, including after the server files are wiped. Mods that are no longer on disk show as missing; check them and choose **Update checked** to download them again. **Delete** removes one. The profile is kept outside the server folder.

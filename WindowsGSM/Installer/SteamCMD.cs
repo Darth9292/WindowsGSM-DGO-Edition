@@ -592,6 +592,14 @@ namespace WindowsGSM.Installer
             }
         }
 
+        public bool TryGetSavedAccount(out string username, out string password)
+        {
+            Tuple<string, string> account = ReadAccountSafe();
+            username = account.Item1 ?? string.Empty;
+            password = account.Item2 ?? string.Empty;
+            return username.Length > 0 && password.Length > 0;
+        }
+
         public string SaveAccount(string username, string newPassword)
         {
             username = (username ?? string.Empty).Trim();
