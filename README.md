@@ -165,7 +165,7 @@ Click a mod to see a larger picture, the description, the size, and when it was 
 
 On **Installed**, **Back up before mod changes** is on until you turn it off. While it is on and the server is stopped, an update, an uninstall, or a collection install makes a zip first. If that backup fails, nothing is changed. Turn it off when you need the mods updated and the server back up without waiting for the zip. The scheduled restart and the Discord mod update use the same switch. If the server is running, it asks before touching files, and you still need to restart before the change is live.
 
-On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Each mod's `.bikey` is copied into the server `keys` folder when the mod is installed and again every time the server starts. Downloads use the account from **Tools → Steam Login**. That account needs to own DayZ.
+On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Each mod's `.bikey` is copied into the server `keys` folder when the mod is installed and again every time the server starts. If a mod does not include its key, choose **Add key** and pick the `.bikey`. WindowsGSM keeps that file and copies it into the server `keys` folder, including after a mod update. Downloads use the account from **Tools → Steam Login**. That account needs to own DayZ.
 
 ## DayZ Tools
 

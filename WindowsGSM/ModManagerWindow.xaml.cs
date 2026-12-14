@@ -56,7 +56,7 @@ namespace WindowsGSM
             HeaderText.Text = serverName;
             SubText.Text = gameName + "   ·   Workshop " + _game.WorkshopAppId;
             HintText.Text = _game.UsesDayZLayout
-                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. My mods lists items published by the SteamCMD account, including unlisted ones. DayZ downloads use the account saved in Tools, Steam Login. That account needs to own DayZ."
+                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. My mods lists items published by the SteamCMD account, including unlisted ones. Add key saves a .bikey when the mod does not include one. DayZ downloads use the account saved in Tools, Steam Login. That account needs to own DayZ."
                 : "Select a mod to read it, then install the ones you check. Preview a collection before installing it, and save the list as a profile. My mods lists items published by the SteamCMD account, including unlisted ones. Launch options for this game are not changed from here.";
             if (!_serverStopped)
             {
@@ -66,6 +66,7 @@ namespace WindowsGSM
             if (!_game.UsesDayZLayout)
             {
                 LoadCfgButton.Visibility = Visibility.Collapsed;
+                AddKeyButton.Visibility = Visibility.Collapsed;
                 FilterClient.Visibility = Visibility.Collapsed;
                 FilterServer.Visibility = Visibility.Collapsed;
                 foreach (var column in InstalledGrid.Columns)
@@ -755,6 +756,125 @@ namespace WindowsGSM
             SetStatus(applied);
         }
 
+        private void AddKey_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy || !_game.UsesDayZLayout)
+            {
+                return;
+            }
+
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "DayZ key (*.bikey)|*.bikey",
+                Multiselect = true,
+                Title = "Choose a .bikey file"
+            };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            AcceptKeys(dialog.FileNames);
+        }
+
+        private void AcceptKeys(IList<string> paths)
+        {
+            if (paths == null || paths.Count == 0 || !_game.UsesDayZLayout)
+            {
+                return;
+            }
+
+            var placed = new List<string>();
+            var waiting = new List<string>();
+            var errors = new List<string>();
+            foreach (string path in paths)
+            {
+                ManualKeyAdd added = ManualKeys.Add(path, _serverId);
+                if (!string.IsNullOrEmpty(added.Error))
+                {
+                    errors.Add(added.Error);
+                    continue;
+                }
+
+                if (added.Placed)
+                {
+                    placed.Add(added.Name);
+                }
+                else
+                {
+                    waiting.Add(added.Name);
+                }
+            }
+
+            var parts = new List<string>();
+            if (placed.Count > 0)
+            {
+                string sentence = "Saved " + JoinNames(placed) + " into the server keys folder.";
+                if (!_serverStopped)
+                {
+                    sentence += " Restart the server so DayZ loads it.";
+                }
+
+                parts.Add(sentence);
+            }
+
+            if (waiting.Count > 0)
+            {
+                parts.Add("Saved " + JoinNames(waiting) + ". It will be copied into the keys folder the next time the server starts.");
+            }
+
+            if (errors.Count > 0)
+            {
+                parts.Add(string.Join(" ", errors));
+            }
+
+            if (parts.Count == 0)
+            {
+                return;
+            }
+
+            SetStatus(string.Join(" ", parts));
+        }
+
+        private static string JoinNames(List<string> names)
+        {
+            if (names.Count == 1)
+            {
+                return names[0];
+            }
+
+            if (names.Count == 2)
+            {
+                return names[0] + " and " + names[1];
+            }
+
+            return string.Join(", ", names.GetRange(0, names.Count - 1)) + ", and " + names[names.Count - 1];
+        }
+
+        private static bool IsBikeyDrop(DragEventArgs e)
+        {
+            if (e.Data == null || !e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                return false;
+            }
+
+            var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null)
+            {
+                return false;
+            }
+
+            foreach (string path in paths)
+            {
+                if (!string.IsNullOrEmpty(path) && path.EndsWith(".bikey", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private async void LoadCfg_Click(object sender, RoutedEventArgs e)
         {
             if (!_game.UsesDayZLayout)
@@ -1338,6 +1458,7 @@ namespace WindowsGSM
             ProfileApplyButton.IsEnabled = !busy;
             ProfileDeleteButton.IsEnabled = !busy;
             LoadCfgButton.IsEnabled = !busy;
+            AddKeyButton.IsEnabled = !busy;
             NextButton.IsEnabled = !busy && IsPagedList();
             PreviousButton.IsEnabled = !busy && _page > 1 && IsPagedList();
             SendCodeButton.IsEnabled = steam;
@@ -1553,12 +1674,30 @@ namespace WindowsGSM
 
         private void InstalledGrid_DragOver(object sender, DragEventArgs e)
         {
+            if (_game.UsesDayZLayout && IsBikeyDrop(e))
+            {
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+                return;
+            }
+
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
         }
 
         private void InstalledGrid_Drop(object sender, DragEventArgs e)
         {
+            if (_game.UsesDayZLayout && IsBikeyDrop(e))
+            {
+                e.Handled = true;
+                if (!_busy)
+                {
+                    AcceptKeys(e.Data.GetData(DataFormats.FileDrop) as string[]);
+                }
+
+                return;
+            }
+
             InstalledModRow target = RowFrom(e.OriginalSource as DependencyObject);
             InstalledModRow source = e.Data.GetData(typeof(InstalledModRow)) as InstalledModRow ?? _dragRow;
             if (source == null || target == null || source == target)

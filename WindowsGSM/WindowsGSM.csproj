@@ -379,6 +379,7 @@
     <Compile Include="Functions\Workshop\WorkshopThumbnails.cs" />
     <Compile Include="Functions\Workshop\WorkshopCatalog.cs" />
     <Compile Include="Functions\Workshop\WorkshopInstaller.cs" />
+    <Compile Include="Functions\Workshop\ManualKeys.cs" />
     <Compile Include="Functions\Workshop\WorkshopModStore.cs" />
     <Compile Include="Functions\Workshop\ModProfiles.cs" />
     <Compile Include="Functions\Workshop\WorkshopMaintenance.cs" />

@@ -325,11 +325,13 @@ namespace WindowsGSM.Functions.Workshop
             var keys = new List<string>();
             if (game.UsesDayZLayout)
             {
-                RemoveKeys(Path.Combine(serverRoot, "keys"), previousKeys, keysUsedByOthers);
-                keys = CopyKeys(dest, Path.Combine(serverRoot, "keys"), null);
-                if (keys.Count == 0 && log != null)
+                string keysDir = Path.Combine(serverRoot, "keys");
+                RemoveKeys(keysDir, previousKeys, keysUsedByOthers);
+                ManualKeys.CopyInto(keysDir);
+                keys = CopyKeys(dest, keysDir, null);
+                if (keys.Count == 0 && log != null && !ManualKeys.CoversSignatures(dest, keysDir))
                 {
-                    log("No .bikey file was found. Clients may not be able to join until a key is in the server keys folder.");
+                    log("No .bikey file was found. Choose Add key in the mod manager and pick the .bikey.");
                 }
 
                 if (!string.IsNullOrWhiteSpace(previousFolder)
@@ -442,6 +444,10 @@ namespace WindowsGSM.Functions.Workshop
             string keysDir = Path.Combine(root, "keys");
             var copied = new List<string>();
             var missing = new List<string>();
+            foreach (string manual in ManualKeys.CopyInto(keysDir))
+            {
+                AddKeyName(copied, manual);
+            }
             List<InstalledWorkshopMod> mods = null;
             WorkshopGame game;
             if (WorkshopCatalog.TryGet(GameServer.DAYZ.FullName, out game))
@@ -470,9 +476,10 @@ namespace WindowsGSM.Functions.Workshop
                 }
 
                 List<string> names = CopyKeys(modRoot, keysDir, copied);
-                if (names.Count == 0 && HasBisign(modRoot))
+                if (names.Count == 0 && HasBisign(modRoot) && !ManualKeys.CoversSignatures(modRoot, keysDir))
                 {
-                    missing.Add(folder);
+                    string expected = ManualKeys.ExpectedKeyLabel(modRoot);
+                    missing.Add(string.IsNullOrEmpty(expected) ? folder : folder + " (" + expected + ")");
                 }
 
                 if (mods == null || names.Count == 0)
@@ -517,7 +524,7 @@ namespace WindowsGSM.Functions.Workshop
 
             if (missing.Count > 0)
             {
-                string warn = "No signature key for " + string.Join(", ", missing) + ". Players can be kicked until that mod's .bikey is in the server keys folder.";
+                string warn = "No signature key for " + string.Join(", ", missing) + ". Choose Add key in the mod manager and pick the .bikey.";
                 message = message == null ? warn : message + " " + warn;
             }
 

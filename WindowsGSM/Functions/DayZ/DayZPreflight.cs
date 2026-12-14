@@ -283,7 +283,13 @@ namespace WindowsGSM.Functions.DayZ
 
                 if (keyFiles.Count == 0 && signed)
                 {
-                    results.Add(Problem(folder + " is signed but has no .bikey. Players are kicked for a signature error until the key is in the server keys folder."));
+                    if (!ManualKeys.CoversSignatures(path, Path.Combine(root, "keys")))
+                    {
+                        string expected = ManualKeys.ExpectedKeyLabel(path);
+                        string which = string.IsNullOrEmpty(expected) ? "" : " Expected " + expected + ".";
+                        results.Add(Problem(folder + " is signed but has no .bikey." + which + " Choose Add key in the mod manager and pick the .bikey."));
+                    }
+
                     continue;
                 }
 
