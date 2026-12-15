@@ -442,29 +442,29 @@ namespace WindowsGSM.GameServer
 
         private static void EnsureSteamClient(string root, List<string> notes)
         {
+            // arma2oaserver connects with SteamCMD's current steamclient.dll, then stops before the mission.
+            // The dedicated server has its own steam_api.dll and gets past that line without this copy.
             string destination = Path.Combine(root, "steamclient.dll");
-            if (File.Exists(destination))
-            {
-                Unblock(destination);
-                return;
-            }
-
             string source = ServerPath.GetBin("steamcmd", "steamclient.dll");
-            if (!File.Exists(source))
+            if (!File.Exists(destination) || !File.Exists(source))
             {
-                notes.Add("steamclient.dll is not next to arma2oaserver.exe. The server stops after BattlEye while Steam is starting.");
                 return;
             }
 
             try
             {
-                File.Copy(source, destination);
-                Unblock(destination);
-                notes.Add("Placed steamclient.dll from SteamCMD next to arma2oaserver.exe.");
+                if (new FileInfo(destination).Length != new FileInfo(source).Length)
+                {
+                    Unblock(destination);
+                    return;
+                }
+
+                File.Delete(destination);
+                notes.Add("Removed SteamCMD's steamclient.dll from the server folder. That copy connects to Steam and then the server stops before the mission.");
             }
             catch (Exception ex)
             {
-                notes.Add("steamclient.dll could not be placed next to arma2oaserver.exe. " + Short(ex.Message));
+                notes.Add("SteamCMD's steamclient.dll is still next to arma2oaserver.exe. " + Short(ex.Message));
             }
         }
 
