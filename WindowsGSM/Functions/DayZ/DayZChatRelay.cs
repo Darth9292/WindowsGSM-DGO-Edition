@@ -56,9 +56,11 @@ namespace WindowsGSM.Functions.DayZ
                 wrote = true;
             }
 
-            if (port < 1 || port > 65535 || port == gamePort || port == queryPort)
+            int preferred = ChoosePort(gamePort, queryPort);
+            bool oldDefault = gamePort > 0 && port == gamePort + 4;
+            if (port < 1 || port > 65535 || port == gamePort || port == queryPort || oldDefault)
             {
-                port = ChoosePort(gamePort, queryPort);
+                port = preferred;
                 Upsert(lines, "RConPort", port.ToString(CultureInfo.InvariantCulture));
                 wrote = true;
             }
@@ -548,18 +550,33 @@ namespace WindowsGSM.Functions.DayZ
 
         private static int ChoosePort(int gamePort, int queryPort)
         {
-            int port = gamePort > 0 ? gamePort + 4 : 2306;
-            if (port == gamePort || port == queryPort || port < 1 || port > 65535)
+            int port = gamePort > 0 ? gamePort + 3 : 2305;
+            if (PortConflicts(port, gamePort, queryPort))
             {
-                port = gamePort > 0 ? gamePort + 6 : 2310;
+                port = gamePort > 0 ? gamePort + 5 : 2307;
             }
 
-            if (port < 1 || port > 65535)
+            if (PortConflicts(port, gamePort, queryPort))
             {
-                port = 2306;
+                port = 2305;
             }
 
             return port;
+        }
+
+        private static bool PortConflicts(int port, int gamePort, int queryPort)
+        {
+            if (port < 1 || port > 65535)
+            {
+                return true;
+            }
+
+            if (port == gamePort || port == queryPort)
+            {
+                return true;
+            }
+
+            return gamePort > 0 && port == gamePort + 1;
         }
 
         private static int ParsePort(string value)
