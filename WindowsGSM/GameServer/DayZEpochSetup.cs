@@ -135,14 +135,16 @@ namespace WindowsGSM.GameServer
                 CopyTree(serverSource, serverMod);
             }
 
+            var notes = new List<string>();
             CopyDlls(serverUnpack, root);
+            UnblockInstalled(root);
+            EnsureSteamClient(root, notes);
             int placed = DayZClassicMissions.CopyFromUnpack(serverUnpack, root);
             CopyKey(serverUnpack, root);
             Directory.CreateDirectory(Path.Combine(result.Profiles, "Users", "server"));
             HiveLogin hive = EnsureHive(serverId);
             ApplyIni(serverUnpack, result.Profiles, hive);
             WriteBattlEye(serverId, result.BattlEye, gamePort);
-            var notes = new List<string>();
             if (runtime != null)
             {
                 notes.Add(runtime);
@@ -211,8 +213,8 @@ namespace WindowsGSM.GameServer
                 notes.Add(missionNote);
             }
 
-            result.ClientMod = clientMod;
-            result.ServerMod = serverMod;
+            result.ClientMod = ClientModArgument(root, clientMod, notes);
+            result.ServerMod = "@DayZ_Epoch_Server";
             result.Notice = string.Join(" ", notes.ToArray());
         }
 
@@ -402,6 +404,144 @@ namespace WindowsGSM.GameServer
                 {
                     File.Copy(source, destination);
                 }
+
+                if (File.Exists(destination))
+                {
+                    Unblock(destination);
+                }
+            }
+        }
+
+        private static void UnblockInstalled(string root)
+        {
+            string[] names = new string[] { "HiveExt.dll", "DatabaseMySql.dll", "tbb.dll", "tbbmalloc.dll", "steamclient.dll", "arma2oaserver.exe" };
+            foreach (string name in names)
+            {
+                string path = Path.Combine(root, name);
+                if (File.Exists(path))
+                {
+                    Unblock(path);
+                }
+            }
+        }
+
+        private static void Unblock(string path)
+        {
+            try
+            {
+                string zone = path + ":Zone.Identifier";
+                if (File.Exists(zone))
+                {
+                    File.Delete(zone);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void EnsureSteamClient(string root, List<string> notes)
+        {
+            string destination = Path.Combine(root, "steamclient.dll");
+            if (File.Exists(destination))
+            {
+                Unblock(destination);
+                return;
+            }
+
+            string source = ServerPath.GetBin("steamcmd", "steamclient.dll");
+            if (!File.Exists(source))
+            {
+                notes.Add("steamclient.dll is not next to arma2oaserver.exe. The server stops after BattlEye while Steam is starting.");
+                return;
+            }
+
+            try
+            {
+                File.Copy(source, destination);
+                Unblock(destination);
+                notes.Add("Placed steamclient.dll from SteamCMD next to arma2oaserver.exe.");
+            }
+            catch (Exception ex)
+            {
+                notes.Add("steamclient.dll could not be placed next to arma2oaserver.exe. " + Short(ex.Message));
+            }
+        }
+
+        private static string ClientModArgument(string root, string source, List<string> notes)
+        {
+            const string name = "@DayZ_Epoch";
+            string link = Path.Combine(root, name);
+            if (HasDayzCode(link))
+            {
+                return name;
+            }
+
+            if (Directory.Exists(link) && IsEmpty(link))
+            {
+                try
+                {
+                    Directory.Delete(link);
+                }
+                catch
+                {
+                }
+            }
+
+            if (!Directory.Exists(link) && HasDayzCode(source) && CreateJunction(link, source))
+            {
+                return name;
+            }
+
+            notes.Add("The Epoch client is loaded from the download cache.");
+            return source;
+        }
+
+        private static bool HasDayzCode(string folder)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return false;
+            }
+
+            return File.Exists(Path.Combine(folder, "addons", "dayz_code.pbo"))
+                || File.Exists(Path.Combine(folder, "Addons", "dayz_code.pbo"));
+        }
+
+        private static bool IsEmpty(string folder)
+        {
+            try
+            {
+                return Directory.GetFileSystemEntries(folder).Length == 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool CreateJunction(string link, string source)
+        {
+            var info = new ProcessStartInfo();
+            info.FileName = "cmd.exe";
+            info.Arguments = "/c mklink /J " + Dedicated.Quote(link) + " " + Dedicated.Quote(source);
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            try
+            {
+                using (Process process = Process.Start(info))
+                {
+                    if (process == null || !process.WaitForExit(10000))
+                    {
+                        return false;
+                    }
+
+                    return process.ExitCode == 0 && HasDayzCode(link);
+                }
+            }
+            catch
+            {
+                return false;
             }
         }
 

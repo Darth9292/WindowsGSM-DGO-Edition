@@ -123,8 +123,8 @@ namespace WindowsGSM.GameServer
             args.Append(" \"-profiles=").Append(setup.Profiles).Append('"');
             args.Append(" -name=server");
             args.Append(" \"-BEpath=").Append(setup.BattlEye).Append('"');
-            // The official Epoch start bat does not set cpuCount or exThreads. Either one stalls arma2oaserver.exe after BattlEye reads its config, before the mission is loaded.
-            args.Append(" -maxMem=2047 -noSound -noPause -nosplash");
+            // The official Epoch bat does not set cpuCount or exThreads. HiveExt's tbbmalloc.dll sits beside the exe, and on current Windows the game adopts it as the allocator and stalls after BattlEye reads its config. system leaves that DLL for HiveExt.
+            args.Append(" -malloc=system -maxMem=2047 -noSound -noPause -nosplash");
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
