@@ -127,7 +127,93 @@ This project is licensed under the MIT License - see the [LICENSE.md](https://gi
 
 WindowsGSM DGO Edition is our own build of WindowsGSM, mostly for running DayZ servers. Saved servers, backups, plugins, and the Steam login stay in the folder next to the program. Leave WindowsGSM signed in on the server desktop. If you connect with Windows Remote Desktop, disconnect instead of signing out. Signing out closes WindowsGSM and the game servers it started. (rustdesk should be fine)
 
-Several DayZ servers can run at the same time. Each one has its own mods, settings, and RCon connection.
+Several DayZ servers can run at the same time. Each one has its own folder, mods, settings, save, and RCon connection.
+
+## What this edition adds
+
+Stock WindowsGSM can install a DayZ server and start it. This edition is the desk those servers are run from: the config, the workshop, the bans, BattlEye, Discord, and more than one server on the same machine.
+
+### Keeping an install you already have
+
+* **DGO Patcher.** The first update from a normal WindowsGSM is a small program that replaces `WindowsGSM.exe` in place. Servers, backups, plugins, and the SteamCMD login stay in that folder. The original program is kept once as `WindowsGSM.exe.stock`.
+* **Help → Software Updates** after that. WindowsGSM closes, updates from this project, and opens again. The game servers keep running. An offer from the original WindowsGSM project is the wrong update.
+* **Tools → Steam Login.** The account SteamCMD uses is saved here, separate from the Steam client you play on. A Steam Guard email code can be sent from that window while a download is still running.
+* **Discord Invite** uses the saved bot token, so the invite link works before the bot has finished connecting.
+
+### More than one server on one machine
+
+* Each DayZ server lives in its own folder. Its mods, `serverDZ.cfg`, BattlEye password, and `storage` folder stay with that folder.
+* A new server starts on game port 2302. If that port is already taken, the next one steps by two until a free port is found. Its query port steps with it, starting from 27016. Either port can be changed afterward.
+* A new server is given a free instance id. A server that already exists keeps the id it has. Changing that id later points it at a different save folder inside its own directory.
+* RCon is the game port plus 4. 2302 uses 2306, 2402 uses 2406, 2502 uses 2506. A saved 2305, 2405, or 2505 is moved on the next start.
+* The client port is the game port plus one, and it is written for you. Game port 2302 uses 2303. Game port 2802 uses 2803. Players need both.
+* If `DZSALModServer.exe` is in that server's folder, that is the program that starts. Otherwise it starts `DayZServer_x64.exe`.
+* **Windows Firewall, on every start.** Each start allows that server's own program through the firewall on every profile. The rule is for that exact file path, so allowing server 6 does not replace the rule for server 1. `DZSALModServer.exe` gets its own rule when that is the program that starts.
+* **Minutes between servers**, in Settings. `0` runs a burst together. Any other number, from 1 to 60, lets the first server go immediately and holds each later server that many minutes. It applies to auto start, Start all, Restart all, a crash restart, a scheduled restart, and an automatic game update. The server stays up and playable while it waits for a scheduled restart. Starting or restarting one server by hand does not wait.
+* Each DayZ process gets its own console. A save signal goes to that console only, so stopping one server leaves the others running.
+* The name in the WindowsGSM list and the hostname players see are two different fields.
+
+### Stop, crash, and the scheduled restart
+
+* Stop asks DayZ to save. When RCon is connected it sends `#shutdown`. It then sends Ctrl+C to that server's console, which is the same save. It waits up to three minutes for the world to finish writing and the process to exit, then closes it. If a save was not requested, the wait is 10 seconds.
+* The restart time is still **Restart Crontab** on the server's main page. `0 */4 * * *` is every four hours on the machine's clock: 00:00, 04:00, 08:00, 12:00, 16:00, and 20:00. At that time WindowsGSM saves, stops, and starts the server again. WindowsGSM has to stay open.
+* **Warn about 5 minutes and 1 minute before the restart** is on until you turn it off. The warning goes to the log, into the game when RCon is connected, and to that server's Discord webhook. The warning uses the crontab time. When Minutes between servers is set, a later server then waits out its gap, so the warning is that far ahead of the actual restart.
+* **Update workshop mods before the restart** is off until you turn it on. A restart does not download mods on its own, and a normal start does not either.
+* A crash while the server was **Started** can auto-restart. A restart WindowsGSM already began is not treated as a second crash.
+
+### DayZ Tools
+
+Select a DayZ server, then open **Tools → DayZ Tools**.
+
+* **Settings** edits `serverDZ.cfg` and the launch line together. The groups are ports, the launch line, name and access, rules of play, time, persistence and mission, integrity, logs, network range, and object batching. Colored rows are settings the stock example file leaves out. An empty box leaves that line out of the file, so the game keeps its own default. `simulatedPlayersBatch` left empty means every player is simulated every frame. **Reset to stock** restores the stock file and launch line and keeps the server name, ports, player slots, instance id, and mods. **Write every on/off and number** is off until you turn it on, so a normal save writes only what you set. The editor uses the real key names, including `disable3rdPerson` and `MaxPing`.
+* **Edit Config** and DayZ Tools share the game port, the query port, the max players, and the mission. Saving either one writes both, and a window that is already open reloads. At start, max players, the query port, and the client port are written into `serverDZ.cfg` again, and the previous file is kept as `.bak`. The mod manager and the `-mod` / `-serverMod` text are the same list.
+* **Run start check** looks for a missing `serverDZ.cfg`, a missing `-config`, an empty hostname, a game port that matches the query port, a query port that disagrees with the config, two servers on the same port or the same instance id, a `verifySignatures` value other than 2, a missing `DayZServer_x64.exe`, a mission folder that is not in `mpmissions`, a mod listed for both clients and the server, a missing mod folder, and a signed mod with no key. The same check runs when the server starts. A clean check stays quiet in the start log. An empty admin password is reported as a note.
+* **Players and bans** reads who is online and edits DayZ's `ban.txt`. A Steam64 id there applies the next time that player connects. Kicking someone who is already in the game, and BattlEye's own ban list, are on the RCon tab.
+* **Last crash** turns the newest crash log into one sentence.
+* **Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn it on and start the server again. While it is on, `-doLogs` is added when the launch line has neither `-doLogs` nor `-noLogs`.
+
+### Game chat
+
+* One Discord text channel per server. Game chat is posted there, and a message a person types in that channel is said in game as `(Global) Admin: [Discord] Name: text`.
+* The bot has to be in the Discord server, allowed to see and send in the channel, and **Message Content Intent** has to be on or it will not stay connected.
+* The bot ignores its own messages. A message is limited to 120 characters and 4 lines. Lock the channel to the people who should be able to talk in game.
+
+### BattlEye RCon
+
+* RCon connects on its own while the server is up, including when game chat is off. It keeps trying for a few minutes while DayZ finishes starting, and it signs in again if the first attempt is too early.
+* The password is created for you and is not shown. WindowsGSM writes `BEServer_x64.cfg` next to BattlEye, turns on `RestrictRCon` when that line is missing, and deletes a leftover `BEServer*_active_*.cfg` before start so DayZ loads that password. After BattlEye is up, WindowsGSM uses the port and password in the live config BattlEye wrote. If that file had to be created while the server was already running, restart once so DayZ picks it up.
+* Each running server has its own connection. A kick on one server does not touch another.
+* **Refresh**, **Kick**, **Ban**, **Tell**, **Lock**, **Unlock**, and **Shutdown** are on the RCon tab. Ban length starts at 1440 minutes, one day. `0` lasts until you remove it. Shutdown asks the game to save and then WindowsGSM stops it.
+* `#restart` restarts through WindowsGSM. `#kick` and `#exec kick` kick that player. `#exec ban` is turned into a BattlEye ban. `maxping 200` kicks anyone whose ping is over 200, checked about every 20 seconds, because DayZ ignores BattlEye's own MaxPing command. `maxping` by itself reports the limit. `maxping 0` turns it off.
+* `#shutdown` is sent to BattlEye. It is the admin shutdown, save then exit.
+
+### Mod Manager
+
+**Tools → Mod Manager** searches, installs, orders, and updates Steam Workshop mods.
+
+It works for DayZ, ARK, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to Die, Squad, Garry's Mod, Mordhau, and the usual Source games (Left 4 Dead 2, Team Fortress 2, Counter-Strike: Global Offensive, Counter-Strike: Source, Insurgency, Insurgency: Sandstorm, No More Room in Hell, Day of Defeat: Source, and Half-Life 2: Deathmatch).
+
+* Search by name, a workshop link, or a workshop id. **Install checked** installs the ticked mods. Double-click installs one.
+* Click a mod for a larger picture, the description, the size, and when it was updated.
+* **My mods** lists workshop items published by the SteamCMD account, including unlisted ones. The first time, Steam may ask for a Guard code or an approval in the Steam app.
+* **Preview collection** shows a collection in load order before anything downloads.
+* On **Installed**, the number on the left is the load order. Drag a row, or use **Move up** and **Move down**. Double-click turns a mod on or off. On DayZ, **Client + Server** mods are loaded for players and **Server Only** mods stay on the server.
+* **Save** stores the current list as a profile, outside the server folder, so it survives a wipe. **Apply** puts that list back. Missing mods can be downloaded again with **Update checked**.
+* **Load from .cfg** reads the `-mod` and `-serverMod` list out of that server's WindowsGSM.cfg, including a quoted list, and puts those mods back in the installed list.
+* **Update checked** updates the ticked mods. **Update all** updates every mod Steam has a newer copy of. **Uninstall checked** removes the ticked mods.
+* **Back up before mod changes** is on until you turn it off. While it is on and the server is stopped, an update, an uninstall, or a collection install makes a zip first. If that backup fails, nothing is changed. The scheduled restart and the Discord mod update use the same switch.
+* Each DayZ mod's `.bikey` is copied into the server `keys` folder on install and again every start. **Add key** keeps a `.bikey` you supply when the mod did not include one, including after a later mod update.
+* DayZ downloads use the SteamCMD account, and that account needs to own DayZ. **Show log** stays hidden until an install needs it.
+
+### Discord
+
+* The bot prefix, the token, and which Discord users are admins are on the Discord page. An admin can be allowed on every server, or only on certain server numbers.
+* **Message Content Intent** has to be on. Without it the bot cannot read typed messages and will not stay connected.
+* **Dashboard Channel ID** posts a private button panel and refreshes the server list. Typing the prefix plus `wgsm`, for example `!wgsm`, posts a panel for that person, showing only the servers they are allowed to control.
+* The panel covers start, stop, restart, backup, a Steam update, status, players, mods, a mod update check, mod profiles, the start check, the last crash, `ban.txt`, and RCon. Player kick, ban, and tell open a form. Stop, restart, shutdown, and updates ask you to confirm. **Machine** shows CPU, memory, and disk. RCon adds lock, unlock, shutdown, say, a command box, max ping, and the BattlEye ban list. **Commands** prints the typed list.
+* The typed commands do the same jobs. The tables further down are the full list. `ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live list.
+
+The steps below are how to use what was just listed.
 
 ## Updating a copy you already have
 
@@ -181,7 +267,7 @@ This is the server config, including the ports that the stock example file leave
 
 Edit Config and DayZ Tools share the game port, the query port, the max players, and the mission. Saving either screen writes both, and a screen that is already open reloads so it keeps the save you just made. The name in the server list stays separate from the hostname players see. The mod manager and the `-mod` / `-serverMod` text in the start parameters are the same list. Saving either one updates the other. At start, max players and the query port are written into `serverDZ.cfg` again, and the previous file is kept as `.bak`.
 
-**Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn **Embed Console** on and start the server again. Stop asks DayZ to save, through RCon when that is connected and otherwise through the server console, and waits for the save to finish before the process is closed.
+**Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn **Embed Console** on and start the server again. While it is on, `-doLogs` is added when the launch line has neither `-doLogs` nor `-noLogs`. Stop sends `#shutdown` when RCon is connected, then Ctrl+C on that server's console, and waits up to three minutes for the save to finish. If a save was not requested, the wait is 10 seconds.
 
 ### Players and bans
 
@@ -211,19 +297,22 @@ Each running DayZ server has its own connection. A kick on server 2 does not tou
 
 **Refresh** the player list before a kick or a ban. The player number changes when someone reconnects, so an old number can be the wrong person. **Kick**, **Ban**, and **Tell** use the player you selected. Ban length is in minutes. It starts at 1440, which is one day. `0` lasts until you remove it. **Remove ban** deletes the BattlEye ban you selected. **Lock** stops new players joining. **Unlock** lets them in again. **Shutdown** asks the game to save, then WindowsGSM stops it. That is a normal stop, not a crash.
 
-The command box is for other BattlEye commands. Three of them are handled by WindowsGSM, because DayZ itself ignores them:
+The command box is for other BattlEye commands. These are handled by WindowsGSM, because DayZ itself ignores them:
 
 * `#restart` restarts the server through WindowsGSM.
-* `#kick` kicks that player number.
+* `#kick` and `#exec kick` kick that player number.
+* `#exec ban` is turned into a BattlEye ban. Use the player number, the minutes, and a reason. `0` minutes is permanent.
 * `maxping 200` kicks anyone whose ping is over 200. `maxping` by itself tells you the current limit. `maxping 0` turns it off. It checks about every 20 seconds.
+
+`#shutdown` is sent to BattlEye. It saves, then exits.
 
 ### Schedule
 
-The restart time is still set on the server's main page. These boxes add to that restart. Choose **Save schedule** after you change them.
+The restart time is still set on the server's main page. **Minutes between servers** is in Settings, and it holds later servers when several of them would restart at that same time. These boxes add to that restart. Choose **Save schedule** after you change them.
 
 * **Update workshop mods before the restart** is off until you turn it on. A restart will not download mods on its own.
-* **Back up the stopped server before that mod update** is the same switch as **Back up before mod changes** in the Mod Manager. It is on until you turn it off. Turn it off when the zip is too slow for a restart.
-* **Warn about 5 minutes and 1 minute before the restart** posts to the server's Discord webhook, writes it in the log, and says it in game when game chat is connected.
+* **Back up the stopped server before that mod update** is the same switch as **Back up before mod changes** in the Mod Manager. It is on until you turn it off. Turn it off when the zip is too slow for a restart. If that backup fails during the scheduled restart, the mod update still runs. In the Mod Manager, a failed backup leaves the mods untouched.
+* **Warn about 5 minutes and 1 minute before the restart** posts to the server's Discord webhook, writes it in the log, and says it in game when RCon is connected. The warning uses the crontab time. A server that is waiting out Minutes between servers hears the warning, then waits, then restarts.
 
 ## Discord
 
@@ -238,7 +327,7 @@ This is the normal way to run servers from Discord. You do not have to memorize 
 * Paste a channel id into **Dashboard Channel ID** on the Discord page and save it. Start the bot. It posts a panel in that channel and refreshes the server list. Keep that channel private to admins.
 * Or type the prefix plus `wgsm` in any channel the bot can see, for example `!wgsm`. A panel appears for the person who asked, showing only the servers they are allowed to control.
 
-Pick a server from the menu. The buttons cover start, stop, restart, backup, a Steam update, status, players, mods, mod profiles, DayZ's `ban.txt`, and RCon. Kick, ban, and "say this in game" open a small form so you can type the reason or the message. Stop, restart, shutdown, and updates ask you to confirm first. **Machine** shows CPU, memory, and disk. **Commands** points at the typed list below.
+Pick a server from the menu. The buttons cover start, stop, restart, backup, a Steam update, status, players, mods, a mod update check, mod profiles, the start check, the last crash, DayZ's `ban.txt`, and RCon. Kick, ban, and "say this in game" open a small form so you can type the reason or the message. Stop, restart, shutdown, and updates ask you to confirm first. **Machine** shows CPU, memory, and disk. RCon adds lock, unlock, shutdown, say, a command box, max ping, and the BattlEye ban list. **Commands** points at the typed list below.
 
 ### Typed commands
 
