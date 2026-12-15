@@ -5,7 +5,10 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows;
 using WindowsGSM.GameServer;
+using WindowsGSM.Installer;
 
 namespace WindowsGSM.Functions.DayZClassic
 {
@@ -571,7 +574,10 @@ namespace WindowsGSM.Functions.DayZClassic
             string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             string wow = Path.Combine(windows, "SysWOW64");
             string system = Path.Combine(windows, "System32");
-            if (DllPresent(wow, system, "d3dx9_43.dll"))
+            bool dx31 = DllPresent(wow, system, "d3dx9_31.dll");
+            bool dx42 = DllPresent(wow, system, "d3dx9_42.dll");
+            bool dx43 = DllPresent(wow, system, "d3dx9_43.dll");
+            if (dx31 && dx42 && dx43)
             {
                 notes.Add("DirectX d3dx9_43.dll is installed.");
             }
@@ -580,15 +586,21 @@ namespace WindowsGSM.Functions.DayZClassic
                 string setup = FindFile(root, "DXSETUP.exe");
                 if (setup == null)
                 {
-                    notes.Add("DirectX d3dx9_43.dll is missing, and the Arma 2 DirectX folder was not found.");
+                    notes.Add("DirectX is missing d3dx9_31, d3dx9_42, or d3dx9_43, and the Arma 2 DirectX folder was not found.");
                 }
                 else
                 {
                     string result = RunQuiet(setup, "/silent", 180000);
-                    notes.Add(DllPresent(wow, system, "d3dx9_43.dll")
+                    bool ready = DllPresent(wow, system, "d3dx9_31.dll") && DllPresent(wow, system, "d3dx9_42.dll") && DllPresent(wow, system, "d3dx9_43.dll");
+                    notes.Add(ready
                         ? "Installed DirectX from the Arma 2 folder."
-                        : "DirectX d3dx9_43.dll is still missing. " + (result ?? "The Arma 2 installer did not finish."));
+                        : "DirectX is still missing a d3dx9 file. " + (result ?? "The Arma 2 installer did not finish."));
                 }
+            }
+
+            if (FindNamed(root, "PhysXLoader.dll") == null)
+            {
+                notes.Add("PhysXLoader.dll was not found in the server folder.");
             }
 
             if (!DllPresent(wow, system, "msvcp100.dll") || !DllPresent(wow, system, "msvcr100.dll"))
@@ -634,6 +646,298 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             return notes.Count == 0 ? null : string.Join(" ", notes.ToArray());
+        }
+
+        /// <summary>
+        /// empty.pbo ships with Arma 2. The mission stays on Connected to Steam servers when that world file was never installed.
+        /// </summary>
+        public static async Task<string> RepairWorld(string serverId, string root, bool loginAnonymous)
+        {
+            string addons = AddonNote(root);
+            if (FindPbo(root, "empty.pbo") != null)
+            {
+                return addons;
+            }
+
+            string stamp = Path.Combine(root, "steamapps", "wgsm-arma2-repair.txt");
+            if (RecentStamp(stamp))
+            {
+                return addons + " empty.pbo is still missing after the last Arma 2 repair. The SteamCMD account needs to own Arma 2.";
+            }
+
+            Note(serverId, "Repairing Arma 2 because empty.pbo is missing. The world cannot load without it.");
+            string result = await SteamCMD.RepairApps(root, new string[] { "33910", "33930", "33935" }, loginAnonymous, line => Note(serverId, line));
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(stamp));
+                File.WriteAllText(stamp, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), new UTF8Encoding(false));
+            }
+            catch
+            {
+            }
+
+            if (FindPbo(root, "empty.pbo") != null)
+            {
+                return "Repaired Arma 2 and empty.pbo is installed. " + AddonNote(root);
+            }
+
+            return "empty.pbo is still missing. " + (result ?? "SteamCMD did not install Arma 2.") + " " + AddonNote(root);
+        }
+
+        /// <summary>
+        /// The server config asks for veteran. Arma waits on a difficulty window when the profile does not define it, and that window is not written to the report.
+        /// </summary>
+        public static string EnsureProfile(string profiles, string name)
+        {
+            if (string.IsNullOrWhiteSpace(profiles) || string.IsNullOrWhiteSpace(name))
+            {
+                return null;
+            }
+
+            string dir = Path.Combine(profiles, "Users", name);
+            Directory.CreateDirectory(dir);
+            try
+            {
+                foreach (string existing in Directory.GetFiles(dir, "*.Arma2OAProfile"))
+                {
+                    if (!string.IsNullOrEmpty(existing))
+                    {
+                        return null;
+                    }
+                }
+            }
+            catch
+            {
+                return null;
+            }
+
+            File.WriteAllText(Path.Combine(dir, name + ".Arma2OAProfile"), ProfileText(), new UTF8Encoding(false));
+            return "Wrote a veteran " + name + ".Arma2OAProfile so the server can use the difficulty in the config.";
+        }
+
+        private static string AddonNote(string root)
+        {
+            int addons = CountPbos(Path.Combine(root, "Addons"));
+            if (addons == 0)
+            {
+                addons = CountPbos(Path.Combine(root, "addons"));
+            }
+
+            int expansion = CountPbos(Path.Combine(root, "Expansion", "Addons"));
+            if (expansion == 0)
+            {
+                expansion = CountPbos(Path.Combine(root, "expansion", "addons"));
+            }
+
+            return "Addons has " + addons.ToString(CultureInfo.InvariantCulture) + " pbo files. Expansion Addons has " + expansion.ToString(CultureInfo.InvariantCulture) + " pbo files.";
+        }
+
+        private static int CountPbos(string dir)
+        {
+            if (!Directory.Exists(dir))
+            {
+                return 0;
+            }
+
+            try
+            {
+                int count = 0;
+                foreach (string file in Directory.GetFiles(dir, "*.pbo"))
+                {
+                    if (!string.IsNullOrEmpty(file))
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        private static bool RecentStamp(string path)
+        {
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    return false;
+                }
+
+                DateTime when;
+                if (!DateTime.TryParse(File.ReadAllText(path).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out when))
+                {
+                    return false;
+                }
+
+                return DateTime.UtcNow - when.ToUniversalTime() < TimeSpan.FromHours(12);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void Note(string serverId, string text)
+        {
+            try
+            {
+                var window = Application.Current == null ? null : Application.Current.MainWindow as MainWindow;
+                if (window == null)
+                {
+                    return;
+                }
+
+                if (window.Dispatcher.CheckAccess())
+                {
+                    window.Log(serverId, text);
+                    return;
+                }
+
+                window.Dispatcher.BeginInvoke(new Action(() => window.Log(serverId, text)));
+            }
+            catch
+            {
+            }
+        }
+
+        private static string ProfileText()
+        {
+            return string.Join(Environment.NewLine, new string[]
+            {
+                "version=2;",
+                "blood=1;",
+                "singleVoice=0;",
+                "gamma=1;",
+                "brightness=1;",
+                "difficulty=\"veteran\";",
+                "class Difficulties",
+                "{",
+                "\tclass recruit",
+                "\t{",
+                "\t\tclass Flags",
+                "\t\t{",
+                "\t\t\tArmor=1;",
+                "\t\t\tFriendlyTag=0;",
+                "\t\t\tEnemyTag=0;",
+                "\t\t\tMineTag=1;",
+                "\t\t\tHUD=1;",
+                "\t\t\tHUDPerm=1;",
+                "\t\t\tHUDWp=1;",
+                "\t\t\tHUDWpPerm=1;",
+                "\t\t\tWeaponCursor=1;",
+                "\t\t\tAutoAim=0;",
+                "\t\t\tAutoGuideAT=0;",
+                "\t\t\tClockIndicator=1;",
+                "\t\t\t3rdPersonView=1;",
+                "\t\t\tUltraAI=0;",
+                "\t\t\tCameraShake=0;",
+                "\t\t\tUnlimitedSaves=1;",
+                "\t\t\tDeathMessages=1;",
+                "\t\t\tNetStats=1;",
+                "\t\t\tVonID=1;",
+                "\t\t\tExtendetInfoType=1;",
+                "\t\t};",
+                "\t\tskillFriendly=1;",
+                "\t\tskillEnemy=0.55;",
+                "\t\tprecisionFriendly=1;",
+                "\t\tprecisionEnemy=0.4;",
+                "\t};",
+                "\tclass regular",
+                "\t{",
+                "\t\tclass Flags",
+                "\t\t{",
+                "\t\t\tArmor=1;",
+                "\t\t\tFriendlyTag=1;",
+                "\t\t\tEnemyTag=0;",
+                "\t\t\tMineTag=1;",
+                "\t\t\tHUD=1;",
+                "\t\t\tHUDPerm=1;",
+                "\t\t\tHUDWp=1;",
+                "\t\t\tHUDWpPerm=1;",
+                "\t\t\tWeaponCursor=1;",
+                "\t\t\tAutoAim=0;",
+                "\t\t\tAutoGuideAT=1;",
+                "\t\t\tClockIndicator=1;",
+                "\t\t\t3rdPersonView=1;",
+                "\t\t\tUltraAI=0;",
+                "\t\t\tCameraShake=1;",
+                "\t\t\tUnlimitedSaves=1;",
+                "\t\t\tDeathMessages=1;",
+                "\t\t\tNetStats=1;",
+                "\t\t\tVonID=1;",
+                "\t\t\tExtendetInfoType=1;",
+                "\t\t};",
+                "\t\tskillFriendly=1;",
+                "\t\tskillEnemy=0.7;",
+                "\t\tprecisionFriendly=1;",
+                "\t\tprecisionEnemy=0.6;",
+                "\t};",
+                "\tclass veteran",
+                "\t{",
+                "\t\tclass Flags",
+                "\t\t{",
+                "\t\t\tArmor=0;",
+                "\t\t\tFriendlyTag=0;",
+                "\t\t\tEnemyTag=0;",
+                "\t\t\tMineTag=0;",
+                "\t\t\tHUD=0;",
+                "\t\t\tHUDPerm=0;",
+                "\t\t\tHUDWp=0;",
+                "\t\t\tHUDWpPerm=0;",
+                "\t\t\tWeaponCursor=0;",
+                "\t\t\tAutoAim=0;",
+                "\t\t\tAutoGuideAT=0;",
+                "\t\t\tClockIndicator=0;",
+                "\t\t\t3rdPersonView=0;",
+                "\t\t\tUltraAI=0;",
+                "\t\t\tCameraShake=0;",
+                "\t\t\tUnlimitedSaves=0;",
+                "\t\t\tDeathMessages=1;",
+                "\t\t\tNetStats=1;",
+                "\t\t\tVonID=1;",
+                "\t\t\tExtendetInfoType=0;",
+                "\t\t};",
+                "\t\tskillFriendly=1;",
+                "\t\tskillEnemy=0.9;",
+                "\t\tprecisionFriendly=1;",
+                "\t\tprecisionEnemy=0.75;",
+                "\t};",
+                "\tclass mercenary",
+                "\t{",
+                "\t\tclass Flags",
+                "\t\t{",
+                "\t\t\tArmor=0;",
+                "\t\t\tFriendlyTag=0;",
+                "\t\t\tEnemyTag=0;",
+                "\t\t\tMineTag=0;",
+                "\t\t\tHUD=0;",
+                "\t\t\tHUDPerm=0;",
+                "\t\t\tHUDWp=0;",
+                "\t\t\tHUDWpPerm=0;",
+                "\t\t\tWeaponCursor=0;",
+                "\t\t\tAutoAim=0;",
+                "\t\t\tAutoGuideAT=0;",
+                "\t\t\tClockIndicator=0;",
+                "\t\t\t3rdPersonView=0;",
+                "\t\t\tUltraAI=1;",
+                "\t\t\tCameraShake=1;",
+                "\t\t\tUnlimitedSaves=0;",
+                "\t\t\tDeathMessages=0;",
+                "\t\t\tNetStats=1;",
+                "\t\t\tVonID=0;",
+                "\t\t\tExtendetInfoType=0;",
+                "\t\t};",
+                "\t\tskillFriendly=0.85;",
+                "\t\tskillEnemy=1;",
+                "\t\tprecisionFriendly=0.75;",
+                "\t\tprecisionEnemy=0.95;",
+                "\t};",
+                "};"
+            }) + Environment.NewLine;
         }
 
         private static bool DllPresent(string wow, string system, string name)

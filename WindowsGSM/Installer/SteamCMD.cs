@@ -256,6 +256,136 @@ namespace WindowsGSM.Installer
             return (process, null);
         }
 
+        /// <summary>
+        /// Re-check Arma 2, Operation Arrowhead, and the dedicated server in that order.
+        /// Validating Arma 2 alone would put its files back on top of Operation Arrowhead.
+        /// </summary>
+        public static async Task<string> RepairApps(string installDir, string[] appIds, bool loginAnonymous, Action<string> log)
+        {
+            string param = GetAppChain(installDir, appIds, true, loginAnonymous);
+            if (param == null)
+            {
+                return "Steam account is not set up, so Arma 2 could not be repaired.";
+            }
+
+            string exePath = Path.Combine(_installPath, _exeFile);
+            if (!File.Exists(exePath) && !await Download())
+            {
+                return "SteamCMD could not be downloaded, so Arma 2 could not be repaired.";
+            }
+
+            string password = null;
+            if (!loginAnonymous)
+            {
+                var login = GetSteamUsernamePassword();
+                password = login.Item2;
+            }
+
+            Directory.CreateDirectory(Path.Combine(installDir, "steamapps"));
+            var process = new Process
+            {
+                StartInfo =
+                {
+                    WorkingDirectory = _installPath,
+                    FileName = exePath,
+                    Arguments = param,
+                    WindowStyle = ProcessWindowStyle.Minimized,
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8
+                }
+            };
+
+            string summary = null;
+            object gate = new object();
+            DateTime lastProgress = DateTime.MinValue;
+            DataReceivedEventHandler onLine = (sender, args) =>
+            {
+                string line = args.Data;
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    return;
+                }
+
+                string trimmed = line.Trim();
+                if (trimmed.IndexOf("+login", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(password) && password.Length >= 4 && trimmed.IndexOf(password, StringComparison.Ordinal) >= 0)
+                {
+                    return;
+                }
+
+                bool progress = trimmed.IndexOf("Update state", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool important = trimmed.IndexOf("Success", StringComparison.OrdinalIgnoreCase) >= 0
+                    || trimmed.IndexOf("ERROR", StringComparison.OrdinalIgnoreCase) >= 0
+                    || trimmed.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0
+                    || trimmed.IndexOf("subscription", StringComparison.OrdinalIgnoreCase) >= 0
+                    || trimmed.IndexOf("fully installed", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!progress && !important)
+                {
+                    return;
+                }
+
+                lock (gate)
+                {
+                    if (progress && (DateTime.UtcNow - lastProgress).TotalSeconds < 20)
+                    {
+                        return;
+                    }
+
+                    if (progress)
+                    {
+                        lastProgress = DateTime.UtcNow;
+                    }
+
+                    if (important)
+                    {
+                        summary = trimmed.Length > 240 ? trimmed.Substring(0, 240) : trimmed;
+                    }
+                }
+
+                if (log != null)
+                {
+                    log(trimmed.Length > 240 ? trimmed.Substring(0, 240) : trimmed);
+                }
+            };
+
+            process.OutputDataReceived += onLine;
+            process.ErrorDataReceived += onLine;
+            try
+            {
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+            }
+            catch
+            {
+                return "SteamCMD did not start, so Arma 2 could not be repaired.";
+            }
+
+            bool exited = await Task.Run(() => process.WaitForExit(45 * 60 * 1000));
+            if (!exited)
+            {
+                try
+                {
+                    process.Kill();
+                }
+                catch
+                {
+                }
+
+                return "SteamCMD did not finish repairing Arma 2.";
+            }
+
+            return string.IsNullOrWhiteSpace(summary) ? "SteamCMD finished checking Arma 2." : summary;
+        }
+
         // New parameter script
         private static (string, string) GetSteamUsernamePassword()
         {

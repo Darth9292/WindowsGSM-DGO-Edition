@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -119,7 +120,128 @@ namespace WindowsGSM.GameServer
                 process.BeginErrorReadLine();
             }
 
+            if (mirrorLog)
+            {
+                WatchWindows(serverId, process);
+            }
+
             return process;
+        }
+
+        /// <summary>
+        /// A missing-file box or a crash box keeps arma2oaserver.exe alive and writes nothing to the report.
+        /// The window title is the only place that text appears.
+        /// </summary>
+        private static void WatchWindows(string serverId, Process process)
+        {
+            Task.Run(() =>
+            {
+                int[] waits = new int[] { 12000, 30000, 45000 };
+                foreach (int wait in waits)
+                {
+                    Thread.Sleep(wait);
+                    try
+                    {
+                        if (process.HasExited)
+                        {
+                            MirrorConsole(serverId, "Server process exited with code " + process.ExitCode.ToString());
+                            return;
+                        }
+                    }
+                    catch
+                    {
+                        return;
+                    }
+
+                    string seen = DescribeWindows(process);
+                    MirrorConsole(serverId, string.IsNullOrWhiteSpace(seen) ? "No Arma window is open." : "Window: " + seen);
+                }
+            });
+        }
+
+        private static string DescribeWindows(Process process)
+        {
+            uint pid;
+            try
+            {
+                pid = (uint)process.Id;
+            }
+            catch
+            {
+                return null;
+            }
+
+            var found = new List<string>();
+            EnumWindowsProc callback = (hWnd, lParam) =>
+            {
+                if (!IsWindowVisible(hWnd) || found.Count >= 4)
+                {
+                    return found.Count < 4;
+                }
+
+                uint windowPid;
+                GetWindowThreadProcessId(hWnd, out windowPid);
+                string title = WindowText(hWnd);
+                bool ours = windowPid == pid;
+                bool arma = title.IndexOf("arma", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!ours && !arma)
+                {
+                    return true;
+                }
+
+                var bits = new List<string>();
+                if (!string.IsNullOrWhiteSpace(title))
+                {
+                    bits.Add(title);
+                }
+
+                EnumChildWindows(hWnd, (child, unused) =>
+                {
+                    string childText = WindowText(child);
+                    if (!string.IsNullOrWhiteSpace(childText) && bits.Count < 6 && !bits.Contains(childText))
+                    {
+                        bits.Add(childText);
+                    }
+
+                    return true;
+                }, IntPtr.Zero);
+
+                if (bits.Count > 0)
+                {
+                    found.Add(string.Join(" | ", bits.ToArray()));
+                }
+
+                return found.Count < 4;
+            };
+
+            try
+            {
+                EnumWindows(callback, IntPtr.Zero);
+            }
+            catch
+            {
+                return null;
+            }
+
+            if (found.Count == 0)
+            {
+                return null;
+            }
+
+            string text = string.Join(" ; ", found.ToArray());
+            if (text.Length > 500)
+            {
+                text = text.Substring(0, 500);
+            }
+
+            return text;
+        }
+
+        private static string WindowText(IntPtr hWnd)
+        {
+            var buffer = new StringBuilder(512);
+            GetWindowText(hWnd, buffer, buffer.Capacity);
+            return buffer.ToString().Trim();
         }
 
         private static readonly object ConsoleLogLock = new object();
@@ -301,6 +423,23 @@ namespace WindowsGSM.GameServer
         {
             return true;
         }
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumChildWindows(IntPtr hWnd, EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AttachConsole(uint processId);

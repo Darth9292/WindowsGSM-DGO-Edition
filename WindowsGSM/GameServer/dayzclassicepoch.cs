@@ -112,6 +112,8 @@ namespace WindowsGSM.GameServer
             args.Append(" -name=server");
             args.Append(" \"-BEpath=").Append(setup.BattlEye).Append('"');
             // system keeps HiveExt's tbbmalloc.dll from becoming the game allocator. -world=empty is only used when that world was installed with Arma 2.
+            string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
+            string profileNote = ClassicServer.EnsureProfile(setup.Profiles, "server");
             string runtime = ClassicServer.PrepareRuntime(root);
             bool emptyWorld = ClassicServer.HasPbo(root, "empty.pbo");
             args.Append(" -malloc=system");
@@ -138,6 +140,16 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(mods.Notice))
             {
                 Notice += " " + mods.Notice;
+            }
+
+            if (!string.IsNullOrWhiteSpace(repair))
+            {
+                Notice += " " + repair;
+            }
+
+            if (!string.IsNullOrWhiteSpace(profileNote))
+            {
+                Notice += " " + profileNote;
             }
 
             if (!string.IsNullOrWhiteSpace(runtime))

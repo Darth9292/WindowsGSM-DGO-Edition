@@ -127,6 +127,8 @@ namespace WindowsGSM.GameServer
                 args.Append(';').Append(folder);
             }
             string profile = Profile(_serverData.ServerID);
+            string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
+            string profileNote = ClassicServer.EnsureProfile(profile, "dayzmod");
             args.Append(" -port=").Append(port.ToString(CultureInfo.InvariantCulture));
             args.Append(" \"-config=").Append(config).Append('"');
             args.Append(" \"-cfg=").Append(basic).Append('"');
@@ -165,6 +167,16 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(steamClient))
             {
                 Notice += " " + steamClient;
+            }
+
+            if (!string.IsNullOrWhiteSpace(repair))
+            {
+                Notice += " " + repair;
+            }
+
+            if (!string.IsNullOrWhiteSpace(profileNote))
+            {
+                Notice += " " + profileNote;
             }
 
             if (!string.IsNullOrWhiteSpace(runtime))
