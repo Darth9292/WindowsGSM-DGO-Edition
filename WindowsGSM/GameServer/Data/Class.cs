@@ -24,6 +24,7 @@ namespace WindowsGSM.GameServer.Data
                 case MORDHAU.FullName: return new MORDHAU(serverData);
                 case SE.FullName: return new SE(serverData);
                 case DAYZ.FullName: return new DAYZ(serverData);
+                case NUCLEAROPTION.FullName: return new NUCLEAROPTION(serverData);
                 case MCBE.FullName: return new MCBE(serverData);
                 case OLOW.FullName: return new OLOW(serverData);
                 case CSS.FullName: return new CSS(serverData);

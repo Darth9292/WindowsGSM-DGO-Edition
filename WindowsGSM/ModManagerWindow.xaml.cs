@@ -78,6 +78,17 @@ namespace WindowsGSM
                 }
             }
 
+            if (_game.WorkshopAppId == Functions.NuclearOption.NuclearOptionConfig.WorkshopAppId)
+            {
+                AddRotationButton.Visibility = Visibility.Visible;
+                NommTab.Visibility = Visibility.Visible;
+                HintText.Text = "Steam Workshop here is mostly plane skins and missions. Install a mission, then use Add checked to rotation only when the item is a mission. A skin id will not load as a mission. Gameplay mods such as Revert To Stone Age, and the client VR mod, are on the NOMM tab.";
+                if (!_serverStopped)
+                {
+                    HintText.Text += " The server is running, so restart it before a mod change takes effect.";
+                }
+            }
+
             BackupBeforeModsBox.IsChecked = ServerToolsOptions.Load(_serverId).BackupBeforeModUpdate;
             _backupToggleReady = true;
             SearchGrid.ItemsSource = _searchRows;
@@ -92,6 +103,7 @@ namespace WindowsGSM
             {
                 await ReloadInstalledAsync();
                 await RunSearchAsync();
+                await RefreshNommIfVisibleAsync();
             }
             catch (Exception ex)
             {
@@ -1459,6 +1471,10 @@ namespace WindowsGSM
             ProfileDeleteButton.IsEnabled = !busy;
             LoadCfgButton.IsEnabled = !busy;
             AddKeyButton.IsEnabled = !busy;
+            AddRotationButton.IsEnabled = !busy;
+            NommSearchButton.IsEnabled = !busy;
+            NommInstallButton.IsEnabled = !busy;
+            NommRemoveButton.IsEnabled = !busy;
             NextButton.IsEnabled = !busy && IsPagedList();
             PreviousButton.IsEnabled = !busy && _page > 1 && IsPagedList();
             SendCodeButton.IsEnabled = steam;

@@ -1859,6 +1859,36 @@ namespace WindowsGSM
             ApplyCurrentTheme(tools);
             tools.Show();
         }
+
+        private void Tools_NuclearOptionTools_Click(object sender, RoutedEventArgs e)
+        {
+            var server = (ServerTable)ServerGrid.SelectedItem;
+            if (server == null)
+            {
+                MessageBox.Show("Select a server first.", "Nuclear Option Tools", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (server.Game != GameServer.NUCLEAROPTION.FullName)
+            {
+                MessageBox.Show("Nuclear Option Tools is for a Nuclear Option server.", "Nuclear Option Tools", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                var existing = window as NuclearOptionToolsWindow;
+                if (existing != null && existing.ServerId == server.ID)
+                {
+                    existing.Activate();
+                    return;
+                }
+            }
+
+            var tools = new NuclearOptionToolsWindow(server.ID, server.Name) { Owner = this };
+            ApplyCurrentTheme(tools);
+            tools.Show();
+        }
         #endregion
 
         private void ListBox_ManageAddonsLeft_DoubleClick(object sender, MouseButtonEventArgs e)

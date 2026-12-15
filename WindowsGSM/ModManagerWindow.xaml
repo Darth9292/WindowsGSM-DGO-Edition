@@ -65,6 +65,7 @@
                         <Button Content="Uncheck" Width="90" Margin="0,0,8,8" Click="UncheckSearch_Click"/>
                         <Button x:Name="InstallButton" Content="Install checked" Width="120" Margin="0,0,8,8" Click="Install_Click"/>
                         <Button Content="View on Steam" Width="110" Margin="0,0,8,8" Click="ViewSearchOnSteam_Click"/>
+                        <Button x:Name="AddRotationButton" Content="Add checked to rotation" Width="170" Margin="0,0,8,8" Visibility="Collapsed" Click="AddRotation_Click"/>
                         <Button x:Name="PreviousButton" Content="Previous" Width="90" Margin="0,0,8,8" Click="Previous_Click" IsEnabled="False"/>
                         <Button x:Name="NextButton" Content="Next" Width="90" Margin="0,0,8,8" Click="Next_Click"/>
                         <TextBlock x:Name="PageText" Text="Page 1" VerticalAlignment="Center" Margin="0,0,0,8"/>
@@ -234,6 +235,40 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem x:Name="NommTab" Header="NOMM" Visibility="Collapsed">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="This is the Nuclear Option Mod Manager list. Gameplay mods such as Revert To Stone Age live here. Most Steam Workshop items are plane skins or missions, and a skin is not a server mod. The VR mod is client-only: turn on Include client-only to see it, and players install that one in their own game. Server and unlabeled mods install into this server with BepInEx 5 and turn Modded server on."/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="True">
+                        <Button x:Name="NommSearchButton" DockPanel.Dock="Right" Content="Search" Width="90" Margin="8,0,0,0" Click="NommSearch_Click"/>
+                        <CheckBox x:Name="NommClientBox" DockPanel.Dock="Right" Content="Include client-only" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBox x:Name="NommSearchBox" Height="26" VerticalContentAlignment="Center" ToolTip="Name, author, or description"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button x:Name="NommInstallButton" Content="Install checked" Width="120" Margin="0,0,8,0" Click="NommInstall_Click"/>
+                        <Button x:Name="NommRemoveButton" Content="Remove selected installed" Width="180" Click="NommRemove_Click"/>
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,4" Text="Installed from this list"/>
+                    <DataGrid x:Name="NommInstalledGrid" DockPanel.Dock="Bottom" Height="160" Margin="0,8,0,0"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="90"/>
+                            <DataGridTextColumn Header="Side" Binding="{Binding Side}" Width="100"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <DataGrid x:Name="NommGrid"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="" Binding="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" Width="40"/>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Side" Binding="{Binding Side}" Width="110" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Authors" Binding="{Binding Authors}" Width="180" IsReadOnly="True"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

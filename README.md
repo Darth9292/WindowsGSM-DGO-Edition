@@ -42,6 +42,7 @@ WindowsGSM is a powerful tool to manage game servers. Equipped with a GUI for se
 | ![logo](WindowsGSM/Images/Games/mcpe.png?raw=true)   | Minecraft: Pocket Edition Server ([PocketMine-MP](https://github.com/pmmp/PocketMine-MP)) |✅| UT3  |
 | ![logo](WindowsGSM/Images/Games/mordhau.png?raw=true)| Mordhau Dedicated Server                          |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/nmrih.png?raw=true)  | No More Room in Hell Dedicated Server             |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/nuclearoption.png?raw=true) | Nuclear Option Dedicated Server              |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/onset.png?raw=true)  | Onset Dedicated Server                            |✅|      |
 | ![logo](WindowsGSM/Images/Games/olow.png?raw=true)   | Outlaws of the Old West Dedicated Server          |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/ps.png?raw=true)     | Post Scriptum Dedicated Server                    |✅| A2S  |
@@ -212,6 +213,25 @@ It works for DayZ, ARK, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to
 * **Dashboard Channel ID** posts a private button panel and refreshes the server list. Typing the prefix plus `wgsm`, for example `!wgsm`, posts a panel for that person, showing only the servers they are allowed to control.
 * The panel covers start, stop, restart, backup, a Steam update, status, players, mods, a mod update check, mod profiles, the start check, the last crash, `ban.txt`, and RCon. Player kick, ban, and tell open a form. Stop, restart, shutdown, and updates ask you to confirm. **Machine** shows CPU, memory, and disk. RCon adds lock, unlock, shutdown, say, a command box, max ping, and the BattlEye ban list. **Commands** prints the typed list.
 * The typed commands do the same jobs. The tables further down are the full list. `ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live list.
+
+### Nuclear Option
+
+Install **Nuclear Option Dedicated Server** from the game list. SteamCMD downloads the official dedicated server. It does not need the account that owns the game. A new server gets the stock dedicated-server settings. The name, player slots, and ports come from the install form, with the port overrides turned on, so a second server does not fall back to 7777 and 7778. Later starts update those three things and leave the rest of the file alone.
+
+**Nuclear Option Tools** is on the Tools menu. Select the server first.
+
+* **Settings** is every documented dedicated-server option: name, password, slots, ports, mission folder, modded and hidden flags, the error kick, the empty-server timer, the pause between missions, the mission order, and every vote-kick number. A value you have changed is shown in the accent color. **Reset to stock** puts the gameplay settings back and keeps the name, ports, slots, mission list, and ban file. Search finds a setting by name.
+* **Missions** is the rotation. Groups are BuiltIn, Default, Tutorial, User, and Workshop. Built-in missions include Escalation and Terminal Control. A Workshop row uses the published file id, and only when that item is a mission. A plane skin will not load. A User mission lives in that server's missions folder, and the folder name has to match the mission, with `name/name.json` inside it. Stock mission length is 7200 seconds.
+* **Bans** is one Steam ID per line in `ban_list.txt`.
+* **Commands** talks to a running server on TCP, at the game port plus 2. Players, the current mission, chat, kick, ban, unban, reload config, reload bans, and set or clear the next mission. The player list has Steam IDs and factions. The dedicated server does not send display names. There is no remote shutdown command. Stop still ends the process.
+* **Start check** looks for the executable, a readable config, port overrides, a query port on the game port plus 1, overlapping ports, missing user missions, a workshop id that is not digits, player slots above 16, and BepInEx plugins with Modded server left off.
+
+The first server uses game UDP 7777 and query UDP 7778. The next server steps by three, so its ports do not land on the first server's remote-command port. Open both UDP ports. The log shows in the console when Embed Console is on. Start allows that server's program through the firewall.
+
+**Mod Manager** for this game has two sources.
+
+* **Steam Workshop** uses the Nuclear Option client workshop. Most of those items are plane skins or missions. Install a mission, then **Add checked to rotation**. Do that only for a mission. A skin stays a player download and is not added on its own.
+* **NOMM** is the Nuclear Option Mod Manager list. Gameplay mods that are not on Steam live here, including Revert To Stone Age. The VR mod is client-only. Turn on **Include client-only** to see it. Players install that one in their own game. A server, both, or unlabeled mod installs into this server with BepInEx 5, dependencies first, and a file check when the list provides one. That install turns Modded server on. Restart the server so the mods load.
 
 The steps below are how to use what was just listed.
 

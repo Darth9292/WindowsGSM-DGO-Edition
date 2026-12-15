@@ -201,6 +201,9 @@
   <data name="Mordhau Dedicated Server" xml:space="preserve">
     <value>Images/Games/mordhau.png</value>
   </data>
+  <data name="Nuclear Option Dedicated Server" xml:space="preserve">
+    <value>Images/Games/nuclearoption.png</value>
+  </data>
   <data name="No More Room in Hell Dedicated Server" xml:space="preserve">
     <value>Images/Games/nmrih.png</value>
   </data>

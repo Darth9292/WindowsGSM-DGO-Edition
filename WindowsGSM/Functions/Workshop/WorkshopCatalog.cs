@@ -40,7 +40,8 @@ namespace WindowsGSM.Functions.Workshop
             { GameServer.NMRIH.FullName, new WorkshopGame("224260", true, false) },
             { GameServer.DODS.FullName, new WorkshopGame("300", true, false) },
             { GameServer.HL2DM.FullName, new WorkshopGame("320", true, false) },
-            { GameServer.MORDHAU.FullName, new WorkshopGame("629760", true, false) }
+            { GameServer.MORDHAU.FullName, new WorkshopGame("629760", true, false) },
+            { GameServer.NUCLEAROPTION.FullName, new WorkshopGame("2168680", true, false) }
         };
 
         public static bool TryGet(string serverGame, out WorkshopGame game)

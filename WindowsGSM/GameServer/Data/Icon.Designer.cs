@@ -313,6 +313,15 @@ namespace WindowsGSM.GameServer.Data {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Images/Games/nuclearoption.png.
+        /// </summary>
+        public static string Nuclear_Option_Dedicated_Server {
+            get {
+                return ResourceManager.GetString("Nuclear Option Dedicated Server", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Images/Games/nmrih.png.
         /// </summary>
         public static string No_More_Room_in_Hell_Dedicated_Server {

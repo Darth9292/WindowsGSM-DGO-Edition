@@ -395,6 +395,10 @@
     <Compile Include="Functions\DayZ\DayZSettingCatalog.cs" />
     <Compile Include="Functions\DayZ\DayZSharedSettings.cs" />
     <Compile Include="Functions\DayZ\ServerToolsOptions.cs" />
+    <Compile Include="Functions\NuclearOption\NuclearOptionConfig.cs" />
+    <Compile Include="Functions\NuclearOption\NuclearOptionRemote.cs" />
+    <Compile Include="Functions\NuclearOption\NommClient.cs" />
+    <Compile Include="ModManagerNomm.cs" />
     <Compile Include="DiscordBot\ServerToolsCommands.cs" />
     <Compile Include="Functions\ServerCache.cs" />
     <Compile Include="Functions\ServerConsole.cs" />
@@ -440,6 +444,7 @@
     <Compile Include="GameServer\MCBE.cs" />
     <Compile Include="GameServer\MORDHAU.cs" />
     <Compile Include="GameServer\NMRIH.cs" />
+    <Compile Include="GameServer\NUCLEAROPTION.cs" />
     <Compile Include="GameServer\OLOW.cs" />
     <Compile Include="GameServer\SE.cs" />
     <Compile Include="GameServer\Engine\GoldSource.cs" />
@@ -466,6 +471,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="DayZToolsWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="NuclearOptionToolsWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -505,6 +514,10 @@
     </Compile>
     <Compile Include="DayZToolsWindow.xaml.cs">
       <DependentUpon>DayZToolsWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NuclearOptionToolsWindow.xaml.cs">
+      <DependentUpon>NuclearOptionToolsWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="SteamLoginWindow.xaml.cs">
@@ -623,6 +636,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\dayz.png" />
+    <Resource Include="Images\Games\nuclearoption.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\se.png" />
