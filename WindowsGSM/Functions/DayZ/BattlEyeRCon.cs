@@ -99,19 +99,40 @@ namespace WindowsGSM.Functions.DayZ
             return pending.Done.Task;
         }
 
-        public void Run(string host, int port, string password, CancellationToken cancel, Action<string> log)
+        public void Run(string host, int port, string password, CancellationToken cancel, Action<string> log, int waitSeconds)
         {
+            if (waitSeconds < 2)
+            {
+                waitSeconds = 2;
+            }
+
             using (_udp = new UdpClient())
             {
                 _udp.Connect(host, port);
                 _udp.Client.ReceiveTimeout = 1000;
                 byte[] login = Build(Prefix(0x00, Encoding.ASCII.GetBytes(password ?? string.Empty)));
-                _udp.Send(login, login.Length);
-
-                DateTime deadline = DateTime.UtcNow.AddSeconds(8);
+                DateTime deadline = DateTime.UtcNow.AddSeconds(waitSeconds);
+                DateTime nextSend = DateTime.MinValue;
                 while (DateTime.UtcNow < deadline)
                 {
                     cancel.ThrowIfCancellationRequested();
+                    if (DateTime.UtcNow >= nextSend)
+                    {
+                        try
+                        {
+                            _udp.Send(login, login.Length);
+                        }
+                        catch (SocketException ex)
+                        {
+                            if (ex.SocketErrorCode != SocketError.ConnectionReset && ex.SocketErrorCode != SocketError.ConnectionAborted)
+                            {
+                                throw;
+                            }
+                        }
+
+                        nextSend = DateTime.UtcNow.AddSeconds(2);
+                    }
+
                     byte[] packet = ReceiveOrNull(true);
                     if (packet == null)
                     {

@@ -469,6 +469,120 @@ namespace WindowsGSM.Functions.DayZ
             return Path.Combine(root, "battleye");
         }
 
+        private static List<string> CandidateFolders(string serverId)
+        {
+            string root = ServerPath.GetServersServerFiles(serverId);
+            var launch = DayZLaunchLine.Read(new ServerConfig(serverId).ServerParam);
+            var folders = new List<string>();
+            if (!string.IsNullOrWhiteSpace(launch.BePath))
+            {
+                string directed = Resolve(root, launch.BePath);
+                if (!string.IsNullOrWhiteSpace(directed))
+                {
+                    folders.Add(directed);
+                }
+            }
+
+            folders.Add(Path.Combine(root, "battleye"));
+            folders.Add(Path.Combine(root, "BattlEye"));
+            string profiles = Resolve(root, launch.Profiles);
+            if (!string.IsNullOrWhiteSpace(profiles))
+            {
+                folders.Add(Path.Combine(profiles, "BattlEye"));
+                folders.Add(Path.Combine(profiles, "battleye"));
+            }
+
+            folders.Add(Path.Combine(root, "profiles", "BattlEye"));
+            return folders;
+        }
+
+        private static bool TryReadLive(string serverId, out int port, out string password, out string path)
+        {
+            port = 0;
+            password = null;
+            path = null;
+            string newest = null;
+            DateTime newestTime = DateTime.MinValue;
+            foreach (string folder in CandidateFolders(serverId))
+            {
+                if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+                {
+                    continue;
+                }
+
+                string[] files;
+                try
+                {
+                    files = Directory.GetFiles(folder, "*.cfg");
+                }
+                catch (IOException)
+                {
+                    continue;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    continue;
+                }
+
+                foreach (string file in files)
+                {
+                    string name = Path.GetFileName(file);
+                    if (name.IndexOf("BEServer", StringComparison.OrdinalIgnoreCase) < 0
+                        || name.IndexOf("_active_", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        continue;
+                    }
+
+                    DateTime written;
+                    try
+                    {
+                        written = File.GetLastWriteTimeUtc(file);
+                    }
+                    catch (IOException)
+                    {
+                        continue;
+                    }
+
+                    if (newest == null || written > newestTime)
+                    {
+                        newest = file;
+                        newestTime = written;
+                    }
+                }
+            }
+
+            if (newest == null)
+            {
+                return false;
+            }
+
+            List<string> lines;
+            try
+            {
+                lines = new List<string>(File.ReadAllLines(newest));
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+
+            int livePort = ParsePort(ReadValue(lines, "RConPort"));
+            string livePassword = ReadValue(lines, "RConPassword");
+            if (livePort < 1 || livePort > 65535 || string.IsNullOrWhiteSpace(livePassword))
+            {
+                return false;
+            }
+
+            port = livePort;
+            password = livePassword;
+            path = newest;
+            return true;
+        }
+
         private static bool HasBattlEyeDll(string folder)
         {
             return File.Exists(Path.Combine(folder, "BEServer_x64.dll"))
@@ -709,6 +823,8 @@ namespace WindowsGSM.Functions.DayZ
 
             private bool _saidHello;
             private string _lastError;
+            private string _lastLive;
+            private readonly DateTime _bootUtc = DateTime.UtcNow;
 
             public void Loop()
             {
@@ -737,20 +853,39 @@ namespace WindowsGSM.Functions.DayZ
 
                         var rcon = new BattlEyeRCon();
                         rcon.ServerMessage += OnServerMessage;
-                        _password = info.Password;
+                        int port = info.Port;
+                        string password = info.Password;
+                        string where = info.FilePath;
+                        int livePort;
+                        string livePassword;
+                        string livePath;
+                        if (TryReadLive(_serverId, out livePort, out livePassword, out livePath))
+                        {
+                            port = livePort;
+                            password = livePassword;
+                            where = livePath;
+                            string liveNote = where + ":" + port.ToString(CultureInfo.InvariantCulture);
+                            if (_lastLive != liveNote)
+                            {
+                                Log(_log, "BattlEye is using port " + port + " from " + where + ".");
+                                _lastLive = liveNote;
+                            }
+                        }
+
+                        _password = password;
                         _rcon = rcon;
                         try
                         {
                             if (!_saidHello)
                             {
-                                Log(_log, "Waiting for BattlEye RCon. DayZ has to finish starting before it listens.");
-                                Wait(20000);
+                                Log(_log, "Waiting for BattlEye RCon on port " + port + ". DayZ has to finish starting before it listens.");
+                                Wait(10000);
                                 if (_cancel.IsCancellationRequested || !_stillRunning())
                                 {
                                     return;
                                 }
 
-                                Log(_log, "Connecting RCon for " + _serverName + ".");
+                                Log(_log, "Connecting RCon for " + _serverName + " on port " + port + ".");
                                 if (ChannelId != 0)
                                 {
                                     Log(_log, "Game chat will post in Discord when the link is up.");
@@ -759,7 +894,7 @@ namespace WindowsGSM.Functions.DayZ
                                 _saidHello = true;
                             }
 
-                            rcon.Run("127.0.0.1", info.Port, info.Password, _cancel.Token, line =>
+                            rcon.Run("127.0.0.1", port, password, _cancel.Token, line =>
                             {
                                 if (line != null && line.StartsWith("RCon logged in", StringComparison.Ordinal))
                                 {
@@ -767,7 +902,7 @@ namespace WindowsGSM.Functions.DayZ
                                 }
 
                                 Log(_log, line);
-                            });
+                            }, 20);
                         }
                         catch (OperationCanceledException)
                         {
@@ -781,15 +916,28 @@ namespace WindowsGSM.Functions.DayZ
                             }
 
                             string message = ex.Message;
-                            if (message != null && message.IndexOf("refused the RCon password", StringComparison.Ordinal) >= 0)
+                            bool starting = (DateTime.UtcNow - _bootUtc).TotalMinutes < 3;
+                            if (message != null && message.IndexOf("did not answer on port", StringComparison.Ordinal) >= 0 && starting)
                             {
-                                message = "BattlEye refused the RCon password in " + info.FilePath + ".";
-                            }
-
-                            if (_lastError != message)
-                            {
-                                Log(_log, message);
+                                Log(_log, "Still waiting for BattlEye RCon on port " + port + ".");
                                 _lastError = message;
+                            }
+                            else
+                            {
+                                if (message != null && message.IndexOf("refused the RCon password", StringComparison.Ordinal) >= 0)
+                                {
+                                    message = "BattlEye refused the RCon password in " + where + ".";
+                                }
+                                else if (message != null && message.IndexOf("did not answer on port", StringComparison.Ordinal) >= 0)
+                                {
+                                    message = "BattlEye RCon did not answer on port " + port + ". The config is " + where + ".";
+                                }
+
+                                if (_lastError != message)
+                                {
+                                    Log(_log, message);
+                                    _lastError = message;
+                                }
                             }
                         }
                         finally

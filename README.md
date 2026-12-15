@@ -205,7 +205,7 @@ In game it shows up as a global admin message, with the Discord name in front: `
 
 ### RCon
 
-RCon is the live admin connection to a running DayZ server. Its port is the game port plus 3, so 2302 uses 2305, 2402 uses 2405, and 2502 uses 2505. It connects on its own while the server is up, even if game chat is off. The password is filled in for you and is not shown. WindowsGSM reads the `BEServer_x64.cfg` that sits next to BattlEye, and removes a leftover `BEServer_x64_active` copy before start so DayZ loads that password. If WindowsGSM had to create that file while the server was already running, restart once so DayZ picks it up.
+RCon is the live admin connection to a running DayZ server. Its port is the game port plus 3, so 2302 uses 2305, 2402 uses 2405, and 2502 uses 2505. It connects on its own while the server is up, even if game chat is off, and it keeps trying for a few minutes while DayZ finishes starting. The password is filled in for you and is not shown. WindowsGSM reads the `BEServer_x64.cfg` that sits next to BattlEye, and removes a leftover `BEServer_x64_active` copy before start so DayZ loads that password. After BattlEye starts, WindowsGSM uses the port in the live config BattlEye wrote. If WindowsGSM had to create that file while the server was already running, restart once so DayZ picks it up.
 
 Each running DayZ server has its own connection. A kick on server 2 does not touch server 1.
 
