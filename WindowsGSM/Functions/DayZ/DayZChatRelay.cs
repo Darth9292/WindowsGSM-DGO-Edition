@@ -348,10 +348,47 @@ namespace WindowsGSM.Functions.DayZ
             log(line);
         }
 
+        public static int ClearStaleCopies(string serverId)
+        {
+            string directory = ConfigDirectory(serverId);
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+            {
+                return 0;
+            }
+
+            int removed = 0;
+            try
+            {
+                foreach (string file in Directory.EnumerateFiles(directory, "*.cfg"))
+                {
+                    string name = Path.GetFileName(file);
+                    if (name.IndexOf("BEServer", StringComparison.OrdinalIgnoreCase) < 0
+                        || name.IndexOf("_active_", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        continue;
+                    }
+
+                    File.SetAttributes(file, FileAttributes.Normal);
+                    File.Delete(file);
+                    removed++;
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            return removed;
+        }
+
         private static string FindConfig(string serverId)
         {
-            foreach (string path in CandidatePaths(serverId))
+            string directory = ConfigDirectory(serverId);
+            foreach (string name in new[] { "BEServer_x64.cfg", "beserver_x64.cfg" })
             {
+                string path = Path.Combine(directory, name);
                 if (File.Exists(path))
                 {
                     return path;
@@ -363,53 +400,77 @@ namespace WindowsGSM.Functions.DayZ
 
         private static string PreferredConfigPath(string serverId)
         {
-            foreach (string path in CandidatePaths(serverId))
-            {
-                return path;
-            }
-
-            return Path.Combine(ServerPath.GetServersServerFiles(serverId), "battleye", "BEServer_x64.cfg");
+            return Path.Combine(ConfigDirectory(serverId), "BEServer_x64.cfg");
         }
 
-        private static IEnumerable<string> CandidatePaths(string serverId)
+        /// <summary>
+        /// BattlEye loads the cfg that sits next to BEServer_x64.dll. -BEpath moves that folder.
+        /// A copy under the profile folder is not the one the server reads.
+        /// </summary>
+        private static string ConfigDirectory(string serverId)
         {
             string root = ServerPath.GetServersServerFiles(serverId);
             var launch = DayZLaunchLine.Read(new ServerConfig(serverId).ServerParam);
-            var folders = new List<string>();
-            AddFolder(folders, root, launch.BePath);
+            if (!string.IsNullOrWhiteSpace(launch.BePath))
+            {
+                string directed = Resolve(root, launch.BePath);
+                if (!string.IsNullOrWhiteSpace(directed))
+                {
+                    return directed;
+                }
+            }
+
+            var folders = new List<string>
+            {
+                Path.Combine(root, "battleye"),
+                Path.Combine(root, "BattlEye")
+            };
             string profiles = Resolve(root, launch.Profiles);
             if (!string.IsNullOrWhiteSpace(profiles))
             {
                 folders.Add(Path.Combine(profiles, "BattlEye"));
                 folders.Add(Path.Combine(profiles, "battleye"));
-                folders.Add(profiles);
             }
 
-            folders.Add(Path.Combine(root, "battleye"));
-            folders.Add(Path.Combine(root, "BattlEye"));
             folders.Add(Path.Combine(root, "profiles", "BattlEye"));
-            folders.Add(root);
-
+            string withDll = null;
+            string withCfg = null;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string folder in folders)
             {
-                if (string.IsNullOrWhiteSpace(folder) || !seen.Add(folder))
+                if (string.IsNullOrWhiteSpace(folder) || !seen.Add(folder) || !Directory.Exists(folder))
                 {
                     continue;
                 }
 
-                yield return Path.Combine(folder, "BEServer_x64.cfg");
-                yield return Path.Combine(folder, "beserver_x64.cfg");
+                if (withDll == null && HasBattlEyeDll(folder))
+                {
+                    withDll = folder;
+                }
+
+                if (withCfg == null && (File.Exists(Path.Combine(folder, "BEServer_x64.cfg")) || File.Exists(Path.Combine(folder, "beserver_x64.cfg"))))
+                {
+                    withCfg = folder;
+                }
             }
+
+            if (withDll != null)
+            {
+                return withDll;
+            }
+
+            if (withCfg != null)
+            {
+                return withCfg;
+            }
+
+            return Path.Combine(root, "battleye");
         }
 
-        private static void AddFolder(List<string> folders, string root, string path)
+        private static bool HasBattlEyeDll(string folder)
         {
-            string full = Resolve(root, path);
-            if (!string.IsNullOrWhiteSpace(full))
-            {
-                folders.Add(full);
-            }
+            return File.Exists(Path.Combine(folder, "BEServer_x64.dll"))
+                || File.Exists(Path.Combine(folder, "BEServer.dll"));
         }
 
         private static string Resolve(string root, string path)
@@ -473,6 +534,15 @@ namespace WindowsGSM.Functions.DayZ
 
             key = trimmed.Substring(0, space);
             value = trimmed.Substring(space + 1).Trim();
+            if (value.Length >= 2)
+            {
+                char quote = value[0];
+                if ((quote == '"' || quote == '\'') && value[value.Length - 1] == quote)
+                {
+                    value = value.Substring(1, value.Length - 2).Trim();
+                }
+            }
+
             return true;
         }
 
@@ -656,6 +726,13 @@ namespace WindowsGSM.Functions.DayZ
                         {
                             if (!_saidHello)
                             {
+                                Log(_log, "Waiting for BattlEye RCon. DayZ has to finish starting before it listens.");
+                                Wait(20000);
+                                if (_cancel.IsCancellationRequested || !_stillRunning())
+                                {
+                                    return;
+                                }
+
                                 Log(_log, "Connecting RCon for " + _serverName + ".");
                                 if (ChannelId != 0)
                                 {
@@ -686,10 +763,16 @@ namespace WindowsGSM.Functions.DayZ
                                 return;
                             }
 
-                            if (_lastError != ex.Message)
+                            string message = ex.Message;
+                            if (message != null && message.IndexOf("refused the RCon password", StringComparison.Ordinal) >= 0)
                             {
-                                Log(_log, ex.Message);
-                                _lastError = ex.Message;
+                                message = "BattlEye refused the RCon password in " + info.FilePath + ".";
+                            }
+
+                            if (_lastError != message)
+                            {
+                                Log(_log, message);
+                                _lastError = message;
                             }
                         }
                         finally

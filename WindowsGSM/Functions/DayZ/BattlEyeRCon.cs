@@ -112,7 +112,7 @@ namespace WindowsGSM.Functions.DayZ
                 while (DateTime.UtcNow < deadline)
                 {
                     cancel.ThrowIfCancellationRequested();
-                    byte[] packet = ReceiveOrNull();
+                    byte[] packet = ReceiveOrNull(true);
                     if (packet == null)
                     {
                         continue;
@@ -144,7 +144,7 @@ namespace WindowsGSM.Functions.DayZ
                     return;
                 }
 
-                throw new TimeoutException("BattlEye RCon did not answer on port " + port + ". The server has to be restarted after RConPort and RConPassword are saved.");
+                throw new TimeoutException("BattlEye RCon did not answer on port " + port + ".");
             }
         }
 
@@ -170,7 +170,7 @@ namespace WindowsGSM.Functions.DayZ
                 while (!cancel.IsCancellationRequested)
                 {
                     FlushOutgoing();
-                    byte[] packet = ReceiveOrNull();
+                    byte[] packet = ReceiveOrNull(false);
                     if (packet == null)
                     {
                         continue;
@@ -394,7 +394,7 @@ namespace WindowsGSM.Functions.DayZ
             }
         }
 
-        private byte[] ReceiveOrNull()
+        private byte[] ReceiveOrNull(bool starting)
         {
             try
             {
@@ -405,6 +405,12 @@ namespace WindowsGSM.Functions.DayZ
             {
                 if (ex.SocketErrorCode == SocketError.TimedOut)
                 {
+                    return null;
+                }
+
+                if (starting && (ex.SocketErrorCode == SocketError.ConnectionReset || ex.SocketErrorCode == SocketError.ConnectionAborted))
+                {
+                    Thread.Sleep(500);
                     return null;
                 }
 

@@ -98,6 +98,20 @@ namespace WindowsGSM.GameServer
             }
 
             string root = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID);
+            try
+            {
+                DayZChatRelay.Prepare(_serverData.ServerID);
+                int stale = DayZChatRelay.ClearStaleCopies(_serverData.ServerID);
+                if (stale > 0)
+                {
+                    Note("Removed a leftover BattlEye config so RCon uses the password in BEServer_x64.cfg.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Note("Could not prepare BattlEye RCon. " + ex.Message);
+            }
+
             string param = BuildArguments(root);
             string profiles = ProfilesDirectory(root, param);
             string exe = Functions.ServerPath.GetServersServerFiles(_serverData.ServerID, StartPath);
