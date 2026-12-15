@@ -1,69 +1,114 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace WindowsGSM.Functions
 {
     /// <summary>
-    /// Text for Help, Report an issue. The browser form gets a short copy that fits in the address.
-    /// The clipboard gets a longer copy of the same logs.
+    /// Help, Report an issue. The browser form stays short. The logs go in a zip the page can attach.
     /// </summary>
     internal static class BugReport
     {
         private const string IssuePrefix = "https://github.com/Darth9292/WindowsGSM-DGO-Edition/issues/new?labels=bug&body=";
-        private const int UrlLimit = 7000;
+        private const int MaxLogChars = 1500000;
         private static readonly Regex Secret = new Regex(@"(?i)(RConPassword\s+)\S+|(\bpasswordAdmin\s*=\s*"")[^""]*|(\b(?:password|passwd)\s*[=:]\s*)\S+", RegexOptions.Compiled);
 
         internal sealed class Text
         {
-            public string Clipboard;
+            public string ZipPath;
             public string Url;
         }
 
         public static Text Create(string version, string game)
         {
             string header = Header(version, game);
-            string launcher = Redact(LauncherTail(15000));
-            var reports = ServerReports(15000);
-            var full = new StringBuilder();
-            full.Append(header);
-            AppendBlock(full, "WindowsGSM log", launcher);
-            AppendReports(full, reports, 15000);
-            string clipboard = full.ToString();
-
-            int launcherBudget = 2200;
-            int reportBudget = 3200;
-            string urlBody = Fit(header, launcher, reports, launcherBudget, reportBudget);
-            while (IssuePrefix.Length + Uri.EscapeDataString(urlBody).Length > UrlLimit && (launcherBudget > 400 || reportBudget > 600))
+            string zipPath = WriteZip(version, game);
+            var body = new StringBuilder();
+            body.Append(header);
+            body.AppendLine("**Logs**");
+            body.AppendLine();
+            if (zipPath == null)
             {
-                if (reportBudget >= launcherBudget && reportBudget > 600)
-                {
-                    reportBudget -= 400;
-                }
-                else
-                {
-                    launcherBudget -= 300;
-                }
-
-                urlBody = Fit(header, launcher, reports, launcherBudget, reportBudget);
+                body.AppendLine("The log zip could not be created.");
+            }
+            else
+            {
+                body.AppendLine("The log zip is on the clipboard. Click this box and press Ctrl+V to attach " + Path.GetFileName(zipPath) + ". Passwords were removed.");
             }
 
             return new Text
             {
-                Clipboard = clipboard,
-                Url = IssuePrefix + Uri.EscapeDataString(urlBody)
+                ZipPath = zipPath,
+                Url = IssuePrefix + Uri.EscapeDataString(body.ToString())
             };
         }
 
-        private static string Fit(string header, string launcher, List<string> reports, int launcherBudget, int reportBudget)
+        private static string WriteZip(string version, string game)
         {
-            var text = new StringBuilder();
-            text.Append(header);
-            AppendBlock(text, "WindowsGSM log", End(launcher, launcherBudget));
-            AppendReports(text, reports, reportBudget);
-            return text.ToString();
+            try
+            {
+                string directory = ServerPath.GetLogs();
+                Directory.CreateDirectory(directory);
+                string path = Path.Combine(directory, "WindowsGSM-bugreport.zip");
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                }
+                catch
+                {
+                    path = Path.Combine(directory, "WindowsGSM-bugreport-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
+                }
+
+                using (var zip = new ZipArchive(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None), ZipArchiveMode.Create))
+                {
+                    var readme = new StringBuilder();
+                    readme.AppendLine("WindowsGSM DGO Edition bug report");
+                    readme.AppendLine("Version: " + (string.IsNullOrWhiteSpace(version) ? "unknown" : version));
+                    readme.AppendLine("Game: " + (string.IsNullOrWhiteSpace(game) ? string.Empty : game));
+                    readme.AppendLine("Passwords were removed.");
+                    AddText(zip, "report.txt", readme.ToString());
+
+                    AddFile(zip, "logs/" + Path.GetFileName(LogFile(DateTime.Now)), LogFile(DateTime.Now));
+                    AddFile(zip, "logs/" + Path.GetFileName(LogFile(DateTime.Now.AddDays(-1))), LogFile(DateTime.Now.AddDays(-1)));
+
+                    foreach (LogFileEntry report in ServerReports())
+                    {
+                        AddText(zip, report.Name, report.Text);
+                    }
+                }
+
+                return path;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void AddFile(ZipArchive zip, string name, string path)
+        {
+            string text = Redact(ReadTail(path, MaxLogChars));
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return;
+            }
+
+            AddText(zip, name, text);
+        }
+
+        private static void AddText(ZipArchive zip, string name, string text)
+        {
+            ZipArchiveEntry entry = zip.CreateEntry(name.Replace('\\', '/'), CompressionLevel.Optimal);
+            using (var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false)))
+            {
+                writer.Write(text);
+            }
         }
 
         private static string Header(string version, string game)
@@ -83,65 +128,22 @@ namespace WindowsGSM.Functions
             return text.ToString();
         }
 
-        private static void AppendBlock(StringBuilder text, string title, string body)
+        private sealed class LogFileEntry
         {
-            text.Append("**").Append(title).AppendLine("**");
-            text.AppendLine("```");
-            text.AppendLine(string.IsNullOrWhiteSpace(body) ? "No log was found." : body.Trim());
-            text.AppendLine("```");
-            text.AppendLine();
+            public string Name;
+            public string Text;
         }
 
-        private static void AppendReports(StringBuilder text, List<string> reports, int budget)
+        private static List<LogFileEntry> ServerReports()
         {
-            if (reports.Count == 0)
-            {
-                AppendBlock(text, "Server report", "No .rpt was found. Start the server once.");
-                return;
-            }
-
-            int each = Math.Max(400, budget / reports.Count);
-            foreach (string report in reports)
-            {
-                int split = report.IndexOf('\n');
-                string title = split > 0 ? report.Substring(0, split) : "Server report";
-                string body = split > 0 ? report.Substring(split + 1) : report;
-                AppendBlock(text, title, End(body, each));
-            }
-        }
-
-        private static string LauncherTail(int maxChars)
-        {
-            string today = ReadTail(LogFile(DateTime.Now), maxChars);
-            string yesterday = ReadTail(LogFile(DateTime.Now.AddDays(-1)), maxChars);
-            if (string.IsNullOrWhiteSpace(yesterday))
-            {
-                return today;
-            }
-
-            if (string.IsNullOrWhiteSpace(today))
-            {
-                return yesterday;
-            }
-
-            return End(yesterday + "\n" + today, maxChars);
-        }
-
-        private static string LogFile(DateTime day)
-        {
-            return ServerPath.GetLogs("L" + day.ToString("yyyyMMdd") + ".log");
-        }
-
-        private static List<string> ServerReports(int maxChars)
-        {
-            var found = new List<string>();
+            var found = new List<LogFileEntry>();
             string servers = Path.Combine(MainWindow.WGSM_PATH, ServerPath.FolderName.Servers);
             if (!Directory.Exists(servers))
             {
                 return found;
             }
 
-            var ranked = new List<KeyValuePair<DateTime, string>>();
+            var ranked = new List<KeyValuePair<DateTime, LogFileEntry>>();
             foreach (string dir in Directory.GetDirectories(servers))
             {
                 string file = NewestRpt(dir, 0);
@@ -150,27 +152,19 @@ namespace WindowsGSM.Functions
                     continue;
                 }
 
-                string id = Path.GetFileName(dir);
-                string title = "Server report " + id;
-                try
-                {
-                    var config = new ServerConfig(id);
-                    if (!string.IsNullOrWhiteSpace(config.ServerGame))
-                    {
-                        title = title + " " + config.ServerGame;
-                    }
-                }
-                catch
-                {
-                }
-
-                string body = ReadTail(file, maxChars);
-                if (string.IsNullOrWhiteSpace(body))
+                string text = Redact(ReadTail(file, MaxLogChars));
+                if (string.IsNullOrWhiteSpace(text))
                 {
                     continue;
                 }
 
-                ranked.Add(new KeyValuePair<DateTime, string>(File.GetLastWriteTimeUtc(file), title + "\n" + Path.GetFileName(file) + "\n" + Redact(body)));
+                string id = Path.GetFileName(dir);
+                string relative = file.Substring(dir.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                ranked.Add(new KeyValuePair<DateTime, LogFileEntry>(File.GetLastWriteTimeUtc(file), new LogFileEntry
+                {
+                    Name = "servers/" + SafeName(id) + "/" + relative.Replace('\\', '/'),
+                    Text = text
+                }));
             }
 
             ranked.Sort((a, b) => b.Key.CompareTo(a.Key));
@@ -181,6 +175,21 @@ namespace WindowsGSM.Functions
             }
 
             return found;
+        }
+
+        private static string SafeName(string name)
+        {
+            foreach (char c in Path.GetInvalidFileNameChars())
+            {
+                name = name.Replace(c, '_');
+            }
+
+            return name;
+        }
+
+        private static string LogFile(DateTime day)
+        {
+            return ServerPath.GetLogs("L" + day.ToString("yyyyMMdd") + ".log");
         }
 
         private static string NewestRpt(string dir, int depth)
@@ -284,23 +293,6 @@ namespace WindowsGSM.Functions
             {
                 return null;
             }
-        }
-
-        private static string End(string text, int maxChars)
-        {
-            if (string.IsNullOrEmpty(text) || text.Length <= maxChars)
-            {
-                return text;
-            }
-
-            string cut = text.Substring(text.Length - maxChars);
-            int line = cut.IndexOf('\n');
-            if (line >= 0 && line + 1 < cut.Length)
-            {
-                cut = cut.Substring(line + 1);
-            }
-
-            return cut;
         }
 
         private static string Redact(string text)

@@ -3761,18 +3761,33 @@ namespace WindowsGSM
             bool copied = false;
             try
             {
-                System.Windows.Clipboard.SetText(report.Clipboard);
-                copied = true;
+                if (!string.IsNullOrEmpty(report.ZipPath) && File.Exists(report.ZipPath))
+                {
+                    var files = new System.Collections.Specialized.StringCollection();
+                    files.Add(report.ZipPath);
+                    System.Windows.Clipboard.SetFileDropList(files);
+                    copied = true;
+                }
             }
             catch
             {
             }
 
-            Process.Start(report.Url);
             string note = copied
-                ? "The recent WindowsGSM log and server report are filled in. Passwords were removed. A longer copy is on the clipboard if the page cut the log off. Paste that into the issue."
-                : "The recent WindowsGSM log and server report are filled in. Passwords were removed.";
+                ? "A zip of the recent logs is on the clipboard. On the GitHub page, click the text and press Ctrl+V to attach it. Passwords were removed. The zip is also selected in File Explorer if you need to drag it onto the page."
+                : "The log zip could not be copied. The GitHub page will still open.";
             await this.ShowMessageAsync("Report an issue", note);
+            Process.Start(report.Url);
+            if (copied)
+            {
+                try
+                {
+                    Process.Start("explorer.exe", "/select,\"" + report.ZipPath + "\"");
+                }
+                catch
+                {
+                }
+            }
         }
 
         private async void Help_SoftwareUpdates_Click(object sender, RoutedEventArgs e)
