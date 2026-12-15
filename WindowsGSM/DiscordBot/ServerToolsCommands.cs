@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using Discord;
 using Discord.WebSocket;
+using WindowsGSM.Functions.Arma3;
 using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.Workshop;
 using WindowsGSM.GameServer;
@@ -89,6 +90,13 @@ namespace WindowsGSM.DiscordBot
             {
                 RconCommandResult result = await DayZChatRelay.CommandAsync(server.Id, "players");
                 await Send(message, server.Name, "RCon list. The number is what kick and ban use.\n" + result.Text);
+                return;
+            }
+
+            if (server.Game == ARMA3.FullName)
+            {
+                RconCommandResult result = await Arma3Rcon.CommandAsync(server.Id, "players");
+                await Send(message, server.Name, result.Text);
                 return;
             }
 
@@ -214,9 +222,21 @@ namespace WindowsGSM.DiscordBot
 
         private static async Task Preflight(SocketMessage message, MainWindow window, ServerSnapshot server)
         {
+            if (server.Game == ARMA3.FullName)
+            {
+                var armaLines = new StringBuilder();
+                foreach (DayZCheck check in Arma3Preflight.Check(server.Id, window.OtherGamePorts(server.Id)))
+                {
+                    armaLines.Append(check.Problem ? "Problem: " : "Note: ").Append(check.Text).Append("\n\n");
+                }
+
+                await Send(message, server.Name, armaLines.ToString().Trim());
+                return;
+            }
+
             if (server.Game != DAYZ.FullName)
             {
-                await Send(message, server.Name, "The start check is for DayZ.");
+                await Send(message, server.Name, "The start check is for DayZ or Arma 3.");
                 return;
             }
 

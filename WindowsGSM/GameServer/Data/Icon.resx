@@ -201,8 +201,47 @@
   <data name="Mordhau Dedicated Server" xml:space="preserve">
     <value>Images/Games/mordhau.png</value>
   </data>
+  <data name="Abiotic Factor Dedicated Server" xml:space="preserve">
+    <value>Images/Games/abioticfactor.png</value>
+  </data>
+  <data name="Arma Reforger Dedicated Server" xml:space="preserve">
+    <value>Images/Games/armareforger.png</value>
+  </data>
+  <data name="Bellwright Dedicated Server" xml:space="preserve">
+    <value>Images/Games/bellwright.png</value>
+  </data>
+  <data name="Counter-Strike 2 Dedicated Server" xml:space="preserve">
+    <value>Images/Games/cs2.png</value>
+  </data>
+  <data name="Enshrouded Dedicated Server" xml:space="preserve">
+    <value>Images/Games/enshrouded.png</value>
+  </data>
+  <data name="ARK: Survival Ascended Dedicated Server" xml:space="preserve">
+    <value>Images/Games/arksa.png</value>
+  </data>
+  <data name="Palworld Dedicated Server" xml:space="preserve">
+    <value>Images/Games/palworld.png</value>
+  </data>
+  <data name="Sons of the Forest Dedicated Server" xml:space="preserve">
+    <value>Images/Games/sonsoftheforest.png</value>
+  </data>
+  <data name="Valheim Dedicated Server" xml:space="preserve">
+    <value>Images/Games/valheim.png</value>
+  </data>
+  <data name="Arma 3 Dedicated Server" xml:space="preserve">
+    <value>Images/Games/arma3.png</value>
+  </data>
+  <data name="Killing Floor 2 Dedicated Server" xml:space="preserve">
+    <value>Images/Games/kf2.png</value>
+  </data>
+  <data name="Rising Storm 2: Vietnam Dedicated Server" xml:space="preserve">
+    <value>Images/Games/rs2.png</value>
+  </data>
   <data name="Nuclear Option Dedicated Server" xml:space="preserve">
     <value>Images/Games/nuclearoption.png</value>
+  </data>
+  <data name="Project Zomboid Dedicated Server" xml:space="preserve">
+    <value>Images/Games/projectzomboid.png</value>
   </data>
   <data name="No More Room in Hell Dedicated Server" xml:space="preserve">
     <value>Images/Games/nmrih.png</value>

@@ -43,6 +43,19 @@ WindowsGSM is a powerful tool to manage game servers. Equipped with a GUI for se
 | ![logo](WindowsGSM/Images/Games/mordhau.png?raw=true)| Mordhau Dedicated Server                          |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/nmrih.png?raw=true)  | No More Room in Hell Dedicated Server             |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/nuclearoption.png?raw=true) | Nuclear Option Dedicated Server              |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/projectzomboid.png?raw=true) | Project Zomboid Dedicated Server            |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/cs2.png?raw=true) | Counter-Strike 2 Dedicated Server                 |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/armareforger.png?raw=true) | Arma Reforger Dedicated Server               |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/enshrouded.png?raw=true) | Enshrouded Dedicated Server                  |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/abioticfactor.png?raw=true) | Abiotic Factor Dedicated Server             |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/bellwright.png?raw=true) | Bellwright Dedicated Server                  |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/sonsoftheforest.png?raw=true) | Sons of the Forest Dedicated Server     |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/palworld.png?raw=true) | Palworld Dedicated Server                        |✅|      |
+| ![logo](WindowsGSM/Images/Games/valheim.png?raw=true) | Valheim Dedicated Server                         |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/arksa.png?raw=true) | ARK: Survival Ascended Dedicated Server          |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/arma3.png?raw=true) | Arma 3 Dedicated Server                          |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/kf2.png?raw=true) | Killing Floor 2 Dedicated Server                   |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/rs2.png?raw=true) | Rising Storm 2: Vietnam Dedicated Server           |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/onset.png?raw=true)  | Onset Dedicated Server                            |✅|      |
 | ![logo](WindowsGSM/Images/Games/olow.png?raw=true)   | Outlaws of the Old West Dedicated Server          |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/ps.png?raw=true)     | Post Scriptum Dedicated Server                    |✅| A2S  |
@@ -232,6 +245,33 @@ The first server uses game UDP 7777 and query UDP 7778. The next server steps by
 
 * **Steam Workshop** uses the Nuclear Option client workshop. Most of those items are plane skins or missions. Install a mission, then **Add checked to rotation**. Do that only for a mission. A skin stays a player download and is not added on its own.
 * **NOMM** is the Nuclear Option Mod Manager list. Gameplay mods that are not on Steam live here, including Revert To Stone Age. The VR mod is client-only. Turn on **Include client-only** to see it. Players install that one in their own game. A server, both, or unlabeled mod installs into this server with BepInEx 5, dependencies first, and a file check when the list provides one. That install turns Modded server on. Restart the server so the mods load.
+
+### More dedicated servers
+
+These install from the game list with anonymous SteamCMD. A new server starts from that game's stock rules. The name, player slots, and ports come from the install form. Later starts update those and leave the gameplay file alone.
+
+* **Project Zomboid.** Steam UDP 16261 and one player UDP port per slot, starting at 16262. The next server steps 100 ports ahead. The world is saved outside the Steam files. Sandbox rules stay at the game defaults in `Zomboid\Server\servertest.ini`. The heap is 4 GB. Stop sends `quit` so the world can save. Workshop items use the Project Zomboid workshop.
+* **Counter-Strike 2.** UDP 27015, map `de_dust2`, 10 players, casual mode. The next server steps by two. A public listing needs a Game Server Login Token for app 730 in the GSLT box. Without one, the server can still be joined by IP.
+* **Arma Reforger.** Game UDP 2001, query UDP 17777, RCon on 127.0.0.1 port 19999. Conflict Everon is the stock scenario. The Map box is the scenario id. The admin password is written once to `configs\arma-admin.txt`. Mods are added in `Configs\server.json`.
+* **Enshrouded.** Game UDP 15636 and query UDP 15637. The next server steps by two. The world preset is Default. Group passwords are written once to `configs\enshrouded-passwords.txt`. Player slots cap at 16.
+* **Abiotic Factor.** Game UDP 7777 and query UDP 27015. Stock is 6 players. The admin password is written once to `configs\abiotic-admin.txt`. A join password is optional in Additional as `-ServerPassword=yourpassword`. The sandbox file the game creates on first start is left alone.
+* **Bellwright.** Steam relay is on, so players can find the server without a forwarded port. Direct ports are game UDP 7850, query UDP 27165, and ping UDP 27265. Put a join password on its own line in `configs\bellwright-password.txt`. The world stays in `bellwright-data`. Workshop items use the Bellwright workshop.
+* **Sons of the Forest.** Game UDP 8766, query UDP 27016, and blob sync UDP 9700. Stock is Normal mode and 8 players. The save stays in `sotf-data`. Stop sends Ctrl+C so the world can save.
+* **Palworld.** Game UDP 8211. The next port is reserved. A new world is a copy of the stock settings file shipped with the server. The admin password is written once to `configs\palworld-admin.txt`. The player count in the list stays blank because Palworld does not answer a Steam query.
+* **Valheim.** UDP 2456, 2457, and 2458. The next server steps three ports ahead. The world stays in `valheim-data`. A password is written once to `configs\valheim-password.txt` because a public Valheim server requires one. The Map box is the world name. Stop sends Ctrl+C so the world saves.
+* **ARK: Survival Ascended.** Game UDP 7777 and 7778, query UDP 27015. The Island is the stock map and the slot count starts at 70. Difficulty stays at the values the server writes on first start. CurseForge mods go in Additional as `-mods=id,id`.
+* **Killing Floor 2.** Game UDP 7777 and the next port, query UDP 27015. Biotics Lab is the stock map and the difficulty stays Normal. The first start writes the stock ini files. Web admin stays off. Steam also uses UDP 20560.
+* **Rising Storm 2: Vietnam.** Game UDP 7777 and the next port, query UDP 27015. Supremacy Song Be is the stock map. Territory maps use a `VNTE-` name in the Map box. The admin password is written to `configs\rs2-admin.txt` once `ROGame.ini` exists. Web admin stays off.
+
+### Arma 3
+
+Arma 3 installs anonymously (Steam app 233780). A new `server.cfg` is the official dedicated-server example: 40 slots, Regular difficulty, the shipping co-op mission `MP_COOP_m01.Altis`, BattlEye on, and signature checks at 2. `basic.cfg` is the official network example. Later starts update the name, the slot count, and that one mission. A rotation with more than one mission is left alone.
+
+The game port is UDP 2302. Arma uses the next four UDP ports as well (query, Steam, a reserved port, and BattlEye), and RCon is the port after those, 2307, on this machine only. The next server steps six ports ahead. The admin password is written once to `configs\arma3-admin.txt`.
+
+Tools, Arma 3 Tools edits `server.cfg` the same way DayZ Tools edits `serverDZ.cfg`. An empty box leaves the line out, so the game keeps its own default. Reset to stock rewrites the official example and keeps the name, ports, slots, admin password, and mission. The start check looks for the executable, the config, the mission file, signature checks, BattlEye, and port overlaps. Bans edit `profile\ban.txt`. RCon can list players, kick, ban, and shut the server down. The same commands work from the server command box.
+
+Workshop mods use the Arma 3 workshop. Client and server mods load with `-mod` and `-serverMod`, and keys are copied the same way DayZ mods are. The SteamCMD account has to own Arma 3 to download them.
 
 The steps below are how to use what was just listed.
 

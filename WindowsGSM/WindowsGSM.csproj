@@ -445,6 +445,25 @@
     <Compile Include="GameServer\MORDHAU.cs" />
     <Compile Include="GameServer\NMRIH.cs" />
     <Compile Include="GameServer\NUCLEAROPTION.cs" />
+    <Compile Include="GameServer\Dedicated.cs" />
+    <Compile Include="GameServer\PROJECTZOMBOID.cs" />
+    <Compile Include="GameServer\CS2.cs" />
+    <Compile Include="GameServer\ARMAREFORGER.cs" />
+    <Compile Include="GameServer\ENSHROUDED.cs" />
+    <Compile Include="GameServer\ABIOTICFACTOR.cs" />
+    <Compile Include="GameServer\BELLWRIGHT.cs" />
+    <Compile Include="GameServer\SONSOFTHEFOREST.cs" />
+    <Compile Include="GameServer\PALWORLD.cs" />
+    <Compile Include="GameServer\VALHEIM.cs" />
+    <Compile Include="GameServer\ARKSA.cs" />
+    <Compile Include="GameServer\ARMA3.cs" />
+    <Compile Include="GameServer\KF2.cs" />
+    <Compile Include="GameServer\RS2.cs" />
+    <Compile Include="Functions\Arma3\Arma3Setting.cs" />
+    <Compile Include="Functions\Arma3\Arma3ConfigFile.cs" />
+    <Compile Include="Functions\Arma3\Arma3Rcon.cs" />
+    <Compile Include="Functions\Arma3\Arma3BanList.cs" />
+    <Compile Include="Functions\Arma3\Arma3Preflight.cs" />
     <Compile Include="GameServer\OLOW.cs" />
     <Compile Include="GameServer\SE.cs" />
     <Compile Include="GameServer\Engine\GoldSource.cs" />
@@ -471,6 +490,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="DayZToolsWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Arma3ToolsWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -514,6 +537,10 @@
     </Compile>
     <Compile Include="DayZToolsWindow.xaml.cs">
       <DependentUpon>DayZToolsWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Arma3ToolsWindow.xaml.cs">
+      <DependentUpon>Arma3ToolsWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="NuclearOptionToolsWindow.xaml.cs">
@@ -637,6 +664,19 @@
   <ItemGroup>
     <Resource Include="Images\Games\dayz.png" />
     <Resource Include="Images\Games\nuclearoption.png" />
+    <Resource Include="Images\Games\abioticfactor.png" />
+    <Resource Include="Images\Games\armareforger.png" />
+    <Resource Include="Images\Games\bellwright.png" />
+    <Resource Include="Images\Games\sonsoftheforest.png" />
+    <Resource Include="Images\Games\palworld.png" />
+    <Resource Include="Images\Games\valheim.png" />
+    <Resource Include="Images\Games\arksa.png" />
+    <Resource Include="Images\Games\arma3.png" />
+    <Resource Include="Images\Games\kf2.png" />
+    <Resource Include="Images\Games\rs2.png" />
+    <Resource Include="Images\Games\cs2.png" />
+    <Resource Include="Images\Games\enshrouded.png" />
+    <Resource Include="Images\Games\projectzomboid.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Games\se.png" />

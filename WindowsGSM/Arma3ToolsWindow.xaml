@@ -1,0 +1,134 @@
+<mah:MetroWindow x:Class="WindowsGSM.Arma3ToolsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+        Title="Arma 3 Tools"
+        Height="780"
+        Width="980"
+        MinHeight="640"
+        MinWidth="760"
+        TitleCharacterCasing="Normal"
+        WindowStartupLocation="CenterOwner"
+        GlowBrush="{DynamicResource MahApps.Brushes.Accent}">
+    <DockPanel Margin="12">
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <TabControl>
+            <TabItem Header="Settings">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save settings" Width="120" Margin="8,0,0,0" Click="SaveSettings_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Margin="8,0,0,0" Click="ReloadSettings_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reset to stock" Width="120" Margin="8,0,0,0" Click="ResetSettings_Click" ToolTip="Rewrite server.cfg and basic.cfg to the official example. The server name, ports, player slots, admin password, and mission stay."/>
+                        <TextBox x:Name="SettingsSearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="SettingsSearchBox_TextChanged" ToolTip="Filter by setting name"/>
+                    </DockPanel>
+                    <CheckBox x:Name="WriteAllBox" DockPanel.Dock="Top" Margin="0,0,0,8"
+                              Content="Write every on/off and number that has a value in its box. Empty boxes are left out of the file."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.9"
+                               Text="Lines marked in the accent color are not in the official dedicated-server example. An empty box, an unselected list, or a square checkbox means that line is not in this server's file, so the game keeps its own default. A number in a description is an example, not a value already saved. The game port is the -port launch parameter. Steam query is always the next port. Restart the server after saving."/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="SettingsStack"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Start check">
+                <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Top" Content="Run start check" Width="140" HorizontalAlignment="Left" Margin="0,0,0,8" Click="RunCheck_Click"/>
+                    <TextBox x:Name="CheckOutput" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AcceptsReturn="True"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Bans">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" TextWrapping="Wrap"
+                               Text="This edits ban.txt in the profile folder. A Steam64 id is 17 digits. An older player id is 32 hex characters. It applies the next time they connect. A live BattlEye ban is on the RCon tab."/>
+                    <TextBlock x:Name="BanPathText" DockPanel.Dock="Top" Margin="0,0,0,6" Opacity="0.75" TextWrapping="Wrap"/>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBox x:Name="BanIdBox" Width="280" Height="26" Margin="0,0,8,0" ToolTip="Steam64 or player id"/>
+                        <TextBox x:Name="BanReasonBox" Width="220" Height="26" Margin="0,0,8,0" ToolTip="Reason"/>
+                        <Button Content="Add ban" Width="90" Margin="0,0,8,0" Click="AddBan_Click"/>
+                        <Button Content="Remove selected" Width="130" Margin="0,0,8,0" Click="RemoveBan_Click"/>
+                        <Button Content="Save bans" Width="100" Click="SaveBans_Click"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="BanGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Player id" Binding="{Binding Identity, UpdateSourceTrigger=PropertyChanged}" Width="280"/>
+                            <DataGridTextColumn Header="Reason" Binding="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Latest log">
+                <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Top" Content="Read latest log" Width="140" HorizontalAlignment="Left" Margin="0,0,0,8" Click="ReadLog_Click"/>
+                    <TextBox x:Name="LogBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="RCon">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock x:Name="RconStatus" DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                    <WrapPanel DockPanel.Dock="Top">
+                        <Button Content="Refresh" Width="80" Margin="0,0,8,8" Click="RconRefresh_Click"/>
+                        <Button Content="Shutdown" Width="90" Margin="0,0,8,8" Click="RconShutdown_Click"/>
+                        <TextBox x:Name="RconMinutes" Width="70" Height="26" Margin="0,0,8,8" VerticalContentAlignment="Center" ToolTip="Ban length in minutes. 0 is permanent."/>
+                        <TextBox x:Name="RconReason" Width="180" Height="26" Margin="0,0,8,8" VerticalContentAlignment="Center" ToolTip="Reason shown to the player"/>
+                        <TextBox x:Name="RconTell" Width="200" Height="26" Margin="0,0,8,8" VerticalContentAlignment="Center" ToolTip="Private message to the selected player"/>
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.9"
+                               Text="BattlEye on this machine. Refresh before a kick or a ban, because the player number changes when someone reconnects. Ban minutes are the box above, and 0 stays until you remove it. This list is BattlEye's ban list, separate from ban.txt. Shutdown asks the server to close. The command box runs any other BattlEye command. The same commands work from the server command box."/>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Send" Width="70" Margin="8,0,0,0" Click="RconSend_Click"/>
+                            <TextBox x:Name="RconCommand" Height="26" VerticalContentAlignment="Center" ToolTip="BattlEye command" KeyDown="RconCommand_KeyDown"/>
+                        </DockPanel>
+                        <TextBox x:Name="RconOutput" Height="110" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.5*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <DataGrid x:Name="RconPlayerGrid" Grid.Column="0" Margin="0,0,8,0" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Slot}" Width="40" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Ping" Binding="{Binding Ping}" Width="50" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="GUID" Binding="{Binding Guid}" Width="230" IsReadOnly="True"/>
+                                <DataGridTemplateColumn Header="" Width="52">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Kick" Margin="2" Click="RconKick_Click"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="" Width="52">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Ban" Margin="2" Click="RconBan_Click"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="" Width="52">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Tell" Margin="2" Click="RconTell_Click"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DockPanel Grid.Column="1">
+                            <Button DockPanel.Dock="Top" Content="Remove ban" Width="110" HorizontalAlignment="Left" Margin="0,0,0,8" Click="RconRemoveBan_Click"/>
+                            <DataGrid x:Name="RconBanGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" Binding="{Binding Slot}" Width="40"/>
+                                    <DataGridTextColumn Header="GUID or IP" Binding="{Binding Identity}" Width="*"/>
+                                    <DataGridTextColumn Header="Left" Binding="{Binding TimeLeft}" Width="60"/>
+                                    <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</mah:MetroWindow>

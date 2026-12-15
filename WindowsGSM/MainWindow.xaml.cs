@@ -1860,6 +1860,36 @@ namespace WindowsGSM
             tools.Show();
         }
 
+        private void Tools_Arma3Tools_Click(object sender, RoutedEventArgs e)
+        {
+            var server = (ServerTable)ServerGrid.SelectedItem;
+            if (server == null)
+            {
+                MessageBox.Show("Select a server first.", "Arma 3 Tools", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (server.Game != GameServer.ARMA3.FullName)
+            {
+                MessageBox.Show("Arma 3 Tools is for an Arma 3 server.", "Arma 3 Tools", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                var existing = window as Arma3ToolsWindow;
+                if (existing != null && existing.ServerId == server.ID)
+                {
+                    existing.Activate();
+                    return;
+                }
+            }
+
+            var tools = new Arma3ToolsWindow(server.ID, server.Name) { Owner = this };
+            ApplyCurrentTheme(tools);
+            tools.Show();
+        }
+
         private void Tools_NuclearOptionTools_Click(object sender, RoutedEventArgs e)
         {
             var server = (ServerTable)ServerGrid.SelectedItem;
@@ -2157,6 +2187,21 @@ namespace WindowsGSM
             }
 
             bool saveRequested = false;
+            bool armaSave = false;
+            if (server.Game == GameServer.ARMA3.FullName && !Exited())
+            {
+                Functions.DayZ.RconCommandResult shutdown = await Functions.Arma3.Arma3Rcon.CommandAsync(server.ID, "#shutdown");
+                if (shutdown.Sent)
+                {
+                    armaSave = true;
+                    Log(server.ID, "[RCon] " + shutdown.Text);
+                }
+                else if (!string.IsNullOrWhiteSpace(shutdown.Text))
+                {
+                    Log(server.ID, "[RCon] " + shutdown.Text);
+                }
+            }
+
             if (server.Game == GameServer.DAYZ.FullName && !Exited())
             {
                 Functions.DayZ.RconCommandResult shutdown = await Functions.DayZ.DayZChatRelay.CommandAsync(server.ID, "#shutdown");
@@ -2196,10 +2241,23 @@ namespace WindowsGSM
                 }
             }
 
-            int waitSeconds = server.Game == GameServer.DAYZ.FullName && saveRequested ? 180 : 10;
+            int waitSeconds = 10;
+            if (server.Game == GameServer.DAYZ.FullName && saveRequested)
+            {
+                waitSeconds = 180;
+            }
+            else if (armaSave)
+            {
+                waitSeconds = 45;
+            }
+
             if (saveRequested)
             {
                 Log(server.ID, "Waiting for DayZ to save and exit. This can take a few minutes.");
+            }
+            else if (armaSave)
+            {
+                Log(server.ID, "Waiting for Arma 3 to shut down.");
             }
 
             for (int i = 0; i < waitSeconds; i++)
@@ -3169,6 +3227,12 @@ namespace WindowsGSM
                 return;
             }
 
+            if (server.Game == GameServer.ARMA3.FullName)
+            {
+                await DispatchArma3Rcon(server, command);
+                return;
+            }
+
             Process p = GetServerMetadata(server.ID).Process;
             if (p == null) { return; }
 
@@ -3193,6 +3257,21 @@ namespace WindowsGSM
 
             Log(server.ID, "[RCon] > " + cleaned);
             Functions.DayZ.RconCommandResult result = await Functions.DayZ.DayZChatRelay.CommandAsync(server.ID, cleaned);
+            Log(server.ID, "[RCon] " + Functions.DayZ.DayZRcon.Clip(result.Text, 500));
+            return result.Text;
+        }
+
+        private async Task<string> DispatchArma3Rcon(ServerTable server, string command)
+        {
+            string cleaned = Functions.DayZ.DayZRcon.Clean(command);
+            if (Functions.DayZ.DayZRcon.IsShutdown(cleaned))
+            {
+                await GameServer_Stop(server);
+                return "Shutting the server down.";
+            }
+
+            Log(server.ID, "[RCon] > " + cleaned);
+            Functions.DayZ.RconCommandResult result = await Functions.Arma3.Arma3Rcon.CommandAsync(server.ID, cleaned);
             Log(server.ID, "[RCon] " + Functions.DayZ.DayZRcon.Clip(result.Text, 500));
             return result.Text;
         }
@@ -4360,6 +4439,11 @@ namespace WindowsGSM
             if (server.Game == GameServer.DAYZ.FullName)
             {
                 return await DispatchDayZRcon(server, command);
+            }
+
+            if (server.Game == GameServer.ARMA3.FullName)
+            {
+                return await DispatchArma3Rcon(server, command);
             }
 
             Process process = GetServerMetadata(server.ID).Process;
