@@ -487,5 +487,72 @@ namespace WindowsGSM.Functions.DayZClassic
 
             return trimmed.Substring(0, eq).Trim();
         }
+
+        /// <summary>
+        /// Arma 2 opens a display after "Connected to Steam servers".
+        /// A basic.cfg with no window size, or exclusive fullscreen, stops there when the machine has no monitor.
+        /// </summary>
+        public static void WriteBasic(string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var text = new StringBuilder();
+            text.AppendLine("language=\"English\";");
+            text.AppendLine("adapter=-1;");
+            text.AppendLine("3D_Performance=1;");
+            text.AppendLine("Resolution_Bpp=32;");
+            text.AppendLine("Resolution_W=800;");
+            text.AppendLine("Resolution_H=600;");
+            text.AppendLine("Windowed=1;");
+            text.AppendLine("MinBandwidth=131072;");
+            text.AppendLine("MaxBandwidth=2097152000;");
+            text.AppendLine("MaxMsgSend=256;");
+            text.AppendLine("MaxSizeGuaranteed=512;");
+            text.AppendLine("MaxSizeNonguaranteed=256;");
+            text.AppendLine("MinErrorToSendNear=0.02;");
+            text.AppendLine("MinErrorToSend=0.003;");
+            text.AppendLine("MaxCustomFileSize=1310720;");
+            File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
+        }
+
+        /// <summary>
+        /// A current steamclient.dll beside arma2oaserver.exe connects to Steam and then the process stops.
+        /// The dedicated server already has steam_api.dll.
+        /// </summary>
+        public static string DropSteamClient(string root)
+        {
+            bool removed = false;
+            bool stuck = false;
+            string[] names = new string[] { "steamclient.dll", "steamclient64.dll" };
+            foreach (string name in names)
+            {
+                string path = Path.Combine(root, name);
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    File.Delete(path);
+                    removed = true;
+                }
+                catch
+                {
+                    stuck = true;
+                }
+            }
+
+            if (removed)
+            {
+                return "Removed steamclient.dll from the server folder. That copy connects to Steam and then the server stops before the mission.";
+            }
+
+            if (stuck)
+            {
+                return "steamclient.dll is still next to arma2oaserver.exe. Stop the server and start it again so the file can be removed.";
+            }
+
+            return null;
+        }
     }
 }

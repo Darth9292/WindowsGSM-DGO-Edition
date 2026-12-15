@@ -65,19 +65,7 @@ namespace WindowsGSM.GameServer
             // An unquoted mission name makes Arma stop with "'.': ';' encountered instead of '='".
             // Rewriting each start repairs a file that was already on disk.
             File.WriteAllText(config, StockConfig(config, name, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath)), new UTF8Encoding(false));
-            string basic = Path.Combine(Profile(_serverData.ServerID), "basic.cfg");
-            if (!File.Exists(basic))
-            {
-                File.WriteAllText(basic, StockBasic(), new UTF8Encoding(false));
-            }
-            else
-            {
-                string basicText = File.ReadAllText(basic);
-                if (basicText.IndexOf("0.029999999", StringComparison.Ordinal) >= 0)
-                {
-                    File.WriteAllText(basic, basicText.Replace("0.029999999", "0.02"), new UTF8Encoding(false));
-                }
-            }
+            ClassicServer.WriteBasic(Path.Combine(Profile(_serverData.ServerID), "basic.cfg"));
 
             DayZEpochSetup.WriteBattlEye(_serverData.ServerID, Path.Combine(Profile(_serverData.ServerID), "BattlEye"), port);
         }
@@ -123,8 +111,8 @@ namespace WindowsGSM.GameServer
             args.Append(" \"-profiles=").Append(setup.Profiles).Append('"');
             args.Append(" -name=server");
             args.Append(" \"-BEpath=").Append(setup.BattlEye).Append('"');
-            // The official Epoch bat does not set cpuCount or exThreads. HiveExt's tbbmalloc.dll sits beside the exe, and on current Windows the game adopts it as the allocator and stalls after BattlEye reads its config. system leaves that DLL for HiveExt.
-            args.Append(" -malloc=system -maxMem=2047 -noSound -noPause -nosplash");
+            // The official bat has no cpuCount, exThreads, or nosplash. nosplash skips the window Arma opens while it creates the 800x600 display, and the server then stops after Connected to Steam servers. system keeps HiveExt's tbbmalloc.dll from becoming the game allocator.
+            args.Append(" -malloc=system -world=empty");
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
@@ -383,21 +371,6 @@ namespace WindowsGSM.GameServer
         private static void Number(StringBuilder text, string key, int value)
         {
             text.Append(key).Append(" = ").Append(value.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-        }
-
-        private static string StockBasic()
-        {
-            return "MinBandwidth = 131072;" + Environment.NewLine
-                + "MaxBandwidth = 2097152000;" + Environment.NewLine
-                + "MaxMsgSend = 256;" + Environment.NewLine
-                + "MaxSizeGuaranteed = 512;" + Environment.NewLine
-                + "MaxSizeNonguaranteed = 256;" + Environment.NewLine
-                + "MinErrorToSendNear = 0.02;" + Environment.NewLine
-                + "MinErrorToSend = 0.003;" + Environment.NewLine
-                + "MaxCustomFileSize = 1310720;" + Environment.NewLine
-                + "adapter = -1;" + Environment.NewLine
-                + "3D_Performance = 1;" + Environment.NewLine
-                + "Resolution_Bpp = 32;" + Environment.NewLine;
         }
 
         private static void SyncConfig(string path, string hostname, int slots, int port, int query)

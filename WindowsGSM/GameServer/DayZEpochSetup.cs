@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using WindowsGSM.Functions;
+using WindowsGSM.Functions.DayZClassic;
 
 namespace WindowsGSM.GameServer
 {
@@ -442,29 +443,10 @@ namespace WindowsGSM.GameServer
 
         private static void EnsureSteamClient(string root, List<string> notes)
         {
-            // arma2oaserver connects with SteamCMD's current steamclient.dll, then stops before the mission.
-            // The dedicated server has its own steam_api.dll and gets past that line without this copy.
-            string destination = Path.Combine(root, "steamclient.dll");
-            string source = ServerPath.GetBin("steamcmd", "steamclient.dll");
-            if (!File.Exists(destination) || !File.Exists(source))
+            string note = ClassicServer.DropSteamClient(root);
+            if (!string.IsNullOrWhiteSpace(note))
             {
-                return;
-            }
-
-            try
-            {
-                if (new FileInfo(destination).Length != new FileInfo(source).Length)
-                {
-                    Unblock(destination);
-                    return;
-                }
-
-                File.Delete(destination);
-                notes.Add("Removed SteamCMD's steamclient.dll from the server folder. That copy connects to Steam and then the server stops before the mission.");
-            }
-            catch (Exception ex)
-            {
-                notes.Add("SteamCMD's steamclient.dll is still next to arma2oaserver.exe. " + Short(ex.Message));
+                notes.Add(note);
             }
         }
 

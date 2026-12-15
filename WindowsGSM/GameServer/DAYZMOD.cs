@@ -67,11 +67,7 @@ namespace WindowsGSM.GameServer
                 File.WriteAllText(config, StockConfig(_serverData.ServerName, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath), FindMission(root)), new UTF8Encoding(false));
             }
 
-            string basic = OutsideFile(_serverData.ServerID, "basic.cfg");
-            if (!File.Exists(basic))
-            {
-                File.WriteAllText(basic, StockBasic(), new UTF8Encoding(false));
-            }
+            ClassicServer.WriteBasic(OutsideFile(_serverData.ServerID, "basic.cfg"));
 
             EnsureMissionConfig(root);
         }
@@ -109,10 +105,7 @@ namespace WindowsGSM.GameServer
                 File.WriteAllText(config, StockConfig(name, slots, port, query, admin, FindMission(root)), new UTF8Encoding(false));
             }
 
-            if (!File.Exists(basic))
-            {
-                File.WriteAllText(basic, StockBasic(), new UTF8Encoding(false));
-            }
+            ClassicServer.WriteBasic(basic);
 
             SyncConfig(config, name, slots, port, query);
             EnsureMissionConfig(root);
@@ -140,19 +133,8 @@ namespace WindowsGSM.GameServer
             args.Append(" \"-profiles=").Append(profile).Append('"');
             args.Append(" -name=dayzmod");
             args.Append(" \"-BEpath=").Append(Path.Combine(profile, "BattlEye")).Append('"');
-            int cpu = Environment.ProcessorCount;
-            if (cpu < 1)
-            {
-                cpu = 1;
-            }
-
-            if (cpu > 4)
-            {
-                cpu = 4;
-            }
-
-            args.Append(" -cpuCount=").Append(cpu.ToString(CultureInfo.InvariantCulture));
-            args.Append(" -exThreads=1 -maxMem=2047 -noSound -noPause -nosplash");
+            // Same display stall as Epoch: nosplash plus a basic.cfg with no window size stops after Connected to Steam servers.
+            args.Append(" -malloc=system -world=empty");
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
@@ -172,6 +154,12 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(mods.Notice))
             {
                 Notice += " " + mods.Notice;
+            }
+
+            string steamClient = ClassicServer.DropSteamClient(root);
+            if (!string.IsNullOrWhiteSpace(steamClient))
+            {
+                Notice += " " + steamClient;
             }
 
             try
@@ -333,21 +321,6 @@ namespace WindowsGSM.GameServer
             text.AppendLine("    };");
             text.AppendLine("};");
             return text.ToString();
-        }
-
-        private static string StockBasic()
-        {
-            return "MinBandwidth = 131072;" + Environment.NewLine
-                + "MaxBandwidth = 2097152000;" + Environment.NewLine
-                + "MaxMsgSend = 256;" + Environment.NewLine
-                + "MaxSizeGuaranteed = 512;" + Environment.NewLine
-                + "MaxSizeNonguaranteed = 256;" + Environment.NewLine
-                + "MinErrorToSendNear = 0.029999999;" + Environment.NewLine
-                + "MinErrorToSend = 0.003;" + Environment.NewLine
-                + "MaxCustomFileSize = 1310720;" + Environment.NewLine
-                + "adapter = -1;" + Environment.NewLine
-                + "3D_Performance = 1;" + Environment.NewLine
-                + "Resolution_Bpp = 32;" + Environment.NewLine;
         }
 
         private static void SyncConfig(string path, string hostname, int slots, int port, int query)
