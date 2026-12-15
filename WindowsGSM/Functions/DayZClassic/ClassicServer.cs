@@ -77,29 +77,25 @@ namespace WindowsGSM.Functions.DayZClassic
 
         public static int SteamOffset(string game)
         {
-            return IsEpoch(game) ? 2 : 1;
+            // The query port takes the game port plus 1. Steam takes the next port.
+            return 2;
         }
 
         /// <summary>
-        /// A saved query port is kept, including a 4-digit port. The five-digit
-        /// Steam port is only the default when this server has no query port yet.
+        /// Arma 2 binds the Steam query port to the game port plus 1 and prints that
+        /// number as Steam Query Port. A different steamqueryport in the config is ignored.
         /// </summary>
         public static int ResolveQuery(int gamePort, int stored)
         {
-            if (stored >= 1 && stored <= 65535)
-            {
-                return stored;
-            }
-
             if (gamePort < 1)
             {
                 gamePort = 2302;
             }
 
-            int query = 27016 + (gamePort - 2302);
-            if (query < 1 || query > 65535)
+            int query = gamePort + 1;
+            if (query > 65535)
             {
-                return 27016;
+                return 65535;
             }
 
             return query;

@@ -29,14 +29,14 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Arma 2: DayZ Mod";
         public string StartPath = "arma2oaserver.exe";
         public bool AllowsEmbedConsole = false;
-        // Game, Steam, a reserved port, and BattlEye RCon. RCon is the game port plus 3.
-        // Query defaults to the five-digit Steam port, starting at 27016. A port set by hand is kept.
+        // Game, query, Steam, and BattlEye RCon. Query is the game port plus 1, because Arma 2 binds that port itself.
+        // Steam is the game port plus 2. RCon is the game port plus 3.
         public int PortIncrements = 4;
         public dynamic QueryMethod = new Query.A2S();
         public bool loginAnonymous = false;
 
         public string Port = "2302";
-        public string QueryPort = "27016";
+        public string QueryPort = "2303";
         public string Defaultmap = "dayz.chernarus";
         public string Maxplayers = "50";
         public string Additional = string.Empty;
@@ -158,7 +158,7 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", Steam UDP " + (port + 1) + ", query UDP " + query + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
             string lifted = ClassicServer.LiftNote(port, storedQuery, query);
             if (!string.IsNullOrWhiteSpace(lifted))
             {
@@ -316,7 +316,7 @@ namespace WindowsGSM.GameServer
             text.AppendLine("password = \"\";");
             text.Append("passwordAdmin = \"").Append(admin.Replace("\"", string.Empty)).AppendLine("\";");
             text.Append("maxPlayers = ").Append(slots.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.Append("steamPort = ").Append((port + 1).ToString(CultureInfo.InvariantCulture)).AppendLine(";");
+            text.Append("steamPort = ").Append((port + 2).ToString(CultureInfo.InvariantCulture)).AppendLine(";");
             text.Append("steamQueryPort = ").Append(query.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
             text.AppendLine("verifySignatures = 2;");
             text.AppendLine("BattlEye = 1;");
@@ -352,7 +352,7 @@ namespace WindowsGSM.GameServer
 
         private static void SyncConfig(string path, string hostname, int slots, int port, int query)
         {
-            ClassicServer.WriteRuntime(path, hostname, slots, port + 1, query, "steamPort", "steamQueryPort");
+            ClassicServer.WriteRuntime(path, hostname, slots, port + 2, query, "steamPort", "steamQueryPort");
         }
 
         private static string CfgKey(string line)

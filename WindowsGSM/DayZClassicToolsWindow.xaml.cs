@@ -75,12 +75,7 @@ namespace WindowsGSM
                 return;
             }
 
-            int query;
-            if (!int.TryParse(QueryPortBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out query) || query < 1 || query > 65535)
-            {
-                StatusText.Text = "The query port has to be from 1 to 65535.";
-                return;
-            }
+            int query = ClassicServer.ResolveQuery(gamePort, 0);
             string hostname = (HostNameBox.Text ?? string.Empty).Replace("\"", string.Empty).Trim();
             if (hostname.Length == 0)
             {
@@ -376,7 +371,6 @@ namespace WindowsGSM
             AdminBox.Text = First(ClassicServer.ReadValue(path, "passwordAdmin"), Dedicated.ReadSecret(ClassicServer.AdminPath(_serverId, _game)));
             SlotsBox.Text = First(ClassicServer.ReadValue(path, "maxPlayers"), config.ServerMaxPlayer);
             GamePortBox.Text = gamePort.ToString(CultureInfo.InvariantCulture);
-            QueryPortBox.Text = query.ToString(CultureInfo.InvariantCulture);
             MissionBox.Text = First(ClassicServer.ReadValue(path, "template"), config.ServerMap);
             DifficultyBox.Text = ClassicServer.ReadValue(path, "difficulty") ?? string.Empty;
             BuildBox.Text = ClassicServer.ReadValue(path, "requiredBuild") ?? string.Empty;
@@ -404,11 +398,14 @@ namespace WindowsGSM
             int gamePort;
             if (!int.TryParse(GamePortBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out gamePort))
             {
+                QueryPortText.Text = "Query follows the game port.";
                 SteamPortText.Text = "Steam follows the game port.";
                 RconPortText.Text = "BattlEye RCon follows the game port.";
                 return;
             }
 
+            int query = ClassicServer.ResolveQuery(gamePort, 0);
+            QueryPortText.Text = "Query UDP " + query.ToString(CultureInfo.InvariantCulture) + ". Arma 2 uses this port, and the log calls it Steam Query Port.";
             SteamPortText.Text = "Steam UDP " + (gamePort + ClassicServer.SteamOffset(_game)).ToString(CultureInfo.InvariantCulture) + ".";
             RconPortText.Text = "BattlEye RCon UDP " + (gamePort + 3).ToString(CultureInfo.InvariantCulture) + ", on this machine.";
         }

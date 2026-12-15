@@ -28,14 +28,14 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Arma 2: DayZ Epoch";
         public string StartPath = "arma2oaserver.exe";
         public bool AllowsEmbedConsole = false;
-        // Game, a reserved port, Steam, and BattlEye RCon. Steam is the game port plus 2. RCon is the game port plus 3.
-        // Query defaults to the five-digit Steam port, starting at 27016. A port set by hand is kept.
+        // Game, query, Steam, and BattlEye RCon. Query is the game port plus 1, because Arma 2 binds that port itself.
+        // Steam is the game port plus 2. RCon is the game port plus 3.
         public int PortIncrements = 4;
         public dynamic QueryMethod = new Query.A2S();
         public bool loginAnonymous = false;
 
         public string Port = "2302";
-        public string QueryPort = "27016";
+        public string QueryPort = "2303";
         public string Defaultmap = "DayZ_Epoch_11.Chernarus";
         public string Maxplayers = "50";
         public string Additional = string.Empty;
@@ -123,19 +123,8 @@ namespace WindowsGSM.GameServer
             args.Append(" \"-profiles=").Append(setup.Profiles).Append('"');
             args.Append(" -name=server");
             args.Append(" \"-BEpath=").Append(setup.BattlEye).Append('"');
-            int cpu = Environment.ProcessorCount;
-            if (cpu < 1)
-            {
-                cpu = 1;
-            }
-
-            if (cpu > 4)
-            {
-                cpu = 4;
-            }
-
-            args.Append(" -cpuCount=").Append(cpu.ToString(CultureInfo.InvariantCulture));
-            args.Append(" -exThreads=1 -maxMem=2047 -noSound -noPause -nosplash");
+            // The official Epoch start bat does not set cpuCount or exThreads. Either one stalls arma2oaserver.exe after BattlEye reads its config, before the mission is loaded.
+            args.Append(" -maxMem=2047 -noSound -noPause -nosplash");
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
