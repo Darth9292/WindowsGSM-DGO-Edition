@@ -9,7 +9,7 @@ using WindowsGSM.GameServer;
 namespace WindowsGSM.Functions.DayZClassic
 {
     /// <summary>
-    /// Shared paths, the five-digit Steam query port, and the config files
+    /// Shared paths, the query port, and the config files
     /// for Arma 2 DayZ Mod and DayZ Epoch.
     /// </summary>
     internal static class ClassicServer
@@ -81,23 +81,23 @@ namespace WindowsGSM.Functions.DayZClassic
         }
 
         /// <summary>
-        /// A query that sits on the game, Steam, or RCon port is moved to the
-        /// five-digit Steam query port. A query that is already five digits is kept.
+        /// A saved query port is kept, including a 4-digit port. The five-digit
+        /// Steam port is only the default when this server has no query port yet.
         /// </summary>
         public static int ResolveQuery(int gamePort, int stored)
         {
+            if (stored >= 1 && stored <= 65535)
+            {
+                return stored;
+            }
+
             if (gamePort < 1)
             {
                 gamePort = 2302;
             }
 
-            if (stored >= 1 && stored <= 65535 && !InsideGame(stored, gamePort))
-            {
-                return stored;
-            }
-
             int query = 27016 + (gamePort - 2302);
-            if (query < 10000 || query > 65535)
+            if (query < 1 || query > 65535)
             {
                 return 27016;
             }
@@ -134,12 +134,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 return null;
             }
 
-            return "Query port " + query.ToString(CultureInfo.InvariantCulture) + " replaces " + stored.ToString(CultureInfo.InvariantCulture) + ". A query on the game ports does not show in the server list, so this server uses the five-digit Steam query port.";
-        }
-
-        public static bool InsideGame(int port, int gamePort)
-        {
-            return gamePort > 0 && port >= gamePort && port <= gamePort + 3;
+            return "Query port " + query.ToString(CultureInfo.InvariantCulture) + " replaces " + stored.ToString(CultureInfo.InvariantCulture) + ".";
         }
 
         public static void WriteRuntime(string path, string hostname, int slots, int steamPort, int queryPort, string steamKey, string queryKey)
@@ -320,16 +315,11 @@ namespace WindowsGSM.Functions.DayZClassic
             int gamePort = Dedicated.Number(data.ServerPort, 2302);
             int stored = Dedicated.Number(data.ServerQueryPort, 0);
             int query = ResolveQuery(gamePort, stored);
-            if (stored != query)
-            {
-                notes.Add("Query port " + stored.ToString(CultureInfo.InvariantCulture) + " sits on the game ports. The next start writes " + query.ToString(CultureInfo.InvariantCulture) + ".");
-            }
-
             if (File.Exists(config))
             {
                 string written = ReadValue(config, QueryKey(game));
                 int cfgQuery;
-                if (int.TryParse(written, out cfgQuery) && cfgQuery != query && InsideGame(cfgQuery, gamePort))
+                if (int.TryParse(written, out cfgQuery) && cfgQuery != query)
                 {
                     notes.Add("The config still has query " + cfgQuery.ToString(CultureInfo.InvariantCulture) + ". The next start writes " + query.ToString(CultureInfo.InvariantCulture) + ".");
                 }

@@ -29,7 +29,7 @@ namespace WindowsGSM.GameServer
         public string StartPath = "arma2oaserver.exe";
         public bool AllowsEmbedConsole = false;
         // Game, a reserved port, Steam, and BattlEye RCon. Steam is the game port plus 2. RCon is the game port plus 3.
-        // Query is the five-digit Steam port, starting at 27016, so it does not sit on those four.
+        // Query defaults to the five-digit Steam port, starting at 27016. A port set by hand is kept.
         public int PortIncrements = 4;
         public dynamic QueryMethod = new Query.A2S();
         public bool loginAnonymous = false;

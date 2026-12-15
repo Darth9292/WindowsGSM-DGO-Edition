@@ -75,9 +75,12 @@ namespace WindowsGSM
                 return;
             }
 
-            int typed;
-            int.TryParse(QueryPortBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out typed);
-            int query = ClassicServer.ResolveQuery(gamePort, typed);
+            int query;
+            if (!int.TryParse(QueryPortBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out query) || query < 1 || query > 65535)
+            {
+                StatusText.Text = "The query port has to be from 1 to 65535.";
+                return;
+            }
             string hostname = (HostNameBox.Text ?? string.Empty).Replace("\"", string.Empty).Trim();
             if (hostname.Length == 0)
             {
@@ -139,13 +142,7 @@ namespace WindowsGSM
             }
 
             LoadAll();
-            string note = "Saved. Restart the server to apply it.";
-            if (typed > 0 && typed != query)
-            {
-                note = "Query port " + query.ToString(CultureInfo.InvariantCulture) + " replaces " + typed.ToString(CultureInfo.InvariantCulture) + ". " + note;
-            }
-
-            StatusText.Text = note;
+            StatusText.Text = "Saved. Restart the server to apply it.";
         }
 
         private void SaveHive_Click(object sender, RoutedEventArgs e)

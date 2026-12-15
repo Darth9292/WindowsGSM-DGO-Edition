@@ -21,7 +21,7 @@
                         <TextBlock x:Name="PortSummary" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.9"
-                               Text="The query port is the five-digit Steam port, starting at 27016. A short port that sits on the game, Steam, or RCon port is moved there when you save. Restart the server after saving. The name here is the name players see, and it is also the name in the server list."/>
+                               Text="The query port is the port you type. A new server starts at 27016, and a 4-digit port is kept. Restart the server after saving. The name here is the name players see, and it is also the name in the server list."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <TextBlock Text="Server name" FontWeight="SemiBold"/>
@@ -37,7 +37,7 @@
                             <TextBox x:Name="GamePortBox" Height="26" Width="120" HorizontalAlignment="Left" Margin="0,2,0,4" TextChanged="GamePortBox_TextChanged"/>
                             <TextBlock x:Name="SteamPortText" Margin="0,0,0,8" Opacity="0.85"/>
                             <TextBlock Text="Query port" FontWeight="SemiBold"/>
-                            <TextBlock Opacity="0.85" TextWrapping="Wrap" Text="Steam and the in-game browser use this port. Leave the five-digit port in place unless you have forwarded a different one."/>
+                            <TextBlock Opacity="0.85" TextWrapping="Wrap" Text="Steam and the in-game browser use this port. The number you save is the number the server starts with."/>
                             <TextBox x:Name="QueryPortBox" Height="26" Width="120" HorizontalAlignment="Left" Margin="0,2,0,8"/>
                             <TextBlock x:Name="RconPortText" Margin="0,0,0,8" Opacity="0.85"/>
                             <TextBlock Text="Mission" FontWeight="SemiBold"/>
