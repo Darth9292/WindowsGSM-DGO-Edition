@@ -460,6 +460,7 @@
     <Compile Include="GameServer\DAYZMOD.cs" />
     <Compile Include="GameServer\DayZModSetup.cs" />
     <Compile Include="GameServer\DayZClassicMods.cs" />
+    <Compile Include="GameServer\DayZClassicMissions.cs" />
     <Compile Include="GameServer\dayzclassicepoch.cs" />
     <Compile Include="GameServer\DayZEpochSetup.cs" />
     <Compile Include="GameServer\KF2.cs" />

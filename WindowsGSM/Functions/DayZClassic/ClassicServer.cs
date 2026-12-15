@@ -344,7 +344,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 if (!string.IsNullOrWhiteSpace(mission))
                 {
                     string folder = Path.Combine(root, "MPMissions", mission);
-                    if (!Directory.Exists(folder) && !File.Exists(folder + ".pbo"))
+                    if (!File.Exists(Path.Combine(folder, "mission.sqm")) && !File.Exists(folder + ".pbo"))
                     {
                         notes.Add("Mission " + mission + " was not found in MPMissions.");
                     }

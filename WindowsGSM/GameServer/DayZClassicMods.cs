@@ -78,7 +78,7 @@ namespace WindowsGSM.GameServer
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var text = new StringBuilder();
             text.AppendLine("# Checked packs from DayZ Mod Tools or DayZ Epoch Tools.");
-            text.AppendLine("# A shared name includes the version. The mission stays Chernarus until that map's mission is in MPMissions.");
+            text.AppendLine("# A shared name includes the version. Epoch map missions are copied into MPMissions.");
             if (allowUnsigned)
             {
                 text.AppendLine("# allow-unsigned=1");
@@ -178,7 +178,7 @@ namespace WindowsGSM.GameServer
             {
                 await Gate.WaitAsync();
                 locked = true;
-                await ApplyCore(serverId, root, wanted, loaded, AllowUnsigned(listPath));
+                await ApplyCore(serverId, root, wanted, loaded, AllowUnsigned(listPath), listPath.EndsWith("epoch-mods.txt", StringComparison.OrdinalIgnoreCase));
             }
             catch (Exception ex)
             {
@@ -195,7 +195,7 @@ namespace WindowsGSM.GameServer
             return loaded;
         }
 
-        private static async Task ApplyCore(string serverId, string root, List<string> wanted, Loaded loaded, bool allowUnsigned)
+        private static async Task ApplyCore(string serverId, string root, List<string> wanted, Loaded loaded, bool allowUnsigned, bool epoch)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             Catalog catalog = await LoadCatalog();
@@ -263,6 +263,12 @@ namespace WindowsGSM.GameServer
                 {
                     notes.Add(mod.name + " has no signature key, so signature checks are off for players to join with it.");
                 }
+            }
+
+            string missionNote = await DayZClassicMissions.InstallSelected(serverId, root, loaded.Folders, epoch);
+            if (!string.IsNullOrWhiteSpace(missionNote))
+            {
+                notes.Add(missionNote);
             }
 
             var sentence = new StringBuilder();

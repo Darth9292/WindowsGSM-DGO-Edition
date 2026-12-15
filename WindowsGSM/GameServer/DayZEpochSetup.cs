@@ -136,7 +136,7 @@ namespace WindowsGSM.GameServer
             }
 
             CopyDlls(serverUnpack, root);
-            CopyMissions(serverUnpack, root);
+            int placed = DayZClassicMissions.CopyFromUnpack(serverUnpack, root);
             CopyKey(serverUnpack, root);
             Directory.CreateDirectory(Path.Combine(result.Profiles, "Users", "server"));
             HiveLogin hive = EnsureHive(serverId);
@@ -186,6 +186,23 @@ namespace WindowsGSM.GameServer
             else
             {
                 notes.Add("The hive login is configs\\epoch-hive.txt.");
+            }
+
+            if (placed > 0)
+            {
+                notes.Add("Put " + placed.ToString(CultureInfo.InvariantCulture) + " Epoch mission(s) in MPMissions.");
+            }
+
+            string template = DayZClassicMissions.ReadTemplate(result.Config);
+            if (string.IsNullOrWhiteSpace(template))
+            {
+                template = "DayZ_Epoch_11.Chernarus";
+            }
+
+            string missionNote = await DayZClassicMissions.Ensure(serverId, root, template);
+            if (!string.IsNullOrWhiteSpace(missionNote))
+            {
+                notes.Add(missionNote);
             }
 
             result.ClientMod = clientMod;
@@ -378,36 +395,6 @@ namespace WindowsGSM.GameServer
                 if (File.Exists(source) && !File.Exists(destination))
                 {
                     File.Copy(source, destination);
-                }
-            }
-        }
-
-        private static void CopyMissions(string unpack, string root)
-        {
-            string sample = null;
-            if (Directory.Exists(unpack))
-            {
-                foreach (string dir in Directory.GetDirectories(unpack, "DayZ_Epoch_11.Chernarus", SearchOption.AllDirectories))
-                {
-                    sample = dir;
-                    break;
-                }
-            }
-
-            if (sample == null)
-            {
-                return;
-            }
-
-            string sourceRoot = Directory.GetParent(sample).FullName;
-            string destinationRoot = Path.Combine(root, "MPMissions");
-            Directory.CreateDirectory(destinationRoot);
-            foreach (string dir in Directory.GetDirectories(sourceRoot))
-            {
-                string destination = Path.Combine(destinationRoot, Path.GetFileName(dir));
-                if (!Directory.Exists(destination))
-                {
-                    CopyTree(dir, destination);
                 }
             }
         }

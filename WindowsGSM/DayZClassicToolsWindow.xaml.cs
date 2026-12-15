@@ -33,7 +33,7 @@ namespace WindowsGSM
             InitializeComponent();
             Title = (epoch ? "DayZ Epoch Tools - " : "DayZ Mod Tools - ") + serverName;
             ModsHint.Text = epoch
-                ? "The official Epoch client stays loaded. Checked packs are added after it. Panthera is the Epoch island on this list. A map still needs its own mission in MPMissions. Chernarus stays the mission until you change it in Settings."
+                ? "The official Epoch client stays loaded. Checked packs are added after it. Panthera, Lingor, Namalsk, Taviana, and Sahrani download their Epoch mission into MPMissions. One checked map becomes the selected mission. More than one leaves Chernarus selected until you change it in Settings."
                 : "Checked packs load after @hive and @dayz. DayZ Origins is listed twice because both versions are still published. A pack with no key stays off the mod line unless you allow those packs. A map still needs its own mission in MPMissions. Chernarus stays the mission until you change it in Settings.";
             LoadAll();
             Loaded += async (sender, args) => await LoadCatalogAsync();
@@ -248,7 +248,11 @@ namespace WindowsGSM
                     notes.Add("No signature key. Stays off the mod line until you allow packs with no key.");
                 }
 
-                if (pack.Map)
+                if (pack.Map && ClassicServer.IsEpoch(_game) && DayZClassicMissions.KnownMap(pack.Folder))
+                {
+                    notes.Add("This map's Epoch mission is downloaded into MPMissions.");
+                }
+                else if (pack.Map)
                 {
                     notes.Add("The mission stays Chernarus until that map's mission is in MPMissions.");
                 }
