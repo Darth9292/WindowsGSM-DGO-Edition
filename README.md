@@ -137,7 +137,7 @@ Stock WindowsGSM can install a DayZ server and start it. This edition is the des
 
 * **DGO Patcher.** The first update from a normal WindowsGSM is a small program that replaces `WindowsGSM.exe` in place. Servers, backups, plugins, and the SteamCMD login stay in that folder. The original program is kept once as `WindowsGSM.exe.stock`.
 * **Help → Software Updates** after that. WindowsGSM closes, updates from this project, and opens again. The game servers keep running. An offer from the original WindowsGSM project is the wrong update.
-* **Tools → Steam Login.** The account SteamCMD uses is saved here, separate from the Steam client you play on. A Steam Guard email code can be sent from that window while a download is still running.
+* **Tools → Steam Login.** The account SteamCMD uses is saved here, separate from the Steam client you play on. A Steam Guard email code can be sent from that window while a download is still running. (while it can handle steam guard, it should be disabled on the account used. any steam guard or email verification will require direct intervention to continue, leaving your servers waiting on authorization if running automated. best option: second steam account for your servers and buy dayz on sale for it, leave all security verification off, using your personal steam account with security turned off is NOT RECOMMENDED as a permanent solution)
 * **Discord Invite** uses the saved bot token, so the invite link works before the bot has finished connecting.
 
 ### More than one server on one machine
