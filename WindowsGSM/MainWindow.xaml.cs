@@ -3748,15 +3748,31 @@ namespace WindowsGSM
             Process.Start("https://docs.windowsgsm.com");
         }
 
-        private void Help_ReportIssue_Click(object sender, RoutedEventArgs e)
+        private async void Help_ReportIssue_Click(object sender, RoutedEventArgs e)
         {
-            string body = "**Version** " + WGSM_VERSION + "\n\n"
-                + "**Game**\n\n\n"
-                + "**What happened**\n\n\n"
-                + "**What you expected**\n\n\n"
-                + "**Log**\nPaste the server log from the point it stops. Leave out passwords.\n";
-            string url = "https://github.com/Darth9292/WindowsGSM-DGO-Edition/issues/new?labels=bug&body=" + Uri.EscapeDataString(body);
-            Process.Start(url);
+            string game = null;
+            var selected = ServerGrid.SelectedItem as ServerTable;
+            if (selected != null && !string.IsNullOrWhiteSpace(selected.Game))
+            {
+                game = string.IsNullOrWhiteSpace(selected.Name) ? selected.Game : selected.Game + ", " + selected.Name;
+            }
+
+            BugReport.Text report = BugReport.Create(WGSM_VERSION, game);
+            bool copied = false;
+            try
+            {
+                System.Windows.Clipboard.SetText(report.Clipboard);
+                copied = true;
+            }
+            catch
+            {
+            }
+
+            Process.Start(report.Url);
+            string note = copied
+                ? "The recent WindowsGSM log and server report are filled in. Passwords were removed. A longer copy is on the clipboard if the page cut the log off. Paste that into the issue."
+                : "The recent WindowsGSM log and server report are filled in. Passwords were removed.";
+            await this.ShowMessageAsync("Report an issue", note);
         }
 
         private async void Help_SoftwareUpdates_Click(object sender, RoutedEventArgs e)
