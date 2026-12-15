@@ -76,13 +76,20 @@ namespace WindowsGSM.GameServer
                 args.Append(" -publicip=").Append(Dedicated.Quote(_serverData.ServerIP));
             }
 
-            if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
+            string extra = (_serverData.ServerParam ?? string.Empty).Trim();
+            if (extra.IndexOf("-publiclobby", StringComparison.OrdinalIgnoreCase) < 0)
             {
-                args.Append(' ').Append(_serverData.ServerParam.Trim());
+                args.Append(" -publiclobby");
             }
-            else
+
+            if (extra.IndexOf("-logformat=", StringComparison.OrdinalIgnoreCase) < 0)
             {
-                args.Append(" -publiclobby -logformat=text");
+                args.Append(" -logformat=text");
+            }
+
+            if (extra.Length > 0)
+            {
+                args.Append(' ').Append(extra);
             }
 
             Notice = "Game UDP " + port + ". The next port, " + (port + 1) + ", is reserved. World rates stay at the stock values in PalWorldSettings.ini. The admin password is in configs\\palworld-admin.txt. The player count in the server list stays blank because Palworld does not answer a Steam query.";

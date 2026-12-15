@@ -70,7 +70,8 @@ namespace WindowsGSM.GameServer
                 Notice = "Could not update DedicatedServerConfig.json. " + ex.Message;
             }
 
-            int gamePort = PortOr(Port, 7777);
+            int gamePort = PortOr(_serverData.ServerPort, 7777);
+            int queryPort = PortOr(_serverData.ServerQueryPort, 7778);
             int remotePort = gamePort + 2;
             string root = ServerPath.GetServersServerFiles(_serverData.ServerID);
             var args = new StringBuilder();
@@ -83,7 +84,7 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
-            string ports = "Game UDP " + gamePort + ", query UDP " + PortOr(QueryPort, 7778) + ", remote commands TCP " + remotePort + ". Open both UDP ports. Missions, bans, and the other settings are in Nuclear Option Tools.";
+            string ports = "Game UDP " + gamePort + ", query UDP " + queryPort + ", remote commands TCP " + remotePort + ". Open both UDP ports. Missions, bans, and the other settings are in Nuclear Option Tools.";
             Notice = string.IsNullOrWhiteSpace(Notice) ? ports : Notice + " " + ports;
 
             Process process;

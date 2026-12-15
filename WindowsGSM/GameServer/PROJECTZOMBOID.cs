@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
+using WindowsGSM.Functions.Workshop;
 
 namespace WindowsGSM.GameServer
 {
@@ -33,6 +34,7 @@ namespace WindowsGSM.GameServer
         public string Maxplayers = "32";
         public string Additional = string.Empty;
         public string AppId = "380870";
+        private int _workshopCount;
 
         public PROJECTZOMBOID(ServerConfig serverData)
         {
@@ -72,6 +74,10 @@ namespace WindowsGSM.GameServer
             }
 
             Notice = "Steam UDP " + port + ", player UDP " + (port + 1) + " through " + (port + slots) + ". The next server should stay " + PortIncrements + " ports away. Heap is 4 GB. Sandbox rules stay at the game defaults until you edit Server/servertest.ini.";
+            if (_workshopCount > 0)
+            {
+                Notice += " Workshop items on this server: " + _workshopCount.ToString() + ".";
+            }
             try
             {
                 return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), ServerPath.GetServersServerFiles(_serverData.ServerID), _serverData.EmbedConsole, true);
@@ -145,7 +151,88 @@ namespace WindowsGSM.GameServer
                 values["WorkshopItems"] = string.Empty;
             }
 
+            _workshopCount = ApplyWorkshop(values);
             SetIni(path, values);
+        }
+
+        private int ApplyWorkshop(Dictionary<string, string> values)
+        {
+            WorkshopGame game;
+            if (!WorkshopCatalog.TryGet(FullName, out game))
+            {
+                return 0;
+            }
+
+            var items = new List<string>();
+            var modIds = new List<string>();
+            foreach (InstalledWorkshopMod mod in new WorkshopModStore().Load(_serverData.ServerID, game))
+            {
+                if (mod == null || !mod.Active || !IsDigits(mod.WorkshopId) || items.Contains(mod.WorkshopId))
+                {
+                    continue;
+                }
+
+                items.Add(mod.WorkshopId);
+                string folder = Path.Combine(ServerPath.GetServersServerFiles(_serverData.ServerID), "workshop", mod.WorkshopId);
+                CollectModIds(folder, modIds);
+            }
+
+            if (items.Count == 0)
+            {
+                return 0;
+            }
+
+            values["WorkshopItems"] = string.Join(";", items.ToArray());
+            if (modIds.Count > 0)
+            {
+                values["Mods"] = string.Join(";", modIds.ToArray());
+            }
+
+            return items.Count;
+        }
+
+        private static void CollectModIds(string folder, List<string> modIds)
+        {
+            if (!Directory.Exists(folder))
+            {
+                return;
+            }
+
+            foreach (string info in Directory.GetFiles(folder, "mod.info", SearchOption.AllDirectories))
+            {
+                foreach (string line in File.ReadAllLines(info))
+                {
+                    string trimmed = line.Trim();
+                    if (!trimmed.StartsWith("id=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string id = trimmed.Substring(3).Trim();
+                    if (id.Length > 0 && !modIds.Contains(id))
+                    {
+                        modIds.Add(id);
+                    }
+                }
+            }
+        }
+
+        private static bool IsDigits(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (value[i] < '0' || value[i] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static void SetIni(string path, Dictionary<string, string> values)

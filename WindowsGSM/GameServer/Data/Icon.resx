@@ -231,6 +231,12 @@
   <data name="Arma 3 Dedicated Server" xml:space="preserve">
     <value>Images/Games/arma3.png</value>
   </data>
+  <data name="Arma 2: DayZ Mod" xml:space="preserve">
+    <value>Images/Games/dayzmod.png</value>
+  </data>
+  <data name="Arma 2: DayZ Epoch" xml:space="preserve">
+    <value>Images/Games/dayzepoch.png</value>
+  </data>
   <data name="Killing Floor 2 Dedicated Server" xml:space="preserve">
     <value>Images/Games/kf2.png</value>
   </data>

@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
+using WindowsGSM.Functions.Workshop;
 
 namespace WindowsGSM.GameServer
 {
@@ -71,8 +72,15 @@ namespace WindowsGSM.GameServer
             int slots = Dedicated.Number(_serverData.ServerMaxPlayer, 8);
             string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "Bellwright Server" : _serverData.ServerName;
             string data = DataRoot();
+            int staged = StageWorkshop(data);
+            string map = string.IsNullOrWhiteSpace(_serverData.ServerMap) ? "Karvenia_08" : _serverData.ServerMap.Trim();
+            if (map.Equals("Karvenia", StringComparison.OrdinalIgnoreCase))
+            {
+                map = "Karvenia_08";
+            }
+
             var args = new StringBuilder();
-            args.Append("Karvenia_08?listen?MaxSessionPlayers=").Append(slots.ToString());
+            args.Append(map).Append("?listen?MaxSessionPlayers=").Append(slots.ToString());
             args.Append(" -PlatformMode=Steam -SteamServer=1 -SteamGSGameDir= -SteamGSProductName=Bellwright -SteamGSGameDesc=Bellwright");
             args.Append(" -ServerName=").Append(Dedicated.Quote(name));
             args.Append(" -SaveFile=World");
@@ -89,7 +97,11 @@ namespace WindowsGSM.GameServer
             }
 
             string password = Dedicated.ReadSecret(PasswordPath());
-            Notice = "Steam relay is on, so players can find the server without a forwarded port. Direct ports are game UDP " + port + ", query UDP " + query + ", ping UDP " + ping + ". Put a join password on its own line in configs\\bellwright-password.txt. The world stays in bellwright-data and keeps the game's stock rules.";
+            Notice = "Steam relay is on, so players can find the server without a forwarded port. Direct ports are game UDP " + port + ", query UDP " + query + ", ping UDP " + ping + ". Map " + map + ". Put a join password on its own line in configs\\bellwright-password.txt. The world stays in bellwright-data and keeps the game's stock rules.";
+            if (staged > 0)
+            {
+                Notice += " Workshop mods copied into bellwright-data\\Mods: " + staged.ToString() + ".";
+            }
             try
             {
                 string work = Path.GetDirectoryName(exe);
@@ -167,6 +179,73 @@ namespace WindowsGSM.GameServer
         private string PasswordPath()
         {
             return ServerPath.GetServersConfigs(_serverData.ServerID, "bellwright-password.txt");
+        }
+
+        private int StageWorkshop(string data)
+        {
+            WorkshopGame game;
+            if (!WorkshopCatalog.TryGet(FullName, out game))
+            {
+                return 0;
+            }
+
+            string modsRoot = Path.Combine(data, "Mods");
+            Directory.CreateDirectory(modsRoot);
+            int staged = 0;
+            foreach (InstalledWorkshopMod mod in new WorkshopModStore().Load(_serverData.ServerID, game))
+            {
+                if (mod == null || !mod.Active || !IsDigits(mod.WorkshopId))
+                {
+                    continue;
+                }
+
+                string source = Path.Combine(ServerPath.GetServersServerFiles(_serverData.ServerID), "workshop", mod.WorkshopId);
+                if (!Directory.Exists(source))
+                {
+                    continue;
+                }
+
+                CopyChanged(source, Path.Combine(modsRoot, mod.WorkshopId));
+                staged++;
+            }
+
+            return staged;
+        }
+
+        private static bool IsDigits(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (value[i] < '0' || value[i] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static void CopyChanged(string source, string destination)
+        {
+            Directory.CreateDirectory(destination);
+            foreach (string file in Directory.GetFiles(source))
+            {
+                string target = Path.Combine(destination, Path.GetFileName(file));
+                if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(file).Length)
+                {
+                    File.Copy(file, target, true);
+                }
+            }
+
+            foreach (string directory in Directory.GetDirectories(source))
+            {
+                CopyChanged(directory, Path.Combine(destination, Path.GetFileName(directory)));
+            }
         }
     }
 }

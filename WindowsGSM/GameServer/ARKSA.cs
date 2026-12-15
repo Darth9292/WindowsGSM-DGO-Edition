@@ -55,21 +55,26 @@ namespace WindowsGSM.GameServer
             int slots = Dedicated.Number(_serverData.ServerMaxPlayer, 70);
             string map = string.IsNullOrWhiteSpace(_serverData.ServerMap) ? Defaultmap : _serverData.ServerMap.Trim();
             string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "ARK Server" : _serverData.ServerName.Replace("\"", string.Empty);
-            var args = new StringBuilder();
-            args.Append(map);
-            args.Append("?listen?SessionName=").Append(Dedicated.Quote(name));
-            args.Append("?Port=").Append(port.ToString());
-            args.Append("?QueryPort=").Append(query.ToString());
-            args.Append("?MaxPlayers=").Append(slots.ToString());
+            var url = new StringBuilder();
+            url.Append(map);
+            url.Append("?listen?SessionName=").Append(name);
+            url.Append("?Port=").Append(port.ToString());
+            url.Append("?QueryPort=").Append(query.ToString());
+            url.Append("?MaxPlayers=").Append(slots.ToString());
             if (!string.IsNullOrWhiteSpace(_serverData.ServerIP) && _serverData.ServerIP != "0.0.0.0")
             {
-                args.Append("?MultiHome=").Append(_serverData.ServerIP);
+                url.Append("?MultiHome=").Append(_serverData.ServerIP);
             }
+
+            var args = new StringBuilder();
+            args.Append(Dedicated.Quote(url.ToString()));
 
             string param = (_serverData.ServerParam ?? string.Empty).Trim();
             if (param.StartsWith("?", StringComparison.Ordinal))
             {
-                args.Append(param);
+                url.Append(param);
+                args.Clear();
+                args.Append(Dedicated.Quote(url.ToString()));
             }
 
             args.Append(" -WinLiveMaxPlayers=").Append(slots.ToString());

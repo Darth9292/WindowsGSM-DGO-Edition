@@ -457,6 +457,11 @@
     <Compile Include="GameServer\VALHEIM.cs" />
     <Compile Include="GameServer\ARKSA.cs" />
     <Compile Include="GameServer\ARMA3.cs" />
+    <Compile Include="GameServer\DAYZMOD.cs" />
+    <Compile Include="GameServer\DayZModSetup.cs" />
+    <Compile Include="GameServer\DayZClassicMods.cs" />
+    <Compile Include="GameServer\dayzclassicepoch.cs" />
+    <Compile Include="GameServer\DayZEpochSetup.cs" />
     <Compile Include="GameServer\KF2.cs" />
     <Compile Include="GameServer\RS2.cs" />
     <Compile Include="Functions\Arma3\Arma3Setting.cs" />
@@ -673,6 +678,8 @@
     <Resource Include="Images\Games\valheim.png" />
     <Resource Include="Images\Games\arksa.png" />
     <Resource Include="Images\Games\arma3.png" />
+    <Resource Include="Images\Games\dayzmod.png" />
+    <Resource Include="Images\Games\dayzepoch.png" />
     <Resource Include="Images\Games\kf2.png" />
     <Resource Include="Images\Games\rs2.png" />
     <Resource Include="Images\Games\cs2.png" />

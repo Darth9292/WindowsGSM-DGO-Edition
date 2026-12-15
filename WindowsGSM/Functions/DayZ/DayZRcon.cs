@@ -158,8 +158,21 @@ namespace WindowsGSM.Functions.DayZ
                 return false;
             }
 
-            string reason = AfterWord(banArgs);
-            rewritten = "ban " + slot.ToString(CultureInfo.InvariantCulture) + " 0" + (reason.Length == 0 ? string.Empty : " " + reason);
+            string afterPlayer = AfterWord(banArgs);
+            string minutesWord = Word(afterPlayer);
+            int minutes;
+            string reason;
+            if (int.TryParse(minutesWord, NumberStyles.Integer, CultureInfo.InvariantCulture, out minutes) && minutes >= 0)
+            {
+                reason = AfterWord(afterPlayer);
+            }
+            else
+            {
+                minutes = 0;
+                reason = afterPlayer;
+            }
+
+            rewritten = "ban " + slot.ToString(CultureInfo.InvariantCulture) + " " + minutes.ToString(CultureInfo.InvariantCulture) + (reason.Length == 0 ? string.Empty : " " + reason);
             return true;
         }
 

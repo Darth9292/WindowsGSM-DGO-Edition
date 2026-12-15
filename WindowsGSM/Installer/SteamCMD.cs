@@ -161,6 +161,101 @@ namespace WindowsGSM.Installer
             return sb.ToString();
         }
 
+        /// <summary>
+        /// One SteamCMD login that installs several apps into the same folder, in order.
+        /// </summary>
+        public static string GetAppChain(string forceInstallDir, string[] appIds, bool validate, bool loginAnonymous)
+        {
+            if (appIds == null || appIds.Length == 0)
+            {
+                return null;
+            }
+
+            var sb = new StringBuilder();
+            sb.Append("+force_install_dir \"").Append(forceInstallDir).Append("\"");
+            if (loginAnonymous)
+            {
+                sb.Append(" +login anonymous");
+            }
+            else
+            {
+                var login = GetSteamUsernamePassword();
+                if (string.IsNullOrWhiteSpace(login.Item1) || string.IsNullOrWhiteSpace(login.Item2))
+                {
+                    return null;
+                }
+
+                sb.Append(" +login \"").Append(login.Item1).Append("\" \"").Append(login.Item2).Append("\"");
+            }
+
+            foreach (string appId in appIds)
+            {
+                sb.Append(" +app_update ").Append(appId);
+                if (validate)
+                {
+                    sb.Append(" validate");
+                }
+            }
+
+            sb.Append(" +quit");
+            return sb.ToString();
+        }
+
+        public async Task<Process> InstallChain(string serverId, string[] appIds, bool loginAnonymous)
+        {
+            Directory.CreateDirectory(Path.Combine(ServerPath.GetServersServerFiles(serverId), "steamapps"));
+            _param = GetAppChain(ServerPath.GetServersServerFiles(serverId), appIds, true, loginAnonymous);
+            Process process = await Run();
+            if (process != null)
+            {
+                SendEnterPreventFreeze(process);
+            }
+
+            return process;
+        }
+
+        public static async Task<(Process, string)> UpdateChain(string serverId, string[] appIds, bool validate, bool loginAnonymous)
+        {
+            string param = GetAppChain(ServerPath.GetServersServerFiles(serverId), appIds, validate, loginAnonymous);
+            if (param == null)
+            {
+                return (null, "Steam account not set up");
+            }
+
+            string exePath = Path.Combine(_installPath, _exeFile);
+            if (!File.Exists(exePath) && !await Download())
+            {
+                return (null, "Unable to download steamcmd");
+            }
+
+            Directory.CreateDirectory(Path.Combine(ServerPath.GetServersServerFiles(serverId), "steamapps"));
+            var process = new Process
+            {
+                StartInfo =
+                {
+                    WorkingDirectory = _installPath,
+                    FileName = exePath,
+                    Arguments = param,
+                    WindowStyle = ProcessWindowStyle.Minimized,
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8
+                },
+                EnableRaisingEvents = true
+            };
+            var serverConsole = new ServerConsole(serverId);
+            process.OutputDataReceived += serverConsole.AddOutput;
+            process.ErrorDataReceived += serverConsole.AddOutput;
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            return (process, null);
+        }
+
         // New parameter script
         private static (string, string) GetSteamUsernamePassword()
         {

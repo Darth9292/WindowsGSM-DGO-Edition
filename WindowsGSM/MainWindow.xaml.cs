@@ -1448,7 +1448,20 @@ namespace WindowsGSM
             }
 
             // Create WindowsGSM.cfg
-            newServerConfig.SetData(servergame, servername, gameServer);
+            int preferGame = 0;
+            int preferQuery = 0;
+            if (servergame == GameServer.DAYZ.FullName)
+            {
+                int importedGame;
+                int importedQuery;
+                if (Functions.DayZ.DayZConfigFile.TryReadPorts(importPath, out importedGame, out importedQuery))
+                {
+                    preferGame = importedGame;
+                    preferQuery = importedQuery;
+                }
+            }
+
+            newServerConfig.SetData(servergame, servername, gameServer, preferGame, preferQuery);
             newServerConfig.CreateWindowsGSMConfig();
 
             LoadServerTable();
@@ -1703,6 +1716,8 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                 {
+                    _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
+                    SetServerStatus(server, "Restarting");
                     await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the restart");
                     await GameServer_Restart(server);
                 }
@@ -2425,7 +2440,8 @@ namespace WindowsGSM
 
         private async Task GameServer_Restart(ServerTable server)
         {
-            if (GetServerMetadata(server.ID).ServerStatus != ServerStatus.Started) { return; }
+            ServerStatus restartStatus = GetServerMetadata(server.ID).ServerStatus;
+            if (restartStatus != ServerStatus.Started && restartStatus != ServerStatus.Restarting) { return; }
 
             Process p = GetServerMetadata(server.ID).Process;
             if (p == null) { return; }
@@ -2827,8 +2843,10 @@ namespace WindowsGSM
 
                     Log(server.ID, $"Checking: Version ({localVersion}) => ({remoteVersion})");
 
-                    if (localVersion != remoteVersion)
+                    if (localVersion != remoteVersion && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                     {
+                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopping;
+                        SetServerStatus(server, "Stopping");
                         await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the update");
                         _serverMetadata[int.Parse(server.ID)].Process = null;
 
@@ -2960,6 +2978,8 @@ namespace WindowsGSM
                     //Restart the server
                     if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                     {
+                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Restarting;
+                        SetServerStatus(server, "Restarting");
                         await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the scheduled restart");
                         _serverMetadata[int.Parse(server.ID)].Process = null;
 

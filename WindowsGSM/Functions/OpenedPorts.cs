@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -138,7 +139,7 @@ namespace WindowsGSM.Functions
             var opened = Parse(Load());
             if (opened.Count == 0)
             {
-                return FromFallback(defaultGame, defaultQuery, fallbackGamePort, null);
+                return FromFallback(defaultGame, defaultQuery, fallbackGamePort, null, used);
             }
 
             if (TryFit(game, defaultGame, defaultQuery, increment, opened, used, false, out PortChoice listed))
@@ -151,7 +152,7 @@ namespace WindowsGSM.Functions
                 return partial;
             }
 
-            return FromFallback(defaultGame, defaultQuery, fallbackGamePort, "The opened list did not have a free set for this game.");
+            return FromFallback(defaultGame, defaultQuery, fallbackGamePort, "The opened list did not have a free set for this game.", used);
         }
 
         private static bool TryFit(string game, int defaultGame, int defaultQuery, int increment, HashSet<int> opened, HashSet<int> used, bool allowNewSide, out PortChoice choice)
@@ -352,7 +353,9 @@ namespace WindowsGSM.Functions
         {
             if (game == GameServer.DAYZ.FullName)
             {
-                return new[] { 2, 4 };
+                // The step of 2 already covers the game port and the client port.
+                // RCon is four past the game port. The next game port is two ahead, so it stays free.
+                return new[] { 4 };
             }
 
             return new int[0];
@@ -372,16 +375,38 @@ namespace WindowsGSM.Functions
                 return InRange(ping) ? ping : -1;
             }
 
+            if (game == GameServer.ARMAREFORGER.FullName)
+            {
+                int rcon = 19999 + (gamePort - 2001);
+                return InRange(rcon) ? rcon : -1;
+            }
+
             return 0;
         }
 
-        private static PortChoice FromFallback(int defaultGame, int defaultQuery, Func<int> fallbackGamePort, string note)
+        private static PortChoice FromFallback(int defaultGame, int defaultQuery, Func<int> fallbackGamePort, string note, HashSet<int> used)
         {
             int gamePort = fallbackGamePort != null ? fallbackGamePort() : defaultGame;
             int queryPort = Formula(gamePort, defaultGame, defaultQuery);
-            if (!string.IsNullOrEmpty(note))
+            int usualQuery = queryPort;
+            if (used != null)
             {
-                note = note + " The server is on port " + gamePort + ", query " + queryPort + ".";
+                int guard = 0;
+                while (used.Contains(queryPort) && queryPort < 65535 && guard < 200)
+                {
+                    queryPort++;
+                    guard++;
+                }
+            }
+
+            if (queryPort != usualQuery)
+            {
+                string moved = "Query " + usualQuery.ToString(CultureInfo.InvariantCulture) + " was already in use, so this server uses " + queryPort.ToString(CultureInfo.InvariantCulture) + ".";
+                note = string.IsNullOrEmpty(note) ? moved : note + " " + moved;
+            }
+            else if (!string.IsNullOrEmpty(note))
+            {
+                note = note + " The server is on port " + gamePort.ToString(CultureInfo.InvariantCulture) + ", query " + queryPort.ToString(CultureInfo.InvariantCulture) + ".";
             }
 
             return new PortChoice

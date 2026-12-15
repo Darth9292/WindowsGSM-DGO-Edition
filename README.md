@@ -54,6 +54,7 @@ WindowsGSM is a powerful tool to manage game servers. Equipped with a GUI for se
 | ![logo](WindowsGSM/Images/Games/valheim.png?raw=true) | Valheim Dedicated Server                         |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/arksa.png?raw=true) | ARK: Survival Ascended Dedicated Server          |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/arma3.png?raw=true) | Arma 3 Dedicated Server                          |✅| A2S  |
+| ![logo](WindowsGSM/Images/Games/dayzmod.png?raw=true) | Arma 2: DayZ Mod                               |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/kf2.png?raw=true) | Killing Floor 2 Dedicated Server                   |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/rs2.png?raw=true) | Rising Storm 2: Vietnam Dedicated Server           |✅| A2S  |
 | ![logo](WindowsGSM/Images/Games/onset.png?raw=true)  | Onset Dedicated Server                            |✅|      |
@@ -132,10 +133,7 @@ This project is licensed under the MIT License - see the [LICENSE.md](https://gi
 ## Stargazers over time
 [![Stargazers over time](https://starchart.cc/WindowsGSM/WindowsGSM.svg)](https://starchart.cc/WindowsGSM/WindowsGSM)
 
-
-
-
-
+![DayZ Game Over](WindowsGSM/Images/dgo-game-over.jpg?raw=true)
 
 # DGO Edition
 
@@ -226,52 +224,6 @@ It works for DayZ, ARK, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to
 * **Dashboard Channel ID** posts a private button panel and refreshes the server list. Typing the prefix plus `wgsm`, for example `!wgsm`, posts a panel for that person, showing only the servers they are allowed to control.
 * The panel covers start, stop, restart, backup, a Steam update, status, players, mods, a mod update check, mod profiles, the start check, the last crash, `ban.txt`, and RCon. Player kick, ban, and tell open a form. Stop, restart, shutdown, and updates ask you to confirm. **Machine** shows CPU, memory, and disk. RCon adds lock, unlock, shutdown, say, a command box, max ping, and the BattlEye ban list. **Commands** prints the typed list.
 * The typed commands do the same jobs. The tables further down are the full list. `ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live list.
-
-### Nuclear Option
-
-Install **Nuclear Option Dedicated Server** from the game list. SteamCMD downloads the official dedicated server. It does not need the account that owns the game. A new server gets the stock dedicated-server settings. The name, player slots, and ports come from the install form, with the port overrides turned on, so a second server does not fall back to 7777 and 7778. Later starts update those three things and leave the rest of the file alone.
-
-**Nuclear Option Tools** is on the Tools menu. Select the server first.
-
-* **Settings** is every documented dedicated-server option: name, password, slots, ports, mission folder, modded and hidden flags, the error kick, the empty-server timer, the pause between missions, the mission order, and every vote-kick number. A value you have changed is shown in the accent color. **Reset to stock** puts the gameplay settings back and keeps the name, ports, slots, mission list, and ban file. Search finds a setting by name.
-* **Missions** is the rotation. Groups are BuiltIn, Default, Tutorial, User, and Workshop. Built-in missions include Escalation and Terminal Control. A Workshop row uses the published file id, and only when that item is a mission. A plane skin will not load. A User mission lives in that server's missions folder, and the folder name has to match the mission, with `name/name.json` inside it. Stock mission length is 7200 seconds.
-* **Bans** is one Steam ID per line in `ban_list.txt`.
-* **Commands** talks to a running server on TCP, at the game port plus 2. Players, the current mission, chat, kick, ban, unban, reload config, reload bans, and set or clear the next mission. The player list has Steam IDs and factions. The dedicated server does not send display names. There is no remote shutdown command. Stop still ends the process.
-* **Start check** looks for the executable, a readable config, port overrides, a query port on the game port plus 1, overlapping ports, missing user missions, a workshop id that is not digits, player slots above 16, and BepInEx plugins with Modded server left off.
-
-The first server uses game UDP 7777 and query UDP 7778. The next server steps by three, so its ports do not land on the first server's remote-command port. Open both UDP ports. The log shows in the console when Embed Console is on. Start allows that server's program through the firewall.
-
-**Mod Manager** for this game has two sources.
-
-* **Steam Workshop** uses the Nuclear Option client workshop. Most of those items are plane skins or missions. Install a mission, then **Add checked to rotation**. Do that only for a mission. A skin stays a player download and is not added on its own.
-* **NOMM** is the Nuclear Option Mod Manager list. Gameplay mods that are not on Steam live here, including Revert To Stone Age. The VR mod is client-only. Turn on **Include client-only** to see it. Players install that one in their own game. A server, both, or unlabeled mod installs into this server with BepInEx 5, dependencies first, and a file check when the list provides one. That install turns Modded server on. Restart the server so the mods load.
-
-### More dedicated servers
-
-These install from the game list with anonymous SteamCMD. A new server starts from that game's stock rules. The name, player slots, and ports come from the install form. Later starts update those and leave the gameplay file alone.
-
-* **Project Zomboid.** Steam UDP 16261 and one player UDP port per slot, starting at 16262. The next server steps 100 ports ahead. The world is saved outside the Steam files. Sandbox rules stay at the game defaults in `Zomboid\Server\servertest.ini`. The heap is 4 GB. Stop sends `quit` so the world can save. Workshop items use the Project Zomboid workshop.
-* **Counter-Strike 2.** UDP 27015, map `de_dust2`, 10 players, casual mode. The next server steps by two. A public listing needs a Game Server Login Token for app 730 in the GSLT box. Without one, the server can still be joined by IP.
-* **Arma Reforger.** Game UDP 2001, query UDP 17777, RCon on 127.0.0.1 port 19999. Conflict Everon is the stock scenario. The Map box is the scenario id. The admin password is written once to `configs\arma-admin.txt`. Mods are added in `Configs\server.json`.
-* **Enshrouded.** Game UDP 15636 and query UDP 15637. The next server steps by two. The world preset is Default. Group passwords are written once to `configs\enshrouded-passwords.txt`. Player slots cap at 16.
-* **Abiotic Factor.** Game UDP 7777 and query UDP 27015. Stock is 6 players. The admin password is written once to `configs\abiotic-admin.txt`. A join password is optional in Additional as `-ServerPassword=yourpassword`. The sandbox file the game creates on first start is left alone.
-* **Bellwright.** Steam relay is on, so players can find the server without a forwarded port. Direct ports are game UDP 7850, query UDP 27165, and ping UDP 27265. Put a join password on its own line in `configs\bellwright-password.txt`. The world stays in `bellwright-data`. Workshop items use the Bellwright workshop.
-* **Sons of the Forest.** Game UDP 8766, query UDP 27016, and blob sync UDP 9700. Stock is Normal mode and 8 players. The save stays in `sotf-data`. Stop sends Ctrl+C so the world can save.
-* **Palworld.** Game UDP 8211. The next port is reserved. A new world is a copy of the stock settings file shipped with the server. The admin password is written once to `configs\palworld-admin.txt`. The player count in the list stays blank because Palworld does not answer a Steam query.
-* **Valheim.** UDP 2456, 2457, and 2458. The next server steps three ports ahead. The world stays in `valheim-data`. A password is written once to `configs\valheim-password.txt` because a public Valheim server requires one. The Map box is the world name. Stop sends Ctrl+C so the world saves.
-* **ARK: Survival Ascended.** Game UDP 7777 and 7778, query UDP 27015. The Island is the stock map and the slot count starts at 70. Difficulty stays at the values the server writes on first start. CurseForge mods go in Additional as `-mods=id,id`.
-* **Killing Floor 2.** Game UDP 7777 and the next port, query UDP 27015. Biotics Lab is the stock map and the difficulty stays Normal. The first start writes the stock ini files. Web admin stays off. Steam also uses UDP 20560.
-* **Rising Storm 2: Vietnam.** Game UDP 7777 and the next port, query UDP 27015. Supremacy Song Be is the stock map. Territory maps use a `VNTE-` name in the Map box. The admin password is written to `configs\rs2-admin.txt` once `ROGame.ini` exists. Web admin stays off.
-
-### Arma 3
-
-Arma 3 installs anonymously (Steam app 233780). A new `server.cfg` is the official dedicated-server example: 40 slots, Regular difficulty, the shipping co-op mission `MP_COOP_m01.Altis`, BattlEye on, and signature checks at 2. `basic.cfg` is the official network example. Later starts update the name, the slot count, and that one mission. A rotation with more than one mission is left alone.
-
-The game port is UDP 2302. Arma uses the next four UDP ports as well (query, Steam, a reserved port, and BattlEye), and RCon is the port after those, 2307, on this machine only. The next server steps six ports ahead. The admin password is written once to `configs\arma3-admin.txt`.
-
-Tools, Arma 3 Tools edits `server.cfg` the same way DayZ Tools edits `serverDZ.cfg`. An empty box leaves the line out, so the game keeps its own default. Reset to stock rewrites the official example and keeps the name, ports, slots, admin password, and mission. The start check looks for the executable, the config, the mission file, signature checks, BattlEye, and port overlaps. Bans edit `profile\ban.txt`. RCon can list players, kick, ban, and shut the server down. The same commands work from the server command box.
-
-Workshop mods use the Arma 3 workshop. Client and server mods load with `-mod` and `-serverMod`, and keys are copied the same way DayZ mods are. The SteamCMD account has to own Arma 3 to download them.
 
 The steps below are how to use what was just listed.
 
@@ -449,3 +401,69 @@ Run `players` first. The player number is only good until that person reconnects
 | `<prefix>wgsm sayto <server id> <player#> <message>` | Says it to that player |
 
 `ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live ban list. They are not the same list.
+
+## Other games
+
+Everything below is work in this edition that is not the DayZ standalone server. The longer desks come first. The short list of the other dedicated servers is at the end.
+
+### Nuclear Option
+
+Install **Nuclear Option Dedicated Server** from the game list. SteamCMD downloads the official dedicated server. It does not need the account that owns the game. A new server gets the stock dedicated-server settings. The name, player slots, and ports come from the install form, with the port overrides turned on, so a second server does not fall back to 7777 and 7778. Later starts update those three things and leave the rest of the file alone.
+
+**Nuclear Option Tools** is on the Tools menu. Select the server first.
+
+* **Settings** is every documented dedicated-server option: name, password, slots, ports, mission folder, modded and hidden flags, the error kick, the empty-server timer, the pause between missions, the mission order, and every vote-kick number. A value you have changed is shown in the accent color. **Reset to stock** puts the gameplay settings back and keeps the name, ports, slots, mission list, and ban file. Search finds a setting by name.
+* **Missions** is the rotation. Groups are BuiltIn, Default, Tutorial, User, and Workshop. Built-in missions include Escalation and Terminal Control. A Workshop row uses the published file id, and only when that item is a mission. A plane skin will not load. A User mission lives in that server's missions folder, and the folder name has to match the mission, with `name/name.json` inside it. Stock mission length is 7200 seconds.
+* **Bans** is one Steam ID per line in `ban_list.txt`.
+* **Commands** talks to a running server on TCP, at the game port plus 2. Players, the current mission, chat, kick, ban, unban, reload config, reload bans, and set or clear the next mission. The player list has Steam IDs and factions. The dedicated server does not send display names. There is no remote shutdown command. Stop still ends the process.
+* **Start check** looks for the executable, a readable config, port overrides, a query port on the game port plus 1, overlapping ports, missing user missions, a workshop id that is not digits, player slots above 16, and BepInEx plugins with Modded server left off.
+
+The first server uses game UDP 7777 and query UDP 7778. The next server steps by three, so its ports do not land on the first server's remote-command port. Open both UDP ports. The log shows in the console when Embed Console is on. Start allows that server's program through the firewall.
+
+**Mod Manager** for this game has two sources.
+
+* **Steam Workshop** uses the Nuclear Option client workshop. Most of those items are plane skins or missions. Install a mission, then **Add checked to rotation**. Do that only for a mission. A skin stays a player download and is not added on its own.
+* **NOMM** is the Nuclear Option Mod Manager list. Gameplay mods that are not on Steam live here, including Revert To Stone Age. The VR mod is client-only. Turn on **Include client-only** to see it. Players install that one in their own game. A server, both, or unlabeled mod installs into this server with BepInEx 5, dependencies first, and a file check when the list provides one. That install turns Modded server on. Restart the server so the mods load.
+
+### Arma 3
+
+Arma 3 installs anonymously (Steam app 233780). A new `server.cfg` is the official dedicated-server example: 40 slots, Regular difficulty, the shipping co-op mission `MP_COOP_m01.Altis`, BattlEye on, and signature checks at 2. `basic.cfg` is the official network example. Later starts update the name, the slot count, and that one mission. A rotation with more than one mission is left alone.
+
+The game port is UDP 2302. Arma uses the next four UDP ports as well (query, Steam, a reserved port, and BattlEye), and RCon is the port after those, 2307, on this machine only. The next server steps six ports ahead. The admin password is written once to `configs\arma3-admin.txt`.
+
+Tools, Arma 3 Tools edits `server.cfg` the same way DayZ Tools edits `serverDZ.cfg`. An empty box leaves the line out, so the game keeps its own default. Reset to stock rewrites the official example and keeps the name, ports, slots, admin password, and mission. The start check looks for the executable, the config, the mission file, signature checks, BattlEye, and port overlaps. Bans edit `profile\ban.txt`. RCon can list players, kick, ban, and shut the server down. The same commands work from the server command box.
+
+Workshop mods use the Arma 3 workshop. Client and server mods load with `-mod` and `-serverMod`, and keys are copied the same way DayZ mods are. The SteamCMD account has to own Arma 3 to download them.
+
+### Arma 2: DayZ Mod
+
+This is the original DayZ mod, separate from the DayZ standalone server above. Install uses the SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. Arma II: DayZ Mod (224580) is free once those are owned. The install puts Arma 2 down first, then Operation Arrowhead, then the dedicated server, then 224580 in that same folder. `steam_appid.txt` is 224580, so the server is the one players see when they launch Arma II: DayZ Mod from Steam.
+
+Game UDP 2302, Steam UDP 2303, query UDP 2304, and BattlEye RCon UDP 2305. The next server steps four ports ahead. Chernarus is the stock mission. The server config, BattlEye, and hive file sit in `dayzmod-config` next to the server files, outside the game folder. The admin password is written once to `configs\dayzmod-admin.txt`. BattlEye RCon uses that same password.
+
+The first start downloads the official DayZ Mod 1.9.0 hive and Chernarus mission, then starts a database that only listens on this PC at 127.0.0.1 port 3316. Characters, tents, and vehicles are stored there. The login is written to `configs\dayzmod-hive.txt`. Set `Local=0` in that file to leave the database to you and use the host in the file. The database files sit in `dayzmod-mariadb` next to WindowsGSM.exe. It keeps running after the game stops, so a restart keeps the same characters. Every DayZ Mod server on that install shares the program and the `dayzhivemind` account, and gets its own database. The account password is kept with the database program, so a second server uses the same login instead of replacing it. The first start also installs the Visual C++ runtimes the hive needs, when they are missing. Players launch Arma II: DayZ Mod from Steam.
+
+Extra maps and mods come from the DayZ Launcher list. Put one name per line in `configs\dayzmod-mods.txt`, for example Namalsk or Lingor. The next start downloads that pack into the server folder. A pack that ships a signature key is added to the mod line. A pack with no key stays on disk and is not loaded, because signature checks are on. The vanilla hive and Chernarus mission stay in place, so the mission still has to be the one that map uses.
+
+### Arma 2: DayZ Epoch
+
+This is DayZ Epoch 1.0.7.1, separate from the DayZ Mod server above. Install uses the same SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. The first start downloads the official Epoch server pack and the Epoch client, about 4.3 GB. Those files are kept in `dayzepoch-1071` next to WindowsGSM.exe and shared by every Epoch server. The server config, BattlEye, and hive file sit in `epoch-config` next to the server files, outside the game folder.
+
+Game UDP 2302, query UDP 2303, Steam UDP 2304, and BattlEye RCon UDP 2305. The next server steps four ports ahead. Chernarus is the stock mission, `DayZ_Epoch_11.Chernarus`. The admin password is written once to `configs\epoch-admin.txt`. BattlEye RCon uses that same password. The hive login is `configs\epoch-hive.txt`. `Local=1` uses the same database program as DayZ Mod, on 127.0.0.1 port 3316. Every Epoch server shares the `epoch` account and gets its own database. `Local=0` leaves the database to you. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1.
+
+### More dedicated servers
+
+These install from the game list with anonymous SteamCMD. A new server starts from that game's stock rules. The name, player slots, and ports come from the install form. Later starts update those and leave the gameplay file alone.
+
+* **Project Zomboid.** Steam UDP 16261 and one player UDP port per slot, starting at 16262. The next server steps 100 ports ahead. The world is saved outside the Steam files. Sandbox rules stay at the game defaults in `Zomboid\Server\servertest.ini`. The heap is 4 GB. Stop sends `quit` so the world can save. Workshop items installed in the mod manager are written into `WorkshopItems` and `Mods` on start.
+* **Counter-Strike 2.** UDP 27015, map `de_dust2`, 10 players, casual mode. The next server steps by two. A public listing needs a Game Server Login Token for app 730 in the GSLT box. Without one, the server can still be joined by IP.
+* **Arma Reforger.** Game UDP 2001, query UDP 17777, RCon on 127.0.0.1 port 19999. Conflict Everon is the stock scenario. The Map box is the scenario id. The admin password is written once to `configs\arma-admin.txt`. Mods are added in `Configs\server.json`.
+* **Enshrouded.** Game UDP 15636 and query UDP 15637. Both are written into `enshrouded_server.json`. The next server steps by two. The world preset is Default. Group passwords are written once to `configs\enshrouded-passwords.txt`. Player slots cap at 16.
+* **Abiotic Factor.** Game UDP 7777 and query UDP 27015. Stock is 6 players. The admin password is written once to `configs\abiotic-admin.txt`. A join password is optional in Additional as `-ServerPassword=yourpassword`. The sandbox file the game creates on first start is left alone.
+* **Bellwright.** Steam relay is on, so players can find the server without a forwarded port. Direct ports are game UDP 7850, query UDP 27165, and ping UDP 27265. The map box is used. `Karvenia` stays the stock map `Karvenia_08`. Put a join password on its own line in `configs\bellwright-password.txt`. The world stays in `bellwright-data`. Workshop mods are copied into `bellwright-data\Mods`.
+* **Sons of the Forest.** Game UDP 8766, query UDP 27016, and blob sync UDP 9700. Stock is Normal mode and 8 players. The save stays in `sotf-data`. Stop sends Ctrl+C so the world can save.
+* **Palworld.** Game UDP 8211. The next port is reserved. A new world is a copy of the stock settings file shipped with the server. The admin password is written once to `configs\palworld-admin.txt`. The player count in the list stays blank because Palworld does not answer a Steam query.
+* **Valheim.** UDP 2456, 2457, and 2458. The next server steps three ports ahead. The world stays in `valheim-data`. A password is written once to `configs\valheim-password.txt` because a public Valheim server requires one. The Map box is the world name. Stop sends Ctrl+C so the world saves.
+* **ARK: Survival Ascended.** Game UDP 7777 and 7778, query UDP 27015. The Island is the stock map and the slot count starts at 70. Difficulty stays at the values the server writes on first start. CurseForge mods go in Additional as `-mods=id,id`.
+* **Killing Floor 2.** Game UDP 7777 and the next port, query UDP 27015. Biotics Lab is the stock map and the difficulty stays Normal. The first start writes the stock ini files. Web admin stays off. Steam also uses UDP 20560.
+* **Rising Storm 2: Vietnam.** Game UDP 7777 and the next port, query UDP 27015. Supremacy Song Be is the stock map. Territory maps use a `VNTE-` name in the Map box. The admin password is written to `configs\rs2-admin.txt` once `ROGame.ini` exists. Web admin stays off.

@@ -147,7 +147,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        public void SetData(string serverGame, string serverName, dynamic gameServer)
+        public void SetData(string serverGame, string serverName, dynamic gameServer, int preferGame = 0, int preferQuery = 0)
         {
             ServerGame = serverGame;
             ServerName = serverName;
@@ -160,7 +160,26 @@ namespace WindowsGSM.Functions
                 increment = 1;
             }
 
-            PortChoice choice = OpenedPorts.Choose(serverGame, defaultPort, defaultQuery, increment, PortsInUse(), () => int.Parse(GetAvailablePort(defaultPort.ToString(), increment)));
+            HashSet<int> used = PortsInUse();
+            PortChoice choice;
+            if (preferGame > 0 && preferQuery > 0 && BlockFree(serverGame, preferGame, preferQuery, defaultPort, defaultQuery, increment, used))
+            {
+                choice = new PortChoice
+                {
+                    GamePort = preferGame,
+                    QueryPort = preferQuery,
+                    Note = "Imported on port " + preferGame.ToString() + ", query " + preferQuery.ToString() + "."
+                };
+            }
+            else
+            {
+                choice = OpenedPorts.Choose(serverGame, defaultPort, defaultQuery, increment, used, () => int.Parse(GetAvailablePort(defaultPort.ToString(), increment)));
+                if (preferGame > 0 && preferQuery > 0)
+                {
+                    string taken = "Imported ports " + preferGame.ToString() + " and " + preferQuery.ToString() + " were already in use.";
+                    choice.Note = string.IsNullOrEmpty(choice.Note) ? taken : taken + " " + choice.Note;
+                }
+            }
             ServerPort = choice.GamePort.ToString();
             ServerQueryPort = choice.QueryPort.ToString();
             PortNote = choice.Note;
@@ -303,6 +322,21 @@ namespace WindowsGSM.Functions
             }
 
             return port.ToString();
+        }
+
+        private static bool BlockFree(string game, int gamePort, int queryPort, int defaultGame, int defaultQuery, int increment, HashSet<int> used)
+        {
+            var probe = new HashSet<int>();
+            OpenedPorts.Claim(probe, game, gamePort, queryPort, defaultGame, defaultQuery, increment);
+            foreach (int port in probe)
+            {
+                if (used != null && used.Contains(port))
+                {
+                    return false;
+                }
+            }
+
+            return probe.Count > 0;
         }
 
         private HashSet<int> PortsInUse()

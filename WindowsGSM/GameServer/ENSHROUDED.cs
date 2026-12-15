@@ -56,7 +56,7 @@ namespace WindowsGSM.GameServer
             EnsureConfig(false);
             int port = Dedicated.Number(_serverData.ServerPort, 15636);
             int query = Dedicated.Number(_serverData.ServerQueryPort, 15637);
-            Notice = "Game UDP " + port + ", query UDP " + query + ". Open both. Group passwords are in configs\\enshrouded-passwords.txt. World rules stay on the Default preset until you edit enshrouded_server.json.";
+            Notice = "Game UDP " + port + " and query UDP " + query + " are written into enshrouded_server.json. Open both. Group passwords are in configs\\enshrouded-passwords.txt. World rules stay on the Default preset until you edit that file.";
             try
             {
                 return Dedicated.Launch(_serverData.ServerID, exe, string.Empty, ServerPath.GetServersServerFiles(_serverData.ServerID), false, false);
@@ -140,6 +140,7 @@ namespace WindowsGSM.GameServer
             }
 
             config["name"] = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "Enshrouded Server" : _serverData.ServerName;
+            config["gamePort"] = Dedicated.Number(_serverData.ServerPort, 15636);
             config["queryPort"] = Dedicated.Number(_serverData.ServerQueryPort, 15637);
             config["slotCount"] = slots;
             if (!string.IsNullOrWhiteSpace(_serverData.ServerIP) && _serverData.ServerIP != "0.0.0.0")
@@ -162,6 +163,7 @@ namespace WindowsGSM.GameServer
                 ["saveDirectory"] = "./savegame",
                 ["logDirectory"] = "./logs",
                 ["ip"] = "0.0.0.0",
+                ["gamePort"] = 15636,
                 ["queryPort"] = 15637,
                 ["slotCount"] = 16,
                 ["tags"] = new JArray(),

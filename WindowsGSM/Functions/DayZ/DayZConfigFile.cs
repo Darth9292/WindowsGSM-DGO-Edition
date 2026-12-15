@@ -579,6 +579,58 @@ namespace WindowsGSM.Functions.DayZ
             return value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
         }
 
+        public static bool TryReadPorts(string directory, out int gamePort, out int queryPort)
+        {
+            gamePort = 0;
+            queryPort = 0;
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+            {
+                return false;
+            }
+
+            string cfg = Path.Combine(directory, "serverDZ.cfg");
+            if (File.Exists(cfg))
+            {
+                Match match = Regex.Match(File.ReadAllText(cfg), @"steamQueryPort\s*=\s*(\d+)");
+                if (match.Success)
+                {
+                    int.TryParse(match.Groups[1].Value, out queryPort);
+                }
+            }
+
+            string battlEye = Path.Combine(directory, "BattlEye", "BEServer_x64.cfg");
+            if (File.Exists(battlEye))
+            {
+                foreach (string line in File.ReadAllLines(battlEye))
+                {
+                    string trimmed = line.Trim();
+                    if (!trimmed.StartsWith("RConPort", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string[] parts = trimmed.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    int rcon;
+                    if (parts.Length >= 2 && int.TryParse(parts[1], out rcon) && rcon > 4)
+                    {
+                        gamePort = rcon - 4;
+                    }
+                }
+            }
+
+            if (gamePort <= 0 && queryPort >= 27016)
+            {
+                gamePort = queryPort - 27016 + 2302;
+            }
+
+            if (queryPort <= 0 && gamePort > 0)
+            {
+                queryPort = gamePort - 2302 + 27016;
+            }
+
+            return gamePort > 0 && gamePort <= 65535 && queryPort > 0 && queryPort <= 65535;
+        }
+
         private static string JoinMotd(string raw)
         {
             var lines = new List<string>();

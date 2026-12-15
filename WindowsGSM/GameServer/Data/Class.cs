@@ -36,6 +36,8 @@ namespace WindowsGSM.GameServer.Data
                 case VALHEIM.FullName: return new VALHEIM(serverData);
                 case ARKSA.FullName: return new ARKSA(serverData);
                 case ARMA3.FullName: return new ARMA3(serverData);
+                case DAYZMOD.FullName: return new DAYZMOD(serverData);
+                case DAYZEPOCH.FullName: return new DAYZEPOCH(serverData);
                 case KF2.FullName: return new KF2(serverData);
                 case RS2.FullName: return new RS2(serverData);
                 case MCBE.FullName: return new MCBE(serverData);
