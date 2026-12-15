@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using NetFwTypeLib;
 
@@ -6,6 +7,8 @@ namespace WindowsGSM
 {
     class WindowsFirewall
     {
+        private const int AllProfiles = (int)NET_FW_PROFILE_TYPE2_.NET_FW_PROFILE2_ALL;
+
         private readonly string Name;
         private readonly string Path;
 
@@ -17,56 +20,19 @@ namespace WindowsGSM
 
         public async Task<bool> IsRuleExist()
         {
-            return await Task.Run(() =>
-            {
-                try
-                {
-                    INetFwMgr netFwMgr = (INetFwMgr)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwMgr"));
-
-                    foreach (INetFwAuthorizedApplication app in netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications)
-                    {
-                        if (app.ProcessImageFileName.ToLower() == Path.ToLower())
-                        {
-                            return true;
-                        }
-                    }
-                }
-                catch
-                {
-                    return false;
-                }
-
-                return false;
-            });
+            return await Task.Run(() => HasAllProfiles());
         }
 
         public async Task<bool> AddRule()
         {
-            return await Task.Run(() =>
-            {
-                try
-                {
-                    var netFwMgr = (INetFwMgr)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwMgr"));
-                    var app = (INetFwAuthorizedApplication)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwAuthorizedApplication"));
-                    app.Name = Name;
-                    app.ProcessImageFileName = Path;
-                    app.Enabled = true;
-                    netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications.Add(app);
-                    return true;
-                }
-                catch
-                {
-                    return false;
-                }
-            });
+            return await Task.Run(() => AllowAllProfiles());
         }
 
         public void RemoveRule()
         {
             try
             {
-                INetFwMgr netFwMgr = (INetFwMgr)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwMgr"));
-                netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications.Remove(Path);
+                RemoveApplications(false);
             }
             catch
             {
@@ -74,29 +40,176 @@ namespace WindowsGSM
             }
         }
 
-        //Remove the firewall rule by similar path
+        // Remove every rule whose program lives under this folder.
         public async void RemoveRuleEx()
         {
             await Task.Run(() =>
             {
                 try
                 {
-                    INetFwMgr netFwMgr = (INetFwMgr)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwMgr"));
-
-                    foreach (INetFwAuthorizedApplication app in netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications)
-                    {
-                        string filename = app.ProcessImageFileName.ToLower();
-                        if (filename.Contains(Path.ToLower()))
-                        {
-                            netFwMgr.LocalPolicy.CurrentProfile.AuthorizedApplications.Remove(app.ProcessImageFileName);
-                        }
-                    }
+                    RemoveApplications(true);
                 }
                 catch
                 {
                     // ignore
                 }
             });
+        }
+
+        private bool HasAllProfiles()
+        {
+            try
+            {
+                foreach (INetFwRule rule in RulesForPath(false))
+                {
+                    if (rule.Enabled && CoversAllProfiles(rule.Profiles))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch
+            {
+                return false;
+            }
+
+            return false;
+        }
+
+        private bool AllowAllProfiles()
+        {
+            try
+            {
+                List<INetFwRule> rules = RulesForPath(false);
+                int updated = 0;
+                foreach (INetFwRule rule in rules)
+                {
+                    try
+                    {
+                        rule.Enabled = true;
+                        rule.Action = NET_FW_ACTION_.NET_FW_ACTION_ALLOW;
+                        rule.Profiles = AllProfiles;
+                        updated++;
+                    }
+                    catch
+                    {
+                        // A rule owned by policy stays as it is.
+                    }
+                }
+
+                if (updated > 0)
+                {
+                    return true;
+                }
+
+                INetFwRule created = (INetFwRule)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule"));
+                created.Name = RuleName();
+                created.Description = "Allows this WindowsGSM server program on every firewall profile.";
+                created.ApplicationName = Path;
+                created.Action = NET_FW_ACTION_.NET_FW_ACTION_ALLOW;
+                created.Direction = NET_FW_RULE_DIRECTION_.NET_FW_RULE_DIR_IN;
+                created.Enabled = true;
+                created.Profiles = AllProfiles;
+                created.Protocol = (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_ANY;
+                created.InterfaceTypes = "All";
+                INetFwPolicy2 policy = Policy();
+                try
+                {
+                    policy.Rules.Add(created);
+                }
+                catch
+                {
+                    created.Name = RuleName() + " " + Guid.NewGuid().ToString("N").Substring(0, 8);
+                    policy.Rules.Add(created);
+                }
+
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private void RemoveApplications(bool folder)
+        {
+            INetFwPolicy2 policy = Policy();
+            var names = new List<string>();
+            foreach (INetFwRule rule in RulesForPath(folder))
+            {
+                if (!string.IsNullOrWhiteSpace(rule.Name))
+                {
+                    names.Add(rule.Name);
+                }
+            }
+
+            foreach (string name in names)
+            {
+                try
+                {
+                    policy.Rules.Remove(name);
+                }
+                catch
+                {
+                    // ignore
+                }
+            }
+        }
+
+        private List<INetFwRule> RulesForPath(bool folder)
+        {
+            var found = new List<INetFwRule>();
+            if (string.IsNullOrWhiteSpace(Path))
+            {
+                return found;
+            }
+
+            string wanted = Path.Trim().TrimEnd('\\');
+            foreach (INetFwRule rule in Policy().Rules)
+            {
+                string application = rule.ApplicationName;
+                if (string.IsNullOrWhiteSpace(application))
+                {
+                    continue;
+                }
+
+                string candidate = application.Trim();
+                if (folder)
+                {
+                    if (candidate.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        found.Add(rule);
+                    }
+                }
+                else if (string.Equals(candidate, wanted, StringComparison.OrdinalIgnoreCase))
+                {
+                    found.Add(rule);
+                }
+            }
+
+            return found;
+        }
+
+        private static bool CoversAllProfiles(int profiles)
+        {
+            return profiles == AllProfiles || (profiles & 7) == 7;
+        }
+
+        private string RuleName()
+        {
+            string label = string.IsNullOrWhiteSpace(Name) ? System.IO.Path.GetFileName(Path) : Name;
+            string name = "WindowsGSM DGO " + label + " " + Path;
+            if (name.Length > 230)
+            {
+                name = name.Substring(0, 230);
+            }
+
+            return name;
+        }
+
+        private static INetFwPolicy2 Policy()
+        {
+            return (INetFwPolicy2)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
         }
     }
 }
