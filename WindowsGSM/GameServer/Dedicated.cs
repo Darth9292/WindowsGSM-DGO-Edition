@@ -51,6 +51,12 @@ namespace WindowsGSM.GameServer
 
         public static Process Launch(string serverId, string exePath, string arguments, string workingDirectory, bool captureOutput, bool captureInput)
         {
+            return Launch(serverId, exePath, arguments, workingDirectory, captureOutput, captureInput, false);
+        }
+
+        public static Process Launch(string serverId, string exePath, string arguments, string workingDirectory, bool captureOutput, bool captureInput, bool mirrorLog)
+        {
+            bool readPipes = captureOutput || mirrorLog;
             var process = new Process
             {
                 StartInfo =
@@ -69,25 +75,71 @@ namespace WindowsGSM.GameServer
                 process.StartInfo.RedirectStandardInput = true;
             }
 
-            if (captureOutput)
+            if (readPipes)
             {
                 process.StartInfo.RedirectStandardOutput = true;
                 process.StartInfo.RedirectStandardError = true;
                 process.StartInfo.StandardOutputEncoding = Encoding.UTF8;
                 process.StartInfo.StandardErrorEncoding = Encoding.UTF8;
+            }
+
+            if (captureOutput)
+            {
                 var console = new ServerConsole(serverId);
                 process.OutputDataReceived += console.AddOutput;
                 process.ErrorDataReceived += console.AddOutput;
             }
 
+            if (mirrorLog)
+            {
+                int kept = 0;
+                DataReceivedEventHandler mirror = (sender, args) =>
+                {
+                    if (kept >= 120 || string.IsNullOrWhiteSpace(args.Data))
+                    {
+                        return;
+                    }
+
+                    if (args.Data.IndexOf("Updating base class", StringComparison.Ordinal) >= 0)
+                    {
+                        return;
+                    }
+
+                    kept++;
+                    MirrorConsole(serverId, args.Data);
+                };
+                process.OutputDataReceived += mirror;
+                process.ErrorDataReceived += mirror;
+            }
+
             process.Start();
-            if (captureOutput)
+            if (readPipes)
             {
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
             }
 
             return process;
+        }
+
+        private static readonly object ConsoleLogLock = new object();
+
+        private static void MirrorConsole(string serverId, string line)
+        {
+            try
+            {
+                string logPath = ServerPath.GetLogs();
+                Directory.CreateDirectory(logPath);
+                string logFile = Path.Combine(logPath, "L" + DateTime.Now.ToString("yyyyMMdd") + ".log");
+                string log = "[" + DateTime.Now.ToString("MM/dd/yyyy-HH:mm:ss") + "][#" + serverId + "] [console] " + line + Environment.NewLine;
+                lock (ConsoleLogLock)
+                {
+                    File.AppendAllText(logFile, log);
+                }
+            }
+            catch
+            {
+            }
         }
 
         public static async Task Stop(Process process, bool writeQuit, int waitMs)

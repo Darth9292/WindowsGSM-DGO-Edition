@@ -111,8 +111,14 @@ namespace WindowsGSM.GameServer
             args.Append(" \"-profiles=").Append(setup.Profiles).Append('"');
             args.Append(" -name=server");
             args.Append(" \"-BEpath=").Append(setup.BattlEye).Append('"');
-            // The official bat has no cpuCount, exThreads, or nosplash. nosplash skips the window Arma opens while it creates the 800x600 display, and the server then stops after Connected to Steam servers. system keeps HiveExt's tbbmalloc.dll from becoming the game allocator.
-            args.Append(" -malloc=system -world=empty");
+            // system keeps HiveExt's tbbmalloc.dll from becoming the game allocator. -world=empty is only used when that world was installed with Arma 2.
+            string runtime = ClassicServer.PrepareRuntime(root);
+            bool emptyWorld = ClassicServer.HasPbo(root, "empty.pbo");
+            args.Append(" -malloc=system");
+            if (emptyWorld)
+            {
+                args.Append(" -world=empty");
+            }
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
@@ -134,9 +140,19 @@ namespace WindowsGSM.GameServer
                 Notice += " " + mods.Notice;
             }
 
+            if (!string.IsNullOrWhiteSpace(runtime))
+            {
+                Notice += " " + runtime;
+            }
+
+            if (!emptyWorld)
+            {
+                Notice += " empty.pbo was not found, so the server starts without -world=empty.";
+            }
+
             try
             {
-                return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false);
+                return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, true);
             }
             catch (Exception ex)
             {

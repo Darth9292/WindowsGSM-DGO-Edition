@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -553,6 +554,196 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             return null;
+        }
+
+        public static bool HasPbo(string root, string fileName)
+        {
+            return FindPbo(root, fileName) != null;
+        }
+
+        /// <summary>
+        /// Arma 2 stops after Connected to Steam servers when the world opens and d3dx9_43.dll or the 2010 x86 runtime is missing.
+        /// The game ships those installers. SteamCMD does not run them.
+        /// </summary>
+        public static string PrepareRuntime(string root)
+        {
+            var notes = new List<string>();
+            string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string wow = Path.Combine(windows, "SysWOW64");
+            string system = Path.Combine(windows, "System32");
+            if (DllPresent(wow, system, "d3dx9_43.dll"))
+            {
+                notes.Add("DirectX d3dx9_43.dll is installed.");
+            }
+            else
+            {
+                string setup = FindFile(root, "DXSETUP.exe");
+                if (setup == null)
+                {
+                    notes.Add("DirectX d3dx9_43.dll is missing, and the Arma 2 DirectX folder was not found.");
+                }
+                else
+                {
+                    string result = RunQuiet(setup, "/silent", 180000);
+                    notes.Add(DllPresent(wow, system, "d3dx9_43.dll")
+                        ? "Installed DirectX from the Arma 2 folder."
+                        : "DirectX d3dx9_43.dll is still missing. " + (result ?? "The Arma 2 installer did not finish."));
+                }
+            }
+
+            if (!DllPresent(wow, system, "msvcp100.dll") || !DllPresent(wow, system, "msvcr100.dll"))
+            {
+                string redist = FindNamed(root, "vcredist_x86.exe");
+                if (redist == null)
+                {
+                    notes.Add("Visual C++ 2010 x86 is missing, and vcredist_x86.exe was not in the server folder.");
+                }
+                else
+                {
+                    string args = redist.IndexOf("\\2010\\", StringComparison.OrdinalIgnoreCase) >= 0 ? "/q" : "/install /quiet /norestart";
+                    string result = RunQuiet(redist, args, 180000);
+                    bool ready = DllPresent(wow, system, "msvcp100.dll") && DllPresent(wow, system, "msvcr100.dll");
+                    notes.Add(ready
+                        ? "Installed Visual C++ x86 from the server folder."
+                        : "Visual C++ 2010 x86 is still missing. " + (result ?? "The installer did not finish."));
+                }
+            }
+
+            string chernarus = FindPbo(root, "chernarus.pbo");
+            if (chernarus == null)
+            {
+                notes.Add("chernarus.pbo was not found. Arma 2 has to be installed into this server before the mission can load.");
+            }
+            else
+            {
+                long size = 0;
+                try
+                {
+                    size = new FileInfo(chernarus).Length;
+                }
+                catch
+                {
+                }
+
+                notes.Add("chernarus.pbo is " + size.ToString(CultureInfo.InvariantCulture) + " bytes.");
+            }
+
+            if (FindFile(root, "BEServer.dll") == null)
+            {
+                notes.Add("BEServer.dll was not found next to arma2oaserver.exe.");
+            }
+
+            return notes.Count == 0 ? null : string.Join(" ", notes.ToArray());
+        }
+
+        private static bool DllPresent(string wow, string system, string name)
+        {
+            return File.Exists(Path.Combine(wow, name)) || File.Exists(Path.Combine(system, name));
+        }
+
+        private static string FindPbo(string root, string fileName)
+        {
+            string[] dirs = new string[]
+            {
+                Path.Combine(root, "Addons"),
+                Path.Combine(root, "addons"),
+                Path.Combine(root, "Expansion", "Addons"),
+                Path.Combine(root, "expansion", "addons")
+            };
+            foreach (string dir in dirs)
+            {
+                string path = Path.Combine(dir, fileName);
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+
+            return null;
+        }
+
+        private static string FindFile(string root, string fileName)
+        {
+            string direct = Path.Combine(root, fileName);
+            if (File.Exists(direct))
+            {
+                return direct;
+            }
+
+            string[] folders = new string[] { "DirectX", "BattlEye", "Expansion" };
+            foreach (string folder in folders)
+            {
+                string path = Path.Combine(root, folder, fileName);
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+
+            return FindNamed(root, fileName);
+        }
+
+        private static string FindNamed(string root, string fileName)
+        {
+            if (!Directory.Exists(root))
+            {
+                return null;
+            }
+
+            try
+            {
+                foreach (string file in Directory.EnumerateFiles(root, fileName, SearchOption.AllDirectories))
+                {
+                    return file;
+                }
+            }
+            catch
+            {
+            }
+
+            return null;
+        }
+
+        private static string RunQuiet(string exe, string args, int waitMs)
+        {
+            try
+            {
+                var info = new ProcessStartInfo();
+                info.FileName = exe;
+                info.Arguments = args;
+                info.WorkingDirectory = Path.GetDirectoryName(exe);
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                using (Process process = Process.Start(info))
+                {
+                    if (process == null)
+                    {
+                        return "the installer did not start";
+                    }
+
+                    if (!process.WaitForExit(waitMs))
+                    {
+                        return "the installer timed out";
+                    }
+
+                    if (process.ExitCode == 0 || process.ExitCode == 3010)
+                    {
+                        return null;
+                    }
+
+                    return "the installer exited " + process.ExitCode.ToString(CultureInfo.InvariantCulture);
+                }
+            }
+            catch (Exception ex)
+            {
+                string message = ex.Message ?? string.Empty;
+                if (message.Length > 160)
+                {
+                    message = message.Substring(0, 160);
+                }
+
+                return message;
+            }
         }
     }
 }

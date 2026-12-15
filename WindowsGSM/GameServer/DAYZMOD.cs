@@ -133,8 +133,13 @@ namespace WindowsGSM.GameServer
             args.Append(" \"-profiles=").Append(profile).Append('"');
             args.Append(" -name=dayzmod");
             args.Append(" \"-BEpath=").Append(Path.Combine(profile, "BattlEye")).Append('"');
-            // Same display stall as Epoch: nosplash plus a basic.cfg with no window size stops after Connected to Steam servers.
-            args.Append(" -malloc=system -world=empty");
+            string runtime = ClassicServer.PrepareRuntime(root);
+            bool emptyWorld = ClassicServer.HasPbo(root, "empty.pbo");
+            args.Append(" -malloc=system");
+            if (emptyWorld)
+            {
+                args.Append(" -world=empty");
+            }
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
@@ -162,9 +167,19 @@ namespace WindowsGSM.GameServer
                 Notice += " " + steamClient;
             }
 
+            if (!string.IsNullOrWhiteSpace(runtime))
+            {
+                Notice += " " + runtime;
+            }
+
+            if (!emptyWorld)
+            {
+                Notice += " empty.pbo was not found, so the server starts without -world=empty.";
+            }
+
             try
             {
-                return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false);
+                return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, true);
             }
             catch (Exception ex)
             {
