@@ -140,6 +140,7 @@ namespace WindowsGSM
 
         private readonly DiscordBot.Bot g_DiscordBot = new DiscordBot.Bot();
         private bool _discordDashboardReady;
+        private bool _staggerReady;
 
         public MainWindow(bool showCrashHint)
         {
@@ -196,6 +197,8 @@ namespace WindowsGSM
             MahAppSwitch_DonorConnect.Toggled += DonorConnect_IsCheckedChanged;
             MahAppSwitch_SendStatistics.IsOn = (key.GetValue(RegistryKeyName.SendStatistics) ?? true).ToString() == "True";
             MahAppSwitch_DiscordBotAutoStart.IsOn = (key.GetValue(RegistryKeyName.DiscordBotAutoStart) ?? false).ToString() == "True";
+            numericUpDown_StaggerMinutes.Value = Functions.ServerStagger.Minutes();
+            _staggerReady = true;
             string color = (key.GetValue(RegistryKeyName.DonorColor) ?? string.Empty).ToString();
             comboBox_Themes.SelectionChanged -= ComboBox_Themes_SelectionChanged;
             comboBox_Themes.SelectedItem = comboBox_Themes.Items.Contains(color) ? color : DEFAULT_THEME;
@@ -804,6 +807,7 @@ namespace WindowsGSM
 
                 if (GetServerMetadata(serverId).AutoStart && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped)
                 {
+                    await Functions.ServerStagger.Wait(line => Log(server.ID, line), "auto start");
                     await GameServer_Start(server, " | Auto Start");
 
                     if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
@@ -1649,6 +1653,7 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped)
                 {
+                    await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the start");
                     await GameServer_Start(server);
                 }
             }
@@ -1660,6 +1665,7 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped && GetServerMetadata(server.ID).AutoStart)
                 {
+                    await Functions.ServerStagger.Wait(line => Log(server.ID, line), "auto start");
                     await GameServer_Start(server);
                 }
             }
@@ -1682,6 +1688,7 @@ namespace WindowsGSM
             {
                 if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                 {
+                    await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the restart");
                     await GameServer_Restart(server);
                 }
             }
@@ -2633,43 +2640,44 @@ namespace WindowsGSM
                         await webhook.Send(server.ID, server.Game, "Crashed", server.Name, server.IP, server.Port);
                     }
 
-                    _serverMetadata[int.Parse(server.ID)].Process = null;
+                        _serverMetadata[int.Parse(server.ID)].Process = null;
 
-                    if (autoRestart)
-                    {
-                        if (GetServerMetadata(server.ID).BackupOnStart)
+                        if (autoRestart)
                         {
-                            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                            await GameServer_Backup(server, " | Backup on Start");
-                        }
+                            await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the crash restart");
+                            if (GetServerMetadata(server.ID).BackupOnStart)
+                            {
+                                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                                await GameServer_Backup(server, " | Backup on Start");
+                            }
 
-                        if (GetServerMetadata(server.ID).UpdateOnStart)
-                        {
-                            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                            await GameServer_Update(server, " | Update on Start");
-                        }
+                            if (GetServerMetadata(server.ID).UpdateOnStart)
+                            {
+                                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                                await GameServer_Update(server, " | Update on Start");
+                            }
 
-                        var gameServer = await Server_BeginStart(server);
-                        if (gameServer == null)
-                        {
-                            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
-                            return;
-                        }
+                            var gameServer = await Server_BeginStart(server);
+                            if (gameServer == null)
+                            {
+                                _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Stopped;
+                                return;
+                            }
 
-                        _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
-                        Log(server.ID, "Server: Started | Auto Restart");
-                        if (!string.IsNullOrWhiteSpace(gameServer.Notice))
-                        {
-                            Log(server.ID, "[Notice] " + gameServer.Notice);
-                        }
-                        SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
+                            _serverMetadata[int.Parse(server.ID)].ServerStatus = ServerStatus.Started;
+                            Log(server.ID, "Server: Started | Auto Restart");
+                            if (!string.IsNullOrWhiteSpace(gameServer.Notice))
+                            {
+                                Log(server.ID, "[Notice] " + gameServer.Notice);
+                            }
+                            SetServerStatus(server, "Started", ServerCache.GetPID(server.ID).ToString());
 
-                        if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoRestartAlert)
-                        {
-                            var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType);
-                            await webhook.Send(server.ID, server.Game, "Restarted | Auto Restart", server.Name, server.IP, server.Port);
+                            if (GetServerMetadata(serverId).DiscordAlert && GetServerMetadata(serverId).AutoRestartAlert)
+                            {
+                                var webhook = new DiscordWebhook(GetServerMetadata(serverId).DiscordWebhook, GetServerMetadata(serverId).DiscordMessage, g_DonorType);
+                                await webhook.Send(server.ID, server.Game, "Restarted | Auto Restart", server.Name, server.IP, server.Port);
+                            }
                         }
-                    }
                 }
             });
         }
@@ -2718,6 +2726,7 @@ namespace WindowsGSM
 
                     if (localVersion != remoteVersion)
                     {
+                        await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the update");
                         _serverMetadata[int.Parse(server.ID)].Process = null;
 
                         //Begin stop
@@ -2848,6 +2857,7 @@ namespace WindowsGSM
                     //Restart the server
                     if (GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
                     {
+                        await Functions.ServerStagger.Wait(line => Log(server.ID, line), "the scheduled restart");
                         _serverMetadata[int.Parse(server.ID)].Process = null;
 
                         //Begin Restart
@@ -4133,6 +4143,17 @@ namespace WindowsGSM
             }
         }
 
+
+        private void NumericUpDown_StaggerMinutes_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double?> e)
+        {
+            if (!_staggerReady)
+            {
+                return;
+            }
+
+            int minutes = (int)(numericUpDown_StaggerMinutes.Value ?? 0);
+            Functions.ServerStagger.Save(minutes);
+        }
 
         private void NumericUpDown_DiscordRefreshRate_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double?> e)
         {

@@ -483,6 +483,7 @@
     <Compile Include="GameServer\MCPE.cs" />
     <Compile Include="GameServer\RUST.cs" />
     <Compile Include="Functions\ServerConfig.cs" />
+    <Compile Include="Functions\ServerStagger.cs" />
     <Compile Include="Images\Row.cs" />
     <Compile Include="GameServer\Data\Icon.Designer.cs">
       <AutoGen>True</AutoGen>

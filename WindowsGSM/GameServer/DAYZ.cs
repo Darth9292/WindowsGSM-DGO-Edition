@@ -244,10 +244,8 @@ namespace WindowsGSM.GameServer
                         return false;
                     }
 
-                    // Ctrl+C goes to this console only, so a second server on its own console is left alone.
-                    // Ctrl+Break covers a server that was started earlier, when Ctrl+C was turned off.
+                    // Ctrl+C is the shutdown DayZ saves on. It reaches only this console, so another server is left alone.
                     bool sent = GenerateConsoleCtrlEvent(0, 0);
-                    sent = GenerateConsoleCtrlEvent(1, (uint)process.Id) || sent;
                     if (sent)
                     {
                         Thread.Sleep(300);
