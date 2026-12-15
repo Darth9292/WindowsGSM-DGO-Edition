@@ -141,6 +141,7 @@ namespace WindowsGSM
         private readonly DiscordBot.Bot g_DiscordBot = new DiscordBot.Bot();
         private bool _discordDashboardReady;
         private bool _staggerReady;
+        private bool _portsReady;
 
         public MainWindow(bool showCrashHint)
         {
@@ -199,6 +200,9 @@ namespace WindowsGSM
             MahAppSwitch_DiscordBotAutoStart.IsOn = (key.GetValue(RegistryKeyName.DiscordBotAutoStart) ?? false).ToString() == "True";
             numericUpDown_StaggerMinutes.Value = Functions.ServerStagger.Minutes();
             _staggerReady = true;
+            textBox_OpenedPorts.Text = Functions.OpenedPorts.Load();
+            ShowOpenedPortCount(false);
+            _portsReady = true;
             string color = (key.GetValue(RegistryKeyName.DonorColor) ?? string.Empty).ToString();
             comboBox_Themes.SelectionChanged -= ComboBox_Themes_SelectionChanged;
             comboBox_Themes.SelectedItem = comboBox_Themes.Items.Contains(color) ? color : DEFAULT_THEME;
@@ -1205,6 +1209,12 @@ namespace WindowsGSM
                 // Create WindowsGSM.cfg
                 newServerConfig.SetData(servergame, servername, gameServer);
                 newServerConfig.CreateWindowsGSMConfig();
+                if (!string.IsNullOrWhiteSpace(newServerConfig.PortNote))
+                {
+                    textbox_InstallLog.AppendText(newServerConfig.PortNote + Environment.NewLine);
+                    textbox_InstallLog.ScrollToEnd();
+                    Log(newServerConfig.ServerID, newServerConfig.PortNote);
+                }
 
                 // Create WindowsGSM.cfg and game server config
                 try
@@ -1442,6 +1452,11 @@ namespace WindowsGSM
             newServerConfig.CreateWindowsGSMConfig();
 
             LoadServerTable();
+            if (!string.IsNullOrWhiteSpace(newServerConfig.PortNote))
+            {
+                Log(newServerConfig.ServerID, newServerConfig.PortNote);
+            }
+
             Log(newServerConfig.ServerID, "Import: Success");
 
             MahAppFlyout_ImportGameServer.IsOpen = false;
@@ -4262,6 +4277,40 @@ namespace WindowsGSM
 
             int minutes = (int)(numericUpDown_StaggerMinutes.Value ?? 0);
             Functions.ServerStagger.Save(minutes);
+        }
+
+        private void TextBox_OpenedPorts_LostFocus(object sender, RoutedEventArgs e)
+        {
+            SaveOpenedPorts();
+        }
+
+        private void Button_OpenedPortsSave_Click(object sender, RoutedEventArgs e)
+        {
+            SaveOpenedPorts();
+        }
+
+        private void SaveOpenedPorts()
+        {
+            if (!_portsReady)
+            {
+                return;
+            }
+
+            Functions.OpenedPorts.Save(textBox_OpenedPorts.Text ?? string.Empty);
+            ShowOpenedPortCount(true);
+        }
+
+        private void ShowOpenedPortCount(bool saved)
+        {
+            int count = Functions.OpenedPorts.Parse(textBox_OpenedPorts.Text).Count;
+            if (count == 0)
+            {
+                textBlock_OpenedPortsStatus.Text = saved ? "Saved. The list is empty, so a new server keeps the usual numbering." : "The list is empty, so a new server keeps the usual numbering.";
+                return;
+            }
+
+            string ports = count == 1 ? "1 port" : count + " ports";
+            textBlock_OpenedPortsStatus.Text = saved ? "Saved " + ports + "." : ports + " on the list.";
         }
 
         private void NumericUpDown_DiscordRefreshRate_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double?> e)

@@ -85,7 +85,7 @@
                     </ScrollViewer>
                 </DockPanel>
             </mah:Flyout>
-            <mah:Flyout x:Name="MahAppFlyout_Settings" Header="WindowsGSM Settings" Position="Right" Width="300" Theme="Dark" IsModal="True">
+            <mah:Flyout x:Name="MahAppFlyout_Settings" Header="WindowsGSM Settings" Position="Right" Width="440" Theme="Dark" IsModal="True">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <mah:ToggleSwitch x:Name="MahAppSwitch_HardWareAcceleration" Header="Hardware Acceleration" Margin="20,10,0,15" Toggled="HardWareAcceleration_IsCheckedChanged"/>
@@ -97,6 +97,11 @@
                         <Label Content="Minutes between servers" Margin="20,0,20,0" Padding="0"/>
                         <mah:NumericUpDown x:Name="numericUpDown_StaggerMinutes" Minimum="0" Maximum="60" Interval="1" Margin="20,5,20,0" ToolTip="Auto start, crash restart, scheduled restart, start all, restart all, and auto update wait this long between servers. 0 runs them together. A start or restart of one server does not wait." ValueChanged="NumericUpDown_StaggerMinutes_ValueChanged"/>
                         <TextBlock Margin="20,4,20,15" TextWrapping="Wrap" Opacity="0.8" Text="Use this when several servers would start, restart, or update at the same time."/>
+                        <Label Content="Opened ports" Margin="20,0,20,0" Padding="0"/>
+                        <TextBox x:Name="textBox_OpenedPorts" Margin="20,5,20,0" Height="160" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" FontFamily="Consolas" LostFocus="TextBox_OpenedPorts_LostFocus" ToolTip="Ports already open on this PC or forwarded on the VPS."/>
+                        <TextBlock Margin="20,4,20,0" TextWrapping="Wrap" Opacity="0.8" Text="Ports already open on this PC or forwarded on the VPS. A new server takes a free set from this list before it uses a port that is not listed. One number per line, commas, or a range such as 2302-2306. Leave this empty to keep the usual numbering."/>
+                        <Button x:Name="button_OpenedPortsSave" Content="Save ports" Margin="20,8,20,0" Height="26" HorizontalAlignment="Left" Padding="12,0" Click="Button_OpenedPortsSave_Click"/>
+                        <TextBlock x:Name="textBlock_OpenedPortsStatus" Margin="20,4,20,15" TextWrapping="Wrap" Opacity="0.8"/>
                         <mah:ToggleSwitch x:Name="MahAppSwitch_DonorConnect" Header="Donor Connect (Patreon)" Margin="20,0,0,15" Toggled="DonorConnect_IsCheckedChanged"/>
                         <DockPanel Margin="20,0,20,20">
                             <Label Content="WindowsGSM Theme (Donor Only)" FontSize="13.5" Padding="0" DockPanel.Dock="Top"></Label>

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -68,6 +69,7 @@ namespace WindowsGSM.Functions
         public string CPUPriority;
         public string CPUAffinity;
         public bool AutoScroll;
+        public string PortNote;
 
         public ServerConfig(string serverid)
         {
@@ -150,8 +152,18 @@ namespace WindowsGSM.Functions
             ServerGame = serverGame;
             ServerName = serverName;
             ServerIP = GetIPAddress();
-            ServerPort = GetAvailablePort(gameServer.Port, gameServer.PortIncrements);
-            ServerQueryPort = (int.Parse(ServerPort) - int.Parse(gameServer.Port) + int.Parse(gameServer.QueryPort)).ToString(); // Magic
+            int defaultPort = int.Parse(gameServer.Port.ToString());
+            int defaultQuery = int.Parse(gameServer.QueryPort.ToString());
+            int increment = Convert.ToInt32(gameServer.PortIncrements);
+            if (increment < 1)
+            {
+                increment = 1;
+            }
+
+            PortChoice choice = OpenedPorts.Choose(serverGame, defaultPort, defaultQuery, increment, PortsInUse(), () => int.Parse(GetAvailablePort(defaultPort.ToString(), increment)));
+            ServerPort = choice.GamePort.ToString();
+            ServerQueryPort = choice.QueryPort.ToString();
+            PortNote = choice.Note;
             ServerMap = gameServer.Defaultmap;
             ServerMaxPlayer = gameServer.Maxplayers;
             ServerGSLT = string.Empty;
@@ -291,6 +303,48 @@ namespace WindowsGSM.Functions
             }
 
             return port.ToString();
+        }
+
+        private HashSet<int> PortsInUse()
+        {
+            var used = new HashSet<int>();
+            var window = System.Windows.Application.Current?.MainWindow as MainWindow;
+            if (window?.ServerGrid == null)
+            {
+                return used;
+            }
+
+            foreach (object item in window.ServerGrid.Items)
+            {
+                var row = item as ServerTable;
+                if (row == null || !int.TryParse(row.Port, out int gamePort))
+                {
+                    continue;
+                }
+
+                int.TryParse(row.QueryPort, out int queryPort);
+                int defaultGame = gamePort;
+                int defaultQuery = queryPort > 0 ? queryPort : gamePort;
+                int increment = 1;
+                try
+                {
+                    dynamic server = GameServer.Data.Class.Get(row.Game, null, window.PluginsList);
+                    if (server != null)
+                    {
+                        defaultGame = int.Parse(server.Port.ToString());
+                        defaultQuery = int.Parse(server.QueryPort.ToString());
+                        increment = Convert.ToInt32(server.PortIncrements);
+                    }
+                }
+                catch
+                {
+                    // A plugin that cannot be loaded still keeps its saved game and query ports.
+                }
+
+                OpenedPorts.Claim(used, row.Game, gamePort, queryPort, defaultGame, defaultQuery, increment);
+            }
+
+            return used;
         }
 
         public string GetRCONPassword()
