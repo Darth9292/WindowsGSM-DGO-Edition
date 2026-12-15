@@ -118,7 +118,7 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
             string lifted = ClassicServer.LiftNote(port, storedQuery, query);
             if (!string.IsNullOrWhiteSpace(lifted))
             {
@@ -206,8 +206,8 @@ namespace WindowsGSM.GameServer
         private static void WriteAppId(string root)
         {
             Directory.CreateDirectory(root);
-            // DayZ Launcher joins through the DayZ Mod app. 33930 shows up in the Operation Arrowhead browser and drops the session.
-            File.WriteAllText(Path.Combine(root, "steam_appid.txt"), "224580", new UTF8Encoding(false));
+            // Operation Arrowhead ships 33930. 224580 is the DayZ Mod app, which is not installed for Epoch, and the server stops after Connected to Steam servers.
+            File.WriteAllText(Path.Combine(root, "steam_appid.txt"), "33930", new UTF8Encoding(false));
         }
 
         private static void WriteHiveTemplate(string path)
