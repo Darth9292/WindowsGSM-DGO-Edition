@@ -346,7 +346,7 @@ namespace WindowsGSM.Functions.DayZClassic
                     string folder = Path.Combine(root, "MPMissions", mission);
                     if (!File.Exists(Path.Combine(folder, "mission.sqm")) && !File.Exists(folder + ".pbo"))
                     {
-                        notes.Add("Mission " + mission + " was not found in MPMissions.");
+                        notes.Add("Mission " + mission + " is not in MPMissions yet. The next start puts it there.");
                     }
                 }
             }

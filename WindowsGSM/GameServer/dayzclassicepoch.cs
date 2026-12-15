@@ -58,20 +58,28 @@ namespace WindowsGSM.GameServer
             }
 
             WriteHiveTemplate(ServerPath.GetServersConfigs(_serverData.ServerID, "epoch-hive.txt"));
+            int port = Dedicated.Number(_serverData.ServerPort, 2302);
+            int query = ClassicServer.ApplyQuery(_serverData, port);
+            string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "DayZ Epoch" : _serverData.ServerName;
             string config = Path.Combine(Profile(_serverData.ServerID), "chernarus.cfg");
-            if (!File.Exists(config))
-            {
-                int port = Dedicated.Number(_serverData.ServerPort, 2302);
-                int query = ClassicServer.ApplyQuery(_serverData, port);
-                string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "DayZ Epoch" : _serverData.ServerName;
-                File.WriteAllText(config, StockConfig(name, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath)), new UTF8Encoding(false));
-            }
-
+            // An unquoted mission name makes Arma stop with "'.': ';' encountered instead of '='".
+            // Rewriting each start repairs a file that was already on disk.
+            File.WriteAllText(config, StockConfig(config, name, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath)), new UTF8Encoding(false));
             string basic = Path.Combine(Profile(_serverData.ServerID), "basic.cfg");
             if (!File.Exists(basic))
             {
                 File.WriteAllText(basic, StockBasic(), new UTF8Encoding(false));
             }
+            else
+            {
+                string basicText = File.ReadAllText(basic);
+                if (basicText.IndexOf("0.029999999", StringComparison.Ordinal) >= 0)
+                {
+                    File.WriteAllText(basic, basicText.Replace("0.029999999", "0.02"), new UTF8Encoding(false));
+                }
+            }
+
+            DayZEpochSetup.WriteBattlEye(_serverData.ServerID, Path.Combine(Profile(_serverData.ServerID), "BattlEye"), port);
         }
 
         public async Task<Process> Start()
@@ -89,7 +97,7 @@ namespace WindowsGSM.GameServer
             int storedQuery = Dedicated.Number(_serverData.ServerQueryPort, 0);
             int query = ClassicServer.ApplyQuery(_serverData, port);
             int slots = Dedicated.Number(_serverData.ServerMaxPlayer, 50);
-            string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "DayZ Epoch" : _serverData.ServerName.Replace("\"", string.Empty);
+            string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "DayZ Epoch" : Clean(_serverData.ServerName);
             CreateServerCFG();
             DayZEpochSetup.Result setup = await DayZEpochSetup.Prepare(_serverData.ServerID, root, port);
             if (setup == null || !string.IsNullOrWhiteSpace(setup.Error))
@@ -244,46 +252,148 @@ namespace WindowsGSM.GameServer
             File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
         }
 
-        private static string StockConfig(string hostname, int slots, int port, int query, string admin)
+        private static string StockConfig(string existing, string hostname, int slots, int port, int query, string admin)
         {
-            if (string.IsNullOrWhiteSpace(hostname))
+            hostname = Clean(hostname);
+            if (hostname.Length == 0)
             {
                 hostname = "DayZ Epoch";
             }
 
-            hostname = hostname.Replace("\"", string.Empty);
-            if (string.IsNullOrWhiteSpace(admin))
+            string password = ReadPlain(existing, "password", string.Empty);
+            string savedAdmin = ReadPlain(existing, "passwordAdmin", string.Empty);
+            if (savedAdmin.Length > 0)
+            {
+                admin = savedAdmin;
+            }
+
+            admin = Clean(admin);
+            if (admin.Length == 0)
             {
                 admin = "changeme";
             }
 
+            string mission = ClassToken(ReadPlain(existing, "template", "DayZ_Epoch_11.Chernarus"));
+            if (mission.Length == 0)
+            {
+                mission = "DayZ_Epoch_11.Chernarus";
+            }
+
+            string difficulty = ClassToken(ReadPlain(existing, "difficulty", "veteran"));
+            if (difficulty.Length == 0)
+            {
+                difficulty = "veteran";
+            }
+
             var text = new StringBuilder();
-            text.Append("hostname = \"").Append(hostname).AppendLine("\";");
-            text.AppendLine("password = \"\";");
-            text.Append("passwordAdmin = \"").Append(admin.Replace("\"", string.Empty)).AppendLine("\";");
-            text.Append("maxPlayers = ").Append(slots.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.Append("steamport = ").Append((port + 2).ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.Append("steamqueryport = ").Append(query.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.AppendLine("verifySignatures = 2;");
-            text.AppendLine("BattlEye = 1;");
-            text.AppendLine("disableVoN = 0;");
-            text.AppendLine("vonCodecQuality = 11;");
-            text.AppendLine("persistent = 1;");
-            text.AppendLine("kickduplicate = 1;");
-            text.AppendLine("requiredBuild = 144629;");
-            text.AppendLine("onUnsignedData = \"kick (_this select 0)\";");
-            text.AppendLine("onHackedData = \"kick (_this select 0)\";");
-            text.AppendLine("motd[] = {\"DayZ Epoch\",\"Have fun!\"};");
-            text.AppendLine("motdInterval = 0;");
+            Quote(text, "hostname", hostname);
+            Quote(text, "password", password);
+            Quote(text, "passwordAdmin", admin);
+            Number(text, "maxPlayers", slots);
+            Number(text, "steamport", port + 2);
+            Number(text, "steamqueryport", query);
+            text.AppendLine();
+            text.AppendLine(Motd(existing));
+            Number(text, "motdInterval", ReadInt(existing, "motdInterval", 0));
+            text.AppendLine();
+            Quote(text, "logFile", Or(ReadPlain(existing, "logFile", "server_log.txt"), "server_log.txt"));
+            Number(text, "voteThreshold", ReadInt(existing, "voteThreshold", 2));
+            Number(text, "voteMissionPlayers", ReadInt(existing, "voteMissionPlayers", 999));
+            Quote(text, "timeStampFormat", Or(ReadPlain(existing, "timeStampFormat", "short"), "short"));
+            text.AppendLine();
+            Number(text, "vonCodecQuality", ReadInt(existing, "vonCodecQuality", 11));
+            Number(text, "disableVoN", ReadInt(existing, "disableVoN", 0));
+            Number(text, "kickduplicate", ReadInt(existing, "kickduplicate", 1));
+            Number(text, "verifySignatures", ReadInt(existing, "verifySignatures", 2));
+            Number(text, "persistent", ReadInt(existing, "persistent", 1));
+            Number(text, "BattlEye", ReadInt(existing, "BattlEye", 1));
+            Quote(text, "doubleIdDetected", ReadPlain(existing, "doubleIdDetected", string.Empty));
+            text.AppendLine();
+            Quote(text, "onUserConnected", ReadPlain(existing, "onUserConnected", string.Empty));
+            Quote(text, "onUserDisconnected", ReadPlain(existing, "onUserDisconnected", string.Empty));
+            Quote(text, "onUnsignedData", Or(ReadPlain(existing, "onUnsignedData", "kick (_this select 0)"), "kick (_this select 0)"));
+            Quote(text, "onHackedData", Or(ReadPlain(existing, "onHackedData", "kick (_this select 0)"), "kick (_this select 0)"));
+            Quote(text, "onDifferentData", ReadPlain(existing, "onDifferentData", string.Empty));
+            text.AppendLine();
+            Quote(text, "regularCheck", ReadPlain(existing, "regularCheck", string.Empty));
+            Number(text, "requiredBuild", ReadInt(existing, "requiredBuild", 144629));
             text.AppendLine("class Missions");
             text.AppendLine("{");
             text.AppendLine("    class Mission1");
             text.AppendLine("    {");
-            text.AppendLine("        template = \"DayZ_Epoch_11.Chernarus\";");
-            text.AppendLine("        difficulty = \"veteran\";");
+            text.Append("        template = \"").Append(mission).AppendLine("\";");
+            text.Append("        difficulty = \"").Append(difficulty).AppendLine("\";");
             text.AppendLine("    };");
             text.AppendLine("};");
             return text.ToString();
+        }
+
+        private static string Motd(string path)
+        {
+            var parts = new List<string>();
+            foreach (string raw in (ClassicServer.ReadMotd(path) ?? string.Empty).Replace("\r", string.Empty).Split('\n'))
+            {
+                string line = Clean(raw);
+                if (line.Length > 0)
+                {
+                    parts.Add("\"" + line + "\"");
+                }
+            }
+
+            if (parts.Count == 0)
+            {
+                parts.Add("\"DayZ Epoch\"");
+                parts.Add("\"Have fun!\"");
+            }
+
+            return "motd[] = {" + string.Join(",", parts.ToArray()) + "};";
+        }
+
+        private static string ReadPlain(string path, string key, string fallback)
+        {
+            string value = ClassicServer.ReadValue(path, key);
+            if (value == null)
+            {
+                value = fallback;
+            }
+
+            return Clean(value);
+        }
+
+        private static int ReadInt(string path, string key, int fallback)
+        {
+            int value;
+            if (!int.TryParse(ClassicServer.ReadValue(path, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                return fallback;
+            }
+
+            return value;
+        }
+
+        private static string Or(string value, string fallback)
+        {
+            return string.IsNullOrWhiteSpace(value) ? fallback : value;
+        }
+
+        private static string Clean(string value)
+        {
+            return (value ?? string.Empty).Replace("\"", string.Empty).Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
+        }
+
+        private static string ClassToken(string value)
+        {
+            return (value ?? string.Empty).Replace("{", string.Empty).Replace("}", string.Empty).Replace(";", string.Empty).Trim();
+        }
+
+        private static void Quote(StringBuilder text, string key, string value)
+        {
+            text.Append(key).Append(" = \"").Append(value ?? string.Empty).AppendLine("\";");
+        }
+
+        private static void Number(StringBuilder text, string key, int value)
+        {
+            text.Append(key).Append(" = ").Append(value.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
         }
 
         private static string StockBasic()
@@ -293,7 +403,7 @@ namespace WindowsGSM.GameServer
                 + "MaxMsgSend = 256;" + Environment.NewLine
                 + "MaxSizeGuaranteed = 512;" + Environment.NewLine
                 + "MaxSizeNonguaranteed = 256;" + Environment.NewLine
-                + "MinErrorToSendNear = 0.029999999;" + Environment.NewLine
+                + "MinErrorToSendNear = 0.02;" + Environment.NewLine
                 + "MinErrorToSend = 0.003;" + Environment.NewLine
                 + "MaxCustomFileSize = 1310720;" + Environment.NewLine
                 + "adapter = -1;" + Environment.NewLine

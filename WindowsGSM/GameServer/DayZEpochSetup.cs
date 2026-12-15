@@ -200,6 +200,12 @@ namespace WindowsGSM.GameServer
             }
 
             string missionNote = await DayZClassicMissions.Ensure(serverId, root, template);
+            if (!DayZClassicMissions.Present(root, template))
+            {
+                result.Error = string.IsNullOrWhiteSpace(missionNote) ? "Mission " + template + " was not found in MPMissions." : missionNote;
+                return;
+            }
+
             if (!string.IsNullOrWhiteSpace(missionNote))
             {
                 notes.Add(missionNote);
@@ -525,7 +531,7 @@ namespace WindowsGSM.GameServer
             SetIni(destination, "Password", hive.Password, true);
         }
 
-        private static void WriteBattlEye(string serverId, string directory, int gamePort)
+        internal static void WriteBattlEye(string serverId, string directory, int gamePort)
         {
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, "BEServer.cfg");
