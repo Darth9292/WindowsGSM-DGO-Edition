@@ -469,6 +469,8 @@
     <Compile Include="Functions\Arma3\Arma3Rcon.cs" />
     <Compile Include="Functions\Arma3\Arma3BanList.cs" />
     <Compile Include="Functions\Arma3\Arma3Preflight.cs" />
+    <Compile Include="Functions\DayZClassic\ClassicServer.cs" />
+    <Compile Include="Functions\DayZClassic\ClassicRcon.cs" />
     <Compile Include="GameServer\OLOW.cs" />
     <Compile Include="GameServer\SE.cs" />
     <Compile Include="GameServer\Engine\GoldSource.cs" />
@@ -503,6 +505,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="NuclearOptionToolsWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="DayZClassicToolsWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -551,6 +557,10 @@
     </Compile>
     <Compile Include="NuclearOptionToolsWindow.xaml.cs">
       <DependentUpon>NuclearOptionToolsWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DayZClassicToolsWindow.xaml.cs">
+      <DependentUpon>DayZClassicToolsWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="SteamLoginWindow.xaml.cs">

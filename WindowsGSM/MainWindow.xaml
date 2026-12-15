@@ -625,6 +625,8 @@
                         <MenuItem Header="Steam Login" Click="Tools_SteamLogin_Click"/>
                         <MenuItem Header="Mod Manager" Click="Tools_ModManager_Click"/>
                         <MenuItem Header="DayZ Tools" Click="Tools_DayZTools_Click"/>
+                        <MenuItem Header="DayZ Mod Tools" Click="Tools_DayZModTools_Click"/>
+                        <MenuItem Header="DayZ Epoch Tools" Click="Tools_DayZEpochTools_Click"/>
                         <MenuItem Header="Arma 3 Tools" Click="Tools_Arma3Tools_Click"/>
                         <MenuItem Header="Nuclear Option Tools" Click="Tools_NuclearOptionTools_Click"/>
                         <MenuItem Header="Global Server List Check" Click="Tools_GlobalServerListCheck_Click"/>

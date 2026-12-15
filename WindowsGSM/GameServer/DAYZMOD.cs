@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
+using WindowsGSM.Functions.DayZClassic;
 
 namespace WindowsGSM.GameServer
 {
@@ -28,13 +29,14 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Arma 2: DayZ Mod";
         public string StartPath = "arma2oaserver.exe";
         public bool AllowsEmbedConsole = false;
-        // Game, Steam, query, and BattlEye RCon. RCon is the game port plus 3.
+        // Game, Steam, a reserved port, and BattlEye RCon. RCon is the game port plus 3.
+        // Query is the five-digit Steam port, starting at 27016, so it does not sit on those four.
         public int PortIncrements = 4;
         public dynamic QueryMethod = new Query.A2S();
         public bool loginAnonymous = false;
 
         public string Port = "2302";
-        public string QueryPort = "2304";
+        public string QueryPort = "27016";
         public string Defaultmap = "dayz.chernarus";
         public string Maxplayers = "50";
         public string Additional = string.Empty;
@@ -61,7 +63,8 @@ namespace WindowsGSM.GameServer
             if (!File.Exists(config))
             {
                 int port = Dedicated.Number(_serverData.ServerPort, 2302);
-                File.WriteAllText(config, StockConfig(_serverData.ServerName, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, Dedicated.ReadSecret(adminPath), FindMission(root)), new UTF8Encoding(false));
+                int query = ClassicServer.ApplyQuery(_serverData, port);
+                File.WriteAllText(config, StockConfig(_serverData.ServerName, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath), FindMission(root)), new UTF8Encoding(false));
             }
 
             string basic = OutsideFile(_serverData.ServerID, "basic.cfg");
@@ -92,6 +95,8 @@ namespace WindowsGSM.GameServer
 
             WriteAppId(root);
             int port = Dedicated.Number(_serverData.ServerPort, 2302);
+            int storedQuery = Dedicated.Number(_serverData.ServerQueryPort, 0);
+            int query = ClassicServer.ApplyQuery(_serverData, port);
             int slots = Dedicated.Number(_serverData.ServerMaxPlayer, 50);
             string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "DayZ Mod" : _serverData.ServerName.Replace("\"", string.Empty);
             CreateServerCFG();
@@ -101,7 +106,7 @@ namespace WindowsGSM.GameServer
             if (!File.Exists(config))
             {
                 string admin = Dedicated.ReadSecret(ServerPath.GetServersConfigs(_serverData.ServerID, "dayzmod-admin.txt"));
-                File.WriteAllText(config, StockConfig(name, slots, port, admin, FindMission(root)), new UTF8Encoding(false));
+                File.WriteAllText(config, StockConfig(name, slots, port, query, admin, FindMission(root)), new UTF8Encoding(false));
             }
 
             if (!File.Exists(basic))
@@ -109,7 +114,7 @@ namespace WindowsGSM.GameServer
                 File.WriteAllText(basic, StockBasic(), new UTF8Encoding(false));
             }
 
-            SyncConfig(config, name, slots, port);
+            SyncConfig(config, name, slots, port, query);
             EnsureMissionConfig(root);
             ApplyHive(root);
             DayZModSetup.PublishIni(_serverData.ServerID, root);
@@ -153,7 +158,12 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", Steam UDP " + (port + 1) + ", query UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt.";
+            Notice = "Game UDP " + port + ", Steam UDP " + (port + 1) + ", query UDP " + query + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
+            string lifted = ClassicServer.LiftNote(port, storedQuery, query);
+            if (!string.IsNullOrWhiteSpace(lifted))
+            {
+                Notice += " " + lifted;
+            }
             if (!string.IsNullOrWhiteSpace(setup))
             {
                 Notice += " " + setup;
@@ -177,7 +187,7 @@ namespace WindowsGSM.GameServer
 
         public Task Stop(Process process)
         {
-            return Dedicated.Stop(process, false, 15000);
+            return Task.CompletedTask;
         }
 
         public async Task<Process> Install()
@@ -288,7 +298,7 @@ namespace WindowsGSM.GameServer
             File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
         }
 
-        private static string StockConfig(string hostname, int slots, int port, string admin, string mission)
+        private static string StockConfig(string hostname, int slots, int port, int query, string admin, string mission)
         {
             if (string.IsNullOrWhiteSpace(hostname))
             {
@@ -307,7 +317,7 @@ namespace WindowsGSM.GameServer
             text.Append("passwordAdmin = \"").Append(admin.Replace("\"", string.Empty)).AppendLine("\";");
             text.Append("maxPlayers = ").Append(slots.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
             text.Append("steamPort = ").Append((port + 1).ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.Append("steamQueryPort = ").Append((port + 2).ToString(CultureInfo.InvariantCulture)).AppendLine(";");
+            text.Append("steamQueryPort = ").Append(query.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
             text.AppendLine("verifySignatures = 2;");
             text.AppendLine("BattlEye = 1;");
             text.AppendLine("disableVoN = 0;");
@@ -340,36 +350,9 @@ namespace WindowsGSM.GameServer
                 + "Resolution_Bpp = 32;" + Environment.NewLine;
         }
 
-        private static void SyncConfig(string path, string hostname, int slots, int port)
+        private static void SyncConfig(string path, string hostname, int slots, int port, int query)
         {
-            if (!File.Exists(path))
-            {
-                return;
-            }
-
-            string[] lines = File.ReadAllLines(path);
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string key = CfgKey(lines[i]);
-                if (key == "hostname")
-                {
-                    lines[i] = "hostname = \"" + hostname + "\";";
-                }
-                else if (key == "maxPlayers")
-                {
-                    lines[i] = "maxPlayers = " + slots.ToString(CultureInfo.InvariantCulture) + ";";
-                }
-                else if (key == "steamPort")
-                {
-                    lines[i] = "steamPort = " + (port + 1).ToString(CultureInfo.InvariantCulture) + ";";
-                }
-                else if (key == "steamQueryPort")
-                {
-                    lines[i] = "steamQueryPort = " + (port + 2).ToString(CultureInfo.InvariantCulture) + ";";
-                }
-            }
-
-            File.WriteAllLines(path, lines);
+            ClassicServer.WriteRuntime(path, hostname, slots, port + 1, query, "steamPort", "steamQueryPort");
         }
 
         private static string CfgKey(string line)

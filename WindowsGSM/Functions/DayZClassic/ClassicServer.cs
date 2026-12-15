@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using WindowsGSM.GameServer;
+
+namespace WindowsGSM.Functions.DayZClassic
+{
+    /// <summary>
+    /// Shared paths, the five-digit Steam query port, and the config files
+    /// for Arma 2 DayZ Mod and DayZ Epoch.
+    /// </summary>
+    internal static class ClassicServer
+    {
+        private static readonly Regex MotdPattern = new Regex(@"motd\s*\[\s*\]\s*=\s*\{([^}]*)\}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex QuotedPattern = new Regex("\"([^\"]*)\"", RegexOptions.Compiled);
+
+        public static bool IsMod(string game)
+        {
+            return game == DAYZMOD.FullName;
+        }
+
+        public static bool IsEpoch(string game)
+        {
+            return game == DAYZEPOCH.FullName;
+        }
+
+        public static bool IsClassic(string game)
+        {
+            return IsMod(game) || IsEpoch(game);
+        }
+
+        public static string Profile(string serverId, string game)
+        {
+            return IsEpoch(game) ? DAYZEPOCH.Profile(serverId) : DAYZMOD.Profile(serverId);
+        }
+
+        public static string ConfigPath(string serverId, string game)
+        {
+            string name = IsEpoch(game) ? "chernarus.cfg" : "server.cfg";
+            return Path.Combine(Profile(serverId, game), name);
+        }
+
+        public static string HivePath(string serverId, string game)
+        {
+            string name = IsEpoch(game) ? "epoch-hive.txt" : "dayzmod-hive.txt";
+            return ServerPath.GetServersConfigs(serverId, name);
+        }
+
+        public static string AdminPath(string serverId, string game)
+        {
+            string name = IsEpoch(game) ? "epoch-admin.txt" : "dayzmod-admin.txt";
+            return ServerPath.GetServersConfigs(serverId, name);
+        }
+
+        public static string ModsPath(string serverId)
+        {
+            return ServerPath.GetServersConfigs(serverId, "dayzmod-mods.txt");
+        }
+
+        public static string BattlEyePath(string serverId, string game)
+        {
+            return Path.Combine(Profile(serverId, game), "BattlEye", "BEServer.cfg");
+        }
+
+        public static string SteamKey(string game)
+        {
+            return IsEpoch(game) ? "steamport" : "steamPort";
+        }
+
+        public static string QueryKey(string game)
+        {
+            return IsEpoch(game) ? "steamqueryport" : "steamQueryPort";
+        }
+
+        public static int SteamOffset(string game)
+        {
+            return IsEpoch(game) ? 2 : 1;
+        }
+
+        /// <summary>
+        /// A query that sits on the game, Steam, or RCon port is moved to the
+        /// five-digit Steam query port. A query that is already five digits is kept.
+        /// </summary>
+        public static int ResolveQuery(int gamePort, int stored)
+        {
+            if (gamePort < 1)
+            {
+                gamePort = 2302;
+            }
+
+            if (stored >= 1 && stored <= 65535 && !InsideGame(stored, gamePort))
+            {
+                return stored;
+            }
+
+            int query = 27016 + (gamePort - 2302);
+            if (query < 10000 || query > 65535)
+            {
+                return 27016;
+            }
+
+            return query;
+        }
+
+        public static int ApplyQuery(ServerConfig data, int gamePort)
+        {
+            int stored = Dedicated.Number(data == null ? null : data.ServerQueryPort, 0);
+            int query = ResolveQuery(gamePort, stored);
+            if (data == null)
+            {
+                return query;
+            }
+
+            string text = query.ToString(CultureInfo.InvariantCulture);
+            if (data.ServerQueryPort != text)
+            {
+                data.ServerQueryPort = text;
+                if (!string.IsNullOrWhiteSpace(data.ServerID))
+                {
+                    ServerConfig.SetSetting(data.ServerID, ServerConfig.SettingName.ServerQueryPort, text);
+                }
+            }
+
+            return query;
+        }
+
+        public static string LiftNote(int gamePort, int stored, int query)
+        {
+            if (stored <= 0 || stored == query)
+            {
+                return null;
+            }
+
+            return "Query port " + query.ToString(CultureInfo.InvariantCulture) + " replaces " + stored.ToString(CultureInfo.InvariantCulture) + ". A query on the game ports does not show in the server list, so this server uses the five-digit Steam query port.";
+        }
+
+        public static bool InsideGame(int port, int gamePort)
+        {
+            return gamePort > 0 && port >= gamePort && port <= gamePort + 3;
+        }
+
+        public static void WriteRuntime(string path, string hostname, int slots, int steamPort, int queryPort, string steamKey, string queryKey)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            var lines = new List<string>(File.ReadAllLines(path));
+            string name = (hostname ?? string.Empty).Replace("\"", string.Empty);
+            SetLine(lines, "hostname", "hostname = \"" + name + "\";");
+            SetLine(lines, "maxPlayers", "maxPlayers = " + slots.ToString(CultureInfo.InvariantCulture) + ";");
+            SetLine(lines, steamKey, steamKey + " = " + steamPort.ToString(CultureInfo.InvariantCulture) + ";");
+            SetLine(lines, queryKey, queryKey + " = " + queryPort.ToString(CultureInfo.InvariantCulture) + ";");
+            File.WriteAllLines(path, lines, new UTF8Encoding(false));
+        }
+
+        public static string ReadValue(string path, string key)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                return null;
+            }
+
+            foreach (string raw in File.ReadAllLines(path))
+            {
+                string found = KeyOf(raw);
+                if (found == null || !found.Equals(key, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                int eq = raw.IndexOf('=');
+                string rest = raw.Substring(eq + 1).Trim().TrimEnd(';').Trim();
+                if (rest.Length >= 2 && rest.StartsWith("\"", StringComparison.Ordinal) && rest.EndsWith("\"", StringComparison.Ordinal))
+                {
+                    rest = rest.Substring(1, rest.Length - 2);
+                }
+
+                return rest;
+            }
+
+            return null;
+        }
+
+        public static void SetText(string path, string key, string value, bool quoted)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            string rendered = quoted
+                ? key + " = \"" + (value ?? string.Empty).Replace("\"", string.Empty) + "\";"
+                : key + " = " + (value ?? string.Empty).Trim() + ";";
+            var lines = new List<string>(File.ReadAllLines(path));
+            SetLine(lines, key, rendered);
+            File.WriteAllLines(path, lines, new UTF8Encoding(false));
+        }
+
+        public static string ReadMotd(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return string.Empty;
+            }
+
+            Match match = MotdPattern.Match(File.ReadAllText(path));
+            if (!match.Success)
+            {
+                return string.Empty;
+            }
+
+            var lines = new List<string>();
+            foreach (Match quoted in QuotedPattern.Matches(match.Groups[1].Value))
+            {
+                lines.Add(quoted.Groups[1].Value);
+            }
+
+            return string.Join(Environment.NewLine, lines);
+        }
+
+        public static void WriteMotd(string path, string motd)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            var parts = new List<string>();
+            foreach (string raw in (motd ?? string.Empty).Replace("\r", string.Empty).Split('\n'))
+            {
+                string line = raw.Replace("\"", string.Empty).Trim();
+                if (line.Length > 0)
+                {
+                    parts.Add("\"" + line + "\"");
+                }
+            }
+
+            if (parts.Count == 0)
+            {
+                parts.Add("\"\"");
+            }
+
+            string rendered = "motd[] = {" + string.Join(",", parts) + "};";
+            string text = File.ReadAllText(path);
+            if (MotdPattern.IsMatch(text))
+            {
+                text = MotdPattern.Replace(text, rendered, 1);
+                File.WriteAllText(path, text, new UTF8Encoding(false));
+                return;
+            }
+
+            var lines = new List<string>(File.ReadAllLines(path));
+            SetLine(lines, "motd[]", rendered);
+            File.WriteAllLines(path, lines, new UTF8Encoding(false));
+        }
+
+        public static Dictionary<string, string> ReadHive(string path)
+        {
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (!File.Exists(path))
+            {
+                return values;
+            }
+
+            foreach (string raw in File.ReadAllLines(path))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int eq = line.IndexOf('=');
+                if (eq <= 0)
+                {
+                    continue;
+                }
+
+                values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+            }
+
+            return values;
+        }
+
+        public static void WriteHive(string path, bool local, string host, string port, string database, string username, string password)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var text = new StringBuilder();
+            text.AppendLine("# Local=1 starts a database on this PC, on 127.0.0.1 port 3316. Local=0 uses the host below.");
+            text.AppendLine(local ? "Local=1" : "Local=0");
+            text.Append("Host=").AppendLine(string.IsNullOrWhiteSpace(host) ? "127.0.0.1" : host.Trim());
+            text.Append("Port=").AppendLine(string.IsNullOrWhiteSpace(port) ? "3316" : port.Trim());
+            text.Append("Database=").AppendLine(database ?? string.Empty);
+            text.Append("Username=").AppendLine(username ?? string.Empty);
+            text.Append("Password=").AppendLine(password ?? string.Empty);
+            File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
+        }
+
+        public static List<string> Check(string serverId, string game)
+        {
+            var notes = new List<string>();
+            string root = ServerPath.GetServersServerFiles(serverId);
+            if (!File.Exists(Path.Combine(root, "arma2oaserver.exe")))
+            {
+                notes.Add("arma2oaserver.exe is missing from the server folder.");
+            }
+
+            string config = ConfigPath(serverId, game);
+            if (!File.Exists(config))
+            {
+                notes.Add(Path.GetFileName(config) + " has not been written yet. Start the server once.");
+            }
+
+            var data = new ServerConfig(serverId);
+            int gamePort = Dedicated.Number(data.ServerPort, 2302);
+            int stored = Dedicated.Number(data.ServerQueryPort, 0);
+            int query = ResolveQuery(gamePort, stored);
+            if (stored != query)
+            {
+                notes.Add("Query port " + stored.ToString(CultureInfo.InvariantCulture) + " sits on the game ports. The next start writes " + query.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            if (File.Exists(config))
+            {
+                string written = ReadValue(config, QueryKey(game));
+                int cfgQuery;
+                if (int.TryParse(written, out cfgQuery) && cfgQuery != query && InsideGame(cfgQuery, gamePort))
+                {
+                    notes.Add("The config still has query " + cfgQuery.ToString(CultureInfo.InvariantCulture) + ". The next start writes " + query.ToString(CultureInfo.InvariantCulture) + ".");
+                }
+
+                string signatures = ReadValue(config, "verifySignatures");
+                if (!string.IsNullOrWhiteSpace(signatures) && signatures != "2")
+                {
+                    notes.Add("verifySignatures is " + signatures + ". 2 refuses a mod that has no signature key.");
+                }
+
+                string mission = ReadValue(config, "template");
+                if (!string.IsNullOrWhiteSpace(mission))
+                {
+                    string folder = Path.Combine(root, "MPMissions", mission);
+                    if (!Directory.Exists(folder) && !File.Exists(folder + ".pbo"))
+                    {
+                        notes.Add("Mission " + mission + " was not found in MPMissions.");
+                    }
+                }
+            }
+
+            string keys = Path.Combine(root, "Keys");
+            if (!Directory.Exists(keys) || Directory.GetFiles(keys, "*.bikey").Length == 0)
+            {
+                notes.Add("No signature key is in Keys. Players cannot join while signature checks are on.");
+            }
+
+            if (!File.Exists(HivePath(serverId, game)))
+            {
+                notes.Add("The hive login file has not been written yet.");
+            }
+
+            if (!File.Exists(BattlEyePath(serverId, game)))
+            {
+                notes.Add("BattlEye RCon is written the next time the server starts.");
+            }
+
+            NoteOverlaps(notes, serverId, gamePort, query);
+            if (notes.Count == 0)
+            {
+                notes.Add("Nothing looks wrong.");
+            }
+
+            return notes;
+        }
+
+        public static string LatestLog(string serverId, string game)
+        {
+            string profile = Profile(serverId, game);
+            string file = NewestRpt(profile);
+            if (file == null)
+            {
+                return "No .rpt log was found in the profile folder yet. Start the server once.";
+            }
+
+            return file + Environment.NewLine + Environment.NewLine + Tail(file, 12000);
+        }
+
+        private static void NoteOverlaps(List<string> notes, string serverId, int gamePort, int query)
+        {
+            string servers = Path.Combine(MainWindow.WGSM_PATH, "servers");
+            if (!Directory.Exists(servers))
+            {
+                return;
+            }
+
+            foreach (string dir in Directory.GetDirectories(servers))
+            {
+                string id = Path.GetFileName(dir);
+                if (id == serverId || !File.Exists(Path.Combine(dir, "configs", "WindowsGSM.cfg")))
+                {
+                    continue;
+                }
+
+                var other = new ServerConfig(id);
+                int otherGame = Dedicated.Number(other.ServerPort, 0);
+                int otherQuery = Dedicated.Number(other.ServerQueryPort, 0);
+                if (otherGame == gamePort || otherQuery == query || otherGame == query || otherQuery == gamePort)
+                {
+                    notes.Add(other.ServerName + " already uses port " + other.ServerPort + " or query " + other.ServerQueryPort + ".");
+                }
+            }
+        }
+
+        private static string NewestRpt(string profile)
+        {
+            if (!Directory.Exists(profile))
+            {
+                return null;
+            }
+
+            string best = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (string file in Directory.GetFiles(profile, "*.rpt", SearchOption.AllDirectories))
+            {
+                DateTime written = File.GetLastWriteTimeUtc(file);
+                if (best == null || written > bestTime)
+                {
+                    best = file;
+                    bestTime = written;
+                }
+            }
+
+            return best;
+        }
+
+        private static string Tail(string path, int maxChars)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                long start = stream.Length > maxChars ? stream.Length - maxChars : 0;
+                stream.Seek(start, SeekOrigin.Begin);
+                var buffer = new byte[stream.Length - start];
+                int count = stream.Read(buffer, 0, buffer.Length);
+                string text = Encoding.UTF8.GetString(buffer, 0, count);
+                int line = text.IndexOf('\n');
+                if (start > 0 && line >= 0 && line < text.Length - 1)
+                {
+                    text = text.Substring(line + 1);
+                }
+
+                return text;
+            }
+        }
+
+        private static void SetLine(List<string> lines, string key, string rendered)
+        {
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string found = KeyOf(lines[i]);
+                if (found != null && found.Equals(key, StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = rendered;
+                    return;
+                }
+            }
+
+            int at = lines.Count;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (lines[i].TrimStart().StartsWith("class ", StringComparison.OrdinalIgnoreCase))
+                {
+                    at = i;
+                    break;
+                }
+            }
+
+            lines.Insert(at, rendered);
+        }
+
+        private static string KeyOf(string line)
+        {
+            if (line == null)
+            {
+                return null;
+            }
+
+            string trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith(";", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            int eq = trimmed.IndexOf('=');
+            if (eq <= 0)
+            {
+                return null;
+            }
+
+            return trimmed.Substring(0, eq).Trim();
+        }
+    }
+}

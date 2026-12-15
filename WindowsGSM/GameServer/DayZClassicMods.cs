@@ -22,6 +22,11 @@ namespace WindowsGSM.GameServer
     {
         private const string CatalogUrl = "https://app.dayzlauncher.com/api";
         private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
+        private static readonly HashSet<string> Maps = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "DayZLingor", "lingor", "DayzOrigins1795", "DayzOrigins179", "OriginsMod", "DayzOverwatch",
+            "DayZ_Sahrani", "smd_sahrani_a2_1.5.0", "Taviana", "Namalsk", "DayZEpochPanthera", "jade", "mana"
+        };
 
         internal sealed class Loaded
         {
@@ -29,39 +34,140 @@ namespace WindowsGSM.GameServer
             public readonly List<string> Folders = new List<string>();
         }
 
+        internal sealed class LauncherPack
+        {
+            public string Name;
+            public string Version;
+            public string Folder;
+            public long Bytes;
+            public bool HasKey;
+            public bool Map;
+            public string Line;
+        }
+
+        internal static string ListPath(string serverId, bool epoch)
+        {
+            return ServerPath.GetServersConfigs(serverId, epoch ? "epoch-mods.txt" : "dayzmod-mods.txt");
+        }
+
         internal static void EnsureList(string serverId)
         {
-            string path = ServerPath.GetServersConfigs(serverId, "dayzmod-mods.txt");
-            if (File.Exists(path))
+            EnsureFile(ListPath(serverId, false));
+        }
+
+        internal static bool AllowUnsigned(string path)
+        {
+            if (!File.Exists(path))
             {
-                return;
+                return false;
             }
 
+            foreach (string raw in File.ReadAllLines(path))
+            {
+                if (raw.Trim().Equals("# allow-unsigned=1", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        internal static void WriteSelection(string path, IList<string> enabled, bool allowUnsigned)
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var text = new StringBuilder();
-            text.AppendLine("# One DayZ Launcher mod name per line.");
-            text.AppendLine("# When two packs share a name, add the version: DayZ Origins 1.7.9.5");
-            text.AppendLine("#");
-            text.AppendLine("# Namalsk");
-            text.AppendLine("# Lingor");
-            text.AppendLine("# DayZ Lingor");
-            text.AppendLine("# DayZ Overwatch");
-            text.AppendLine("# Origins Mod");
-            text.AppendLine("# DayZ Origins 1.7.9.5");
-            text.AppendLine("# DayZ Taviana");
-            text.AppendLine("# DayZ Sahrani");
-            text.AppendLine("# Sahrani");
-            text.AppendLine("# Panthera");
-            text.AppendLine("# Jade Groove");
-            text.AppendLine("# Mana");
+            text.AppendLine("# Checked packs from DayZ Mod Tools or DayZ Epoch Tools.");
+            text.AppendLine("# A shared name includes the version. The mission stays Chernarus until that map's mission is in MPMissions.");
+            if (allowUnsigned)
+            {
+                text.AppendLine("# allow-unsigned=1");
+            }
+
+            if (enabled != null)
+            {
+                foreach (string line in enabled)
+                {
+                    if (!string.IsNullOrWhiteSpace(line))
+                    {
+                        text.AppendLine(line.Trim());
+                    }
+                }
+            }
+
             File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
+        }
+
+        internal static async Task<List<LauncherPack>> CatalogAsync()
+        {
+            var rows = new List<LauncherPack>();
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            Catalog catalog = await LoadCatalog();
+            if (catalog == null || catalog.mods == null)
+            {
+                return rows;
+            }
+
+            foreach (CatalogMod mod in catalog.mods)
+            {
+                if (mod == null || string.IsNullOrWhiteSpace(mod.name) || string.IsNullOrWhiteSpace(mod.folder))
+                {
+                    continue;
+                }
+
+                if (string.Equals(mod.name, "DayZ", StringComparison.OrdinalIgnoreCase) || string.Equals(mod.name, "DayZ Epoch", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                long bytes = 0;
+                bool key = false;
+                if (mod.files != null)
+                {
+                    foreach (CatalogFile file in mod.files)
+                    {
+                        if (file == null)
+                        {
+                            continue;
+                        }
+
+                        if (file.size > 0)
+                        {
+                            bytes += file.size;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(file.file) && file.file.EndsWith(".bikey", StringComparison.OrdinalIgnoreCase))
+                        {
+                            key = true;
+                        }
+                    }
+                }
+
+                rows.Add(new LauncherPack
+                {
+                    Name = mod.name,
+                    Version = mod.version ?? string.Empty,
+                    Folder = mod.folder,
+                    Bytes = bytes,
+                    HasKey = key,
+                    Map = Maps.Contains(mod.folder),
+                    Line = mod.name + " " + (mod.version ?? string.Empty)
+                });
+            }
+
+            return rows;
         }
 
         internal static async Task<Loaded> Apply(string serverId, string root)
         {
+            return await Apply(serverId, root, ListPath(serverId, false));
+        }
+
+        internal static async Task<Loaded> Apply(string serverId, string root, string listPath)
+        {
             var loaded = new Loaded();
-            EnsureList(serverId);
-            List<string> wanted = ReadList(ServerPath.GetServersConfigs(serverId, "dayzmod-mods.txt"));
+            EnsureFile(listPath);
+            List<string> wanted = ReadList(listPath);
             if (wanted.Count == 0)
             {
                 return loaded;
@@ -72,7 +178,7 @@ namespace WindowsGSM.GameServer
             {
                 await Gate.WaitAsync();
                 locked = true;
-                await ApplyCore(serverId, root, wanted, loaded);
+                await ApplyCore(serverId, root, wanted, loaded, AllowUnsigned(listPath));
             }
             catch (Exception ex)
             {
@@ -89,13 +195,13 @@ namespace WindowsGSM.GameServer
             return loaded;
         }
 
-        private static async Task ApplyCore(string serverId, string root, List<string> wanted, Loaded loaded)
+        private static async Task ApplyCore(string serverId, string root, List<string> wanted, Loaded loaded, bool allowUnsigned)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             Catalog catalog = await LoadCatalog();
             if (catalog == null || catalog.mods == null || catalog.mods.Count == 0)
             {
-                loaded.Notice = "The DayZ Launcher mod list could not be reached. configs\\dayzmod-mods.txt was left as it is.";
+                loaded.Notice = "The DayZ Launcher mod list could not be reached. The saved mod list was left as it is.";
                 return;
             }
 
@@ -145,7 +251,7 @@ namespace WindowsGSM.GameServer
 
                 string modRoot = Path.Combine(root, folder);
                 int keys = CopyKeys(root, modRoot);
-                if (keys == 0)
+                if (keys == 0 && !allowUnsigned)
                 {
                     notes.Add(mod.name + " was downloaded, and it was left out of the mod line because the pack has no signature key.");
                     continue;
@@ -153,6 +259,10 @@ namespace WindowsGSM.GameServer
 
                 loaded.Folders.Add(folder);
                 names.Add(mod.name + " " + mod.version);
+                if (keys == 0)
+                {
+                    notes.Add(mod.name + " has no signature key, so signature checks are off for players to join with it.");
+                }
             }
 
             var sentence = new StringBuilder();
@@ -173,7 +283,7 @@ namespace WindowsGSM.GameServer
 
             if (sentence.Length > 0)
             {
-                sentence.Append(" Names come from configs\\dayzmod-mods.txt.");
+                sentence.Append(" Names come from the mod list in configs.");
             }
 
             loaded.Notice = sentence.ToString().Trim();
@@ -269,6 +379,21 @@ namespace WindowsGSM.GameServer
             }
 
             return null;
+        }
+
+        private static void EnsureFile(string path)
+        {
+            if (File.Exists(path))
+            {
+                return;
+            }
+
+            WriteSelection(path, null, false);
+        }
+
+        internal static List<string> ReadEnabled(string path)
+        {
+            return ReadList(path);
         }
 
         private static List<string> ReadList(string path)
