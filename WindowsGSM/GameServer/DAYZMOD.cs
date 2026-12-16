@@ -60,12 +60,11 @@ namespace WindowsGSM.GameServer
             WriteHiveTemplate(ServerPath.GetServersConfigs(_serverData.ServerID, "dayzmod-hive.txt"));
             DayZClassicMods.EnsureList(_serverData.ServerID);
             string config = OutsideFile(_serverData.ServerID, "server.cfg");
-            if (!File.Exists(config))
-            {
-                int port = Dedicated.Number(_serverData.ServerPort, 2302);
-                int query = ClassicServer.ApplyQuery(_serverData, port);
-                File.WriteAllText(config, StockConfig(_serverData.ServerName, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath), FindMission(root)), new UTF8Encoding(false));
-            }
+            int port = Dedicated.Number(_serverData.ServerPort, 2302);
+            int query = ClassicServer.ApplyQuery(_serverData, port);
+            // An unquoted mission name makes Arma stop with "'.': ';' encountered instead of '='".
+            // Rewriting each start repairs a file that was already on disk.
+            File.WriteAllText(config, StockConfig(config, _serverData.ServerName, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath), FindMission(root)), new UTF8Encoding(false));
 
             ClassicServer.WriteBasic(OutsideFile(_serverData.ServerID, "basic.cfg"));
 
@@ -102,7 +101,7 @@ namespace WindowsGSM.GameServer
             if (!File.Exists(config))
             {
                 string admin = Dedicated.ReadSecret(ServerPath.GetServersConfigs(_serverData.ServerID, "dayzmod-admin.txt"));
-                File.WriteAllText(config, StockConfig(name, slots, port, query, admin, FindMission(root)), new UTF8Encoding(false));
+                File.WriteAllText(config, StockConfig(config, name, slots, port, query, admin, FindMission(root)), new UTF8Encoding(false));
             }
 
             ClassicServer.WriteBasic(basic);
@@ -327,41 +326,124 @@ namespace WindowsGSM.GameServer
             File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
         }
 
-        private static string StockConfig(string hostname, int slots, int port, int query, string admin, string mission)
+        private static string StockConfig(string existing, string hostname, int slots, int port, int query, string admin, string mission)
         {
-            if (string.IsNullOrWhiteSpace(hostname))
+            hostname = Clean(hostname);
+            if (hostname.Length == 0)
             {
                 hostname = "DayZ Mod";
             }
 
-            hostname = hostname.Replace("\"", string.Empty);
-            if (string.IsNullOrWhiteSpace(admin))
+            string password = Clean(ClassicServer.ReadValue(existing, "password"));
+            string savedAdmin = Clean(ClassicServer.ReadValue(existing, "passwordAdmin"));
+            if (savedAdmin.Length > 0)
+            {
+                admin = savedAdmin;
+            }
+
+            admin = Clean(admin);
+            if (admin.Length == 0)
             {
                 admin = "changeme";
             }
 
+            string savedMission = Clean(ClassicServer.ReadValue(existing, "template"));
+            if (savedMission.Length > 0)
+            {
+                mission = savedMission;
+            }
+
+            mission = ClassToken(mission);
+            if (mission.Length == 0)
+            {
+                mission = "dayz.chernarus";
+            }
+
+            string difficulty = ClassToken(ClassicServer.ReadValue(existing, "difficulty"));
             var text = new StringBuilder();
-            text.Append("hostname = \"").Append(hostname).AppendLine("\";");
-            text.AppendLine("password = \"\";");
-            text.Append("passwordAdmin = \"").Append(admin.Replace("\"", string.Empty)).AppendLine("\";");
-            text.Append("maxPlayers = ").Append(slots.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.Append("steamPort = ").Append((port + 2).ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.Append("steamQueryPort = ").Append(query.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
-            text.AppendLine("verifySignatures = 2;");
-            text.AppendLine("BattlEye = 1;");
-            text.AppendLine("disableVoN = 0;");
-            text.AppendLine("vonCodecQuality = 10;");
-            text.AppendLine("persistent = 1;");
-            text.AppendLine("motd[] = {\"DayZ Mod\"};");
-            text.AppendLine("motdInterval = 0;");
+            Quote(text, "hostname", hostname);
+            Quote(text, "password", password);
+            Quote(text, "passwordAdmin", admin);
+            Number(text, "maxPlayers", slots);
+            Number(text, "steamPort", port + 2);
+            Number(text, "steamQueryPort", query);
+            Number(text, "verifySignatures", ReadInt(existing, "verifySignatures", 2));
+            Number(text, "BattlEye", ReadInt(existing, "BattlEye", 1));
+            Number(text, "disableVoN", ReadInt(existing, "disableVoN", 0));
+            Number(text, "vonCodecQuality", ReadInt(existing, "vonCodecQuality", 10));
+            Number(text, "persistent", ReadInt(existing, "persistent", 1));
+            text.AppendLine(Motd(existing));
+            Number(text, "motdInterval", ReadInt(existing, "motdInterval", 0));
+            int build = ReadInt(existing, "requiredBuild", -1);
+            if (build >= 0)
+            {
+                Number(text, "requiredBuild", build);
+            }
+
             text.AppendLine("class Missions");
             text.AppendLine("{");
             text.AppendLine("    class DayZ");
             text.AppendLine("    {");
             text.Append("        template = \"").Append(mission).AppendLine("\";");
+            if (difficulty.Length > 0)
+            {
+                text.Append("        difficulty = \"").Append(difficulty).AppendLine("\";");
+            }
+
             text.AppendLine("    };");
             text.AppendLine("};");
             return text.ToString();
+        }
+
+        private static string Motd(string path)
+        {
+            var parts = new List<string>();
+            foreach (string raw in (ClassicServer.ReadMotd(path) ?? string.Empty).Replace("\r", string.Empty).Split('\n'))
+            {
+                string line = Clean(raw);
+                if (line.Length > 0)
+                {
+                    parts.Add("\"" + line + "\"");
+                }
+            }
+
+            if (parts.Count == 0)
+            {
+                parts.Add("\"DayZ Mod\"");
+            }
+
+            return "motd[] = {" + string.Join(",", parts.ToArray()) + "};";
+        }
+
+        private static int ReadInt(string path, string key, int fallback)
+        {
+            int value;
+            if (!int.TryParse(ClassicServer.ReadValue(path, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                return fallback;
+            }
+
+            return value;
+        }
+
+        private static string Clean(string value)
+        {
+            return (value ?? string.Empty).Replace("\"", string.Empty).Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
+        }
+
+        private static string ClassToken(string value)
+        {
+            return (value ?? string.Empty).Replace("{", string.Empty).Replace("}", string.Empty).Replace(";", string.Empty).Trim();
+        }
+
+        private static void Quote(StringBuilder text, string key, string value)
+        {
+            text.Append(key).Append(" = \"").Append(value ?? string.Empty).AppendLine("\";");
+        }
+
+        private static void Number(StringBuilder text, string key, int value)
+        {
+            text.Append(key).Append(" = ").Append(value.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
         }
 
         private static void SyncConfig(string path, string hostname, int slots, int port, int query)

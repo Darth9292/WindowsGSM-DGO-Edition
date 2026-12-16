@@ -358,7 +358,7 @@ namespace WindowsGSM.GameServer
 
             if (changed)
             {
-                File.WriteAllLines(config, lines);
+                File.WriteAllLines(config, lines, new UTF8Encoding(false));
             }
 
             return TemplateName(config) ?? mission;
