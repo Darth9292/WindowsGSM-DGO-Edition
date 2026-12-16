@@ -132,6 +132,7 @@ namespace WindowsGSM.Functions
         {
             public string Name;
             public string Text;
+            public string Folder;
         }
 
         private static List<LogFileEntry> ServerReports()
@@ -163,7 +164,8 @@ namespace WindowsGSM.Functions
                 ranked.Add(new KeyValuePair<DateTime, LogFileEntry>(File.GetLastWriteTimeUtc(file), new LogFileEntry
                 {
                     Name = "servers/" + SafeName(id) + "/" + relative.Replace('\\', '/'),
-                    Text = text
+                    Text = text,
+                    Folder = Path.GetDirectoryName(file)
                 }));
             }
 
@@ -172,9 +174,82 @@ namespace WindowsGSM.Functions
             for (int i = 0; i < take; i++)
             {
                 found.Add(ranked[i].Value);
+                found.AddRange(ConsoleLogs(ranked[i].Value.Folder));
             }
 
             return found;
+        }
+
+        private static List<LogFileEntry> ConsoleLogs(string folder)
+        {
+            var found = new List<LogFileEntry>();
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+            {
+                return found;
+            }
+
+            var paths = new List<string>();
+            AddLog(paths, Path.Combine(folder, "server_log.txt"));
+            AddLog(paths, Path.Combine(folder, "server_console.log"));
+            string users = Path.Combine(folder, "Users");
+            if (Directory.Exists(users))
+            {
+                try
+                {
+                    foreach (string user in Directory.GetDirectories(users))
+                    {
+                        AddLog(paths, Path.Combine(user, "server_log.txt"));
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            string battleye = Path.Combine(folder, "BattlEye");
+            if (Directory.Exists(battleye))
+            {
+                try
+                {
+                    paths.AddRange(Directory.GetFiles(battleye, "*.log"));
+                }
+                catch
+                {
+                }
+            }
+
+            string servers = Path.Combine(MainWindow.WGSM_PATH, ServerPath.FolderName.Servers);
+            foreach (string path in paths)
+            {
+                string text = Redact(ReadTail(path, MaxLogChars));
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    continue;
+                }
+
+                string name = Path.GetFileName(path);
+                if (path.StartsWith(servers, StringComparison.OrdinalIgnoreCase))
+                {
+                    name = path.Substring(servers.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Replace('\\', '/');
+                }
+
+                found.Add(new LogFileEntry
+                {
+                    Name = "servers/" + name,
+                    Text = text,
+                    Folder = folder
+                });
+            }
+
+            return found;
+        }
+
+        private static void AddLog(List<string> paths, string path)
+        {
+            if (File.Exists(path))
+            {
+                paths.Add(path);
+            }
         }
 
         private static string SafeName(string name)

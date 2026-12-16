@@ -115,6 +115,7 @@ namespace WindowsGSM.GameServer
             string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
             string profileNote = ClassicServer.EnsureProfile(setup.Profiles, "server");
             string runtime = ClassicServer.PrepareRuntime(root);
+            string battleye = ClassicServer.PlaceBattlEye(root, setup.BattlEye);
             args.Append(" -malloc=system");
             if (ClassicServer.HasPbo(root, "chernarus.pbo"))
             {
@@ -154,6 +155,11 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(runtime))
             {
                 Notice += " " + runtime;
+            }
+
+            if (!string.IsNullOrWhiteSpace(battleye))
+            {
+                Notice += " " + battleye;
             }
 
             try

@@ -136,6 +136,7 @@ namespace WindowsGSM.GameServer
             args.Append(" -name=dayzmod");
             args.Append(" \"-BEpath=").Append(Path.Combine(profile, "BattlEye")).Append('"');
             string runtime = ClassicServer.PrepareRuntime(root);
+            string battleye = ClassicServer.PlaceBattlEye(root, Path.Combine(profile, "BattlEye"));
             bool emptyWorld = ClassicServer.HasPbo(root, "empty.pbo");
             args.Append(" -malloc=system");
             if (emptyWorld)
@@ -182,6 +183,11 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(runtime))
             {
                 Notice += " " + runtime;
+            }
+
+            if (!string.IsNullOrWhiteSpace(battleye))
+            {
+                Notice += " " + battleye;
             }
 
             if (!emptyWorld)

@@ -640,11 +640,6 @@ namespace WindowsGSM.Functions.DayZClassic
                 notes.Add("chernarus.pbo is " + size.ToString(CultureInfo.InvariantCulture) + " bytes.");
             }
 
-            if (FindFile(root, "BEServer.dll") == null)
-            {
-                notes.Add("BEServer.dll was not found next to arma2oaserver.exe.");
-            }
-
             string display = DirectDisplay.Ensure(root);
             if (!string.IsNullOrWhiteSpace(display))
             {
@@ -652,6 +647,101 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             return notes.Count == 0 ? null : string.Join(" ", notes.ToArray());
+        }
+
+        /// <summary>
+        /// arma2oaserver.exe does not start BattlEye unless BEServer.dll is in Expansion\BattlEye.
+        /// -BEpath is only the config folder. The game also copies the DLL there when it starts.
+        /// </summary>
+        public static string PlaceBattlEye(string root, string bePath)
+        {
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                return null;
+            }
+
+            string source = BattlEyeDll(root);
+            if (source == null)
+            {
+                return "BEServer.dll was not found in the server folder. Arma 2 OA keeps it in Expansion\\BattlEye, and without that file BattlEye never opens RCon.";
+            }
+
+            var notes = new List<string>();
+            notes.Add("BEServer.dll is " + source + ".");
+            string expansion = Directory.Exists(Path.Combine(root, "expansion")) && !Directory.Exists(Path.Combine(root, "Expansion"))
+                ? Path.Combine(root, "expansion", "BattlEye")
+                : Path.Combine(root, "Expansion", "BattlEye");
+            if (Directory.Exists(Path.GetDirectoryName(expansion)))
+            {
+                string copied = CopyBattlEyeDll(source, Path.Combine(expansion, "BEServer.dll"));
+                if (copied != null)
+                {
+                    notes.Add(copied);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(bePath))
+            {
+                string placed = CopyBattlEyeDll(source, Path.Combine(bePath, "BEServer.dll"));
+                if (placed != null)
+                {
+                    notes.Add(placed);
+                }
+            }
+
+            return string.Join(" ", notes.ToArray());
+        }
+
+        private static string BattlEyeDll(string root)
+        {
+            string[] preferred = new string[]
+            {
+                Path.Combine(root, "Expansion", "BattlEye", "BEServer.dll"),
+                Path.Combine(root, "expansion", "BattlEye", "BEServer.dll"),
+                Path.Combine(root, "BattlEye", "BEServer.dll"),
+                Path.Combine(root, "BEServer.dll")
+            };
+            foreach (string path in preferred)
+            {
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+
+            return FindNamed(root, "BEServer.dll");
+        }
+
+        private static string CopyBattlEyeDll(string source, string destination)
+        {
+            try
+            {
+                if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                if (File.Exists(destination))
+                {
+                    return null;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                File.Copy(source, destination, false);
+                try
+                {
+                    File.Delete(destination + ":Zone.Identifier");
+                }
+                catch
+                {
+                }
+
+                return "Copied BEServer.dll to " + destination + ".";
+            }
+            catch
+            {
+                return "Could not copy BEServer.dll to " + destination + ".";
+            }
         }
 
         /// <summary>

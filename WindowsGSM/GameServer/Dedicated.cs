@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
@@ -123,7 +124,7 @@ namespace WindowsGSM.GameServer
 
             if (mirrorLog)
             {
-                WatchWindows(serverId, process);
+                WatchWindows(serverId, process, arguments, workingDirectory);
             }
 
             return process;
@@ -131,9 +132,9 @@ namespace WindowsGSM.GameServer
 
         /// <summary>
         /// A missing-file box or a crash box keeps arma2oaserver.exe alive and writes nothing to the report.
-        /// The window title is the only place that text appears.
+        /// Dedicated host created is a console line. logFile writes it to server_log.txt. The .rpt stays on Connected to Steam servers until a player joins.
         /// </summary>
-        private static void WatchWindows(string serverId, Process process)
+        private static void WatchWindows(string serverId, Process process, string arguments, string workingDirectory)
         {
             Task.Run(() =>
             {
@@ -162,9 +163,195 @@ namespace WindowsGSM.GameServer
                         note += " Console: " + console;
                     }
 
+                    string log = ReadServerLog(arguments, workingDirectory);
+                    if (!string.IsNullOrWhiteSpace(log))
+                    {
+                        note += " " + log;
+                    }
+
+                    string battleye = BattlEyeState(arguments);
+                    if (!string.IsNullOrWhiteSpace(battleye))
+                    {
+                        note += " " + battleye;
+                    }
+
                     MirrorConsole(serverId, note);
                 }
             });
+        }
+
+        private static string ReadServerLog(string arguments, string workingDirectory)
+        {
+            string path = NewestServerLog(arguments, workingDirectory);
+            if (path == null)
+            {
+                return "server_log.txt was not written.";
+            }
+
+            string tail = TailText(path, 900);
+            if (string.IsNullOrWhiteSpace(tail))
+            {
+                return "server_log.txt is empty.";
+            }
+
+            tail = Regex.Replace(tail, @"(?i)(RConPassword\s+)\S+|(\bpasswordAdmin\s*=\s*"")[^""]*|(\b(?:password|passwd)\s*[=:]\s*)\S+", "$1$2$3");
+            tail = tail.Replace("\r", " ").Replace("\n", " | ");
+            if (tail.Length > 700)
+            {
+                tail = tail.Substring(tail.Length - 700, 700);
+            }
+
+            return "server_log: " + tail;
+        }
+
+        private static string NewestServerLog(string arguments, string workingDirectory)
+        {
+            var dirs = new List<string>();
+            if (!string.IsNullOrWhiteSpace(workingDirectory))
+            {
+                dirs.Add(workingDirectory);
+            }
+
+            string profiles = ArgumentValue(arguments, "profiles");
+            if (!string.IsNullOrWhiteSpace(profiles))
+            {
+                dirs.Add(profiles);
+                string users = Path.Combine(profiles, "Users");
+                if (Directory.Exists(users))
+                {
+                    try
+                    {
+                        dirs.AddRange(Directory.GetDirectories(users));
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            string best = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (string dir in dirs)
+            {
+                if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+                {
+                    continue;
+                }
+
+                foreach (string name in new string[] { "server_log.txt", "server_console.log" })
+                {
+                    string path = Path.Combine(dir, name);
+                    if (!File.Exists(path))
+                    {
+                        continue;
+                    }
+
+                    DateTime written;
+                    try
+                    {
+                        written = File.GetLastWriteTimeUtc(path);
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+
+                    if (best == null || written > bestTime)
+                    {
+                        best = path;
+                        bestTime = written;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        private static string BattlEyeState(string arguments)
+        {
+            var dirs = new List<string>();
+            string bePath = ArgumentValue(arguments, "BEpath");
+            string profiles = ArgumentValue(arguments, "profiles");
+            if (!string.IsNullOrWhiteSpace(bePath))
+            {
+                dirs.Add(bePath);
+            }
+
+            if (!string.IsNullOrWhiteSpace(profiles))
+            {
+                dirs.Add(Path.Combine(profiles, "BattlEye"));
+            }
+
+            bool cfg = false;
+            foreach (string dir in dirs)
+            {
+                if (!Directory.Exists(dir))
+                {
+                    continue;
+                }
+
+                if (File.Exists(Path.Combine(dir, "BEServer.cfg")))
+                {
+                    cfg = true;
+                }
+
+                try
+                {
+                    if (Directory.GetFiles(dir, "BEServer_active_*.cfg").Length > 0 && !File.Exists(Path.Combine(dir, "BEServer.cfg")))
+                    {
+                        return "BattlEye loaded BEServer.cfg.";
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            if (cfg)
+            {
+                return "BattlEye has not loaded BEServer.cfg.";
+            }
+
+            return "BattlEye folder has no BEServer.cfg.";
+        }
+
+        private static string ArgumentValue(string arguments, string name)
+        {
+            if (string.IsNullOrEmpty(arguments) || string.IsNullOrEmpty(name))
+            {
+                return null;
+            }
+
+            Match match = Regex.Match(arguments, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "=(?:\"([^\"]*)\"|(\\S+))");
+            if (!match.Success)
+            {
+                return null;
+            }
+
+            return match.Groups[1].Length > 0 ? match.Groups[1].Value : match.Groups[2].Value;
+        }
+
+        private static string TailText(string path, int maxChars)
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    if (stream.Length > maxChars)
+                    {
+                        stream.Seek(-maxChars, SeekOrigin.End);
+                    }
+
+                    using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                    {
+                        return reader.ReadToEnd();
+                    }
+                }
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static string DescribeWindows(Process process)
@@ -191,7 +378,9 @@ namespace WindowsGSM.GameServer
                 GetWindowThreadProcessId(hWnd, out windowPid);
                 string title = WindowText(hWnd);
                 bool ours = windowPid == pid;
-                bool arma = title.IndexOf("arma", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool arma = title.IndexOf("arma", StringComparison.OrdinalIgnoreCase) >= 0
+                    || title.IndexOf("battleye", StringComparison.OrdinalIgnoreCase) >= 0
+                    || title.IndexOf("battleeye", StringComparison.OrdinalIgnoreCase) >= 0;
                 if (!ours && !arma)
                 {
                     return true;
