@@ -1,0 +1,4 @@
+WindowsGSM DGO Edition bug report
+Version: v1.24.34
+Game: Arma 2: DayZ Epoch, dgoclassictest
+Passwords were removed.

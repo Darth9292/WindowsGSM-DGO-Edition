@@ -115,11 +115,10 @@ namespace WindowsGSM.GameServer
             string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
             string profileNote = ClassicServer.EnsureProfile(setup.Profiles, "server");
             string runtime = ClassicServer.PrepareRuntime(root);
-            bool emptyWorld = ClassicServer.HasPbo(root, "empty.pbo");
             args.Append(" -malloc=system");
-            if (emptyWorld)
+            if (ClassicServer.HasPbo(root, "chernarus.pbo"))
             {
-                args.Append(" -world=empty");
+                args.Append(" -world=Chernarus");
             }
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
@@ -155,11 +154,6 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(runtime))
             {
                 Notice += " " + runtime;
-            }
-
-            if (!emptyWorld)
-            {
-                Notice += " empty.pbo was not found, so the server starts without -world=empty.";
             }
 
             try

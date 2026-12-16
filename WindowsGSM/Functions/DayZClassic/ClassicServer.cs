@@ -696,23 +696,45 @@ namespace WindowsGSM.Functions.DayZClassic
 
             string dir = Path.Combine(profiles, "Users", name);
             Directory.CreateDirectory(dir);
+            bool cleared = false;
             try
             {
-                foreach (string existing in Directory.GetFiles(dir, "*.Arma2OAProfile"))
+                foreach (string vars in Directory.GetFiles(dir, "*.vars.Arma2OAProfile"))
                 {
-                    if (!string.IsNullOrEmpty(existing))
-                    {
-                        return null;
-                    }
+                    File.Delete(vars);
+                    cleared = true;
                 }
             }
             catch
             {
-                return null;
             }
 
-            File.WriteAllText(Path.Combine(dir, name + ".Arma2OAProfile"), ProfileText(), new UTF8Encoding(false));
-            return "Wrote a veteran " + name + ".Arma2OAProfile so the server can use the difficulty in the config.";
+            string path = Path.Combine(dir, name + ".Arma2OAProfile");
+            bool veteran = false;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    veteran = File.ReadAllText(path).IndexOf("class veteran", StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+            }
+            catch
+            {
+                veteran = false;
+            }
+
+            if (!veteran)
+            {
+                File.WriteAllText(path, ProfileText(), new UTF8Encoding(false));
+                return "Replaced the " + name + " profile with veteran difficulty. A half-written profile from the first start was keeping the world from loading.";
+            }
+
+            if (cleared)
+            {
+                return "Cleared the saved Arma window state for " + name + ".";
+            }
+
+            return null;
         }
 
         private static string AddonNote(string root)

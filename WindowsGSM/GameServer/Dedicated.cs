@@ -154,7 +154,14 @@ namespace WindowsGSM.GameServer
                     }
 
                     string seen = DescribeWindows(process);
-                    MirrorConsole(serverId, string.IsNullOrWhiteSpace(seen) ? "No Arma window is open." : "Window: " + seen);
+                    string console = ReadConsoleText(process);
+                    string note = string.IsNullOrWhiteSpace(seen) ? "No Arma window is open." : "Window: " + seen;
+                    if (!string.IsNullOrWhiteSpace(console))
+                    {
+                        note += " Console: " + console;
+                    }
+
+                    MirrorConsole(serverId, note);
                 }
             });
         }
@@ -236,6 +243,86 @@ namespace WindowsGSM.GameServer
 
             return text;
         }
+
+        private static string ReadConsoleText(Process process)
+        {
+            lock (ConsoleLock)
+            {
+                bool attached = false;
+                try
+                {
+                    FreeConsole();
+                    attached = AttachConsole((uint)process.Id);
+                    if (!attached)
+                    {
+                        return null;
+                    }
+
+                    IntPtr handle = GetStdHandle(-11);
+                    if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+                    {
+                        return null;
+                    }
+
+                    var lines = new List<string>();
+                    var buffer = new char[160];
+                    for (short row = 0; row < 24; row++)
+                    {
+                        uint read;
+                        var coord = new ConsoleCoord();
+                        coord.X = 0;
+                        coord.Y = row;
+                        if (!ReadConsoleOutputCharacter(handle, buffer, (uint)buffer.Length, coord, out read) || read == 0)
+                        {
+                            break;
+                        }
+
+                        string line = new string(buffer, 0, (int)read).Trim();
+                        if (line.Length > 0)
+                        {
+                            lines.Add(line);
+                        }
+                    }
+
+                    if (lines.Count == 0)
+                    {
+                        return null;
+                    }
+
+                    string text = string.Join(" / ", lines.ToArray());
+                    if (text.Length > 500)
+                    {
+                        text = text.Substring(0, 500);
+                    }
+
+                    return text;
+                }
+                catch
+                {
+                    return null;
+                }
+                finally
+                {
+                    if (attached)
+                    {
+                        FreeConsole();
+                    }
+                }
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ConsoleCoord
+        {
+            public short X;
+            public short Y;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool ReadConsoleOutputCharacter(IntPtr hConsoleOutput, [Out] char[] lpCharacter, uint nLength, ConsoleCoord dwReadCoord, out uint lpNumberOfCharsRead);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GetStdHandle(int nStdHandle);
 
         private static string WindowText(IntPtr hWnd)
         {

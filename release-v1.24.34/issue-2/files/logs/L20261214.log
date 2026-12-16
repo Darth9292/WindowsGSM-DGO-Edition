@@ -1,0 +1,333 @@
+[12/14/2026-08:10:47][#6] Action: Update
+[12/14/2026-08:10:54][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-08:10:59][#6] Server: Updated (27117878)
+[12/14/2026-08:12:51][#6] Action: Backup | Before updating mods
+[12/14/2026-08:19:48][#6] Server: Backuped
+[12/14/2026-08:39:41][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-08:40:47][#6] Action: Update
+[12/14/2026-08:40:53][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-08:41:09][#6] Server: Updated (27117878)
+[12/14/2026-08:41:35][#6] Action: Backup | Before updating mods
+[12/14/2026-08:47:36][#6] Server: Backuped
+[12/14/2026-08:56:38][#6] Action: Update
+[12/14/2026-08:56:44][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-08:56:49][#6] Server: Updated (27117878)
+[12/14/2026-09:11:14][#1] Action: Delete
+[12/14/2026-09:11:17][#1] Server: Deleted server
+[12/14/2026-09:13:51][#1] Install: Success
+[12/14/2026-09:23:15][#1] Action: Start
+[12/14/2026-09:23:18][#1] Server: Started
+[12/14/2026-09:23:18][#1] [RCon] RCon is written in C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64.cfg on port 2306. Restart the server so BattlEye starts listening. This machine is the only one allowed to connect.
+[12/14/2026-10:17:59][#1] Action: Stop
+[12/14/2026-10:17:59][#1] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-10:18:09][#1] Server: Stopped
+[12/14/2026-10:18:09][#1] [NOTICE] Server fail to stop gracefully
+[12/14/2026-10:46:10][#1] Action: Delete
+[12/14/2026-10:46:13][#1] Server: Deleted server
+[12/14/2026-10:51:50][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-10:55:10][#1] Install: Success
+[12/14/2026-10:58:04][#1] Action: Start
+[12/14/2026-10:58:06][#1] Server: Started
+[12/14/2026-10:58:06][#1] [RCon] RCon is written in C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64.cfg on port 2306. Restart the server so BattlEye starts listening. This machine is the only one allowed to connect.
+[12/14/2026-11:02:47][#1] Action: Stop
+[12/14/2026-11:02:47][#1] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-11:02:57][#1] Server: Stopped
+[12/14/2026-11:02:57][#1] [NOTICE] Server fail to stop gracefully
+[12/14/2026-11:21:24][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-11:25:04][#2] Install: Success
+[12/14/2026-11:26:51][#2] Action: Delete
+[12/14/2026-11:26:54][#2] Server: Deleted server
+[12/14/2026-12:24:19][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-12:56:39][#1] Action: Start
+[12/14/2026-12:56:41][#1] Server: Started
+[12/14/2026-12:56:41][#1] [RCon] RCon is written in C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64.cfg on port 2306. Restart the server so BattlEye starts listening. This machine is the only one allowed to connect.
+[12/14/2026-12:58:31][#6] Action: Start
+[12/14/2026-12:58:31][#6] [Check] @BuilderItems has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @BVB Building fortification has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @CF has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @Community-Online-Tools has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @Dabs Framework has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @DayZ Editor Loader has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @DayZ-Expansion-AI has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @DGO_Books has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @DGO_CarLock has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @DGO_M has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @DGO_MVSR has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @DGO_W has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @Ninjins-PvP-PvE-Bundle has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:31][#6] [Check] @Vanilla Upgradeable Storages has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-12:58:33][#6] Server: Started
+[12/14/2026-12:58:33][#6] [RCon] Connecting RCon for DGO-6.
+[12/14/2026-12:58:33][#6] [RCon] An existing connection was forcibly closed by the remote host
+[12/14/2026-12:59:01][#6] [RCon] BattlEye RCon did not answer on port 2806. The server has to be restarted after RConPort and RConPassword [redacted] saved.
+[12/14/2026-12:59:29][#6] [RCon] BattlEye refused the RCon password.
+[12/14/2026-13:03:44][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-13:03:44][#6] [RCon] Connecting RCon for DGO-6.
+[12/14/2026-13:03:44][#1] [RCon] Connecting RCon for DGO-1.
+[12/14/2026-13:03:44][#1] [RCon] BattlEye refused the RCon password.
+[12/14/2026-13:03:44][#6] [RCon] BattlEye refused the RCon password.
+[12/14/2026-13:12:18][#6] Action: Stop
+[12/14/2026-13:12:18][#6] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-13:12:28][#6] Server: Stopped
+[12/14/2026-13:12:28][#6] [NOTICE] Server fail to stop gracefully
+[12/14/2026-13:12:40][#6] Action: Start
+[12/14/2026-13:12:40][#6] [Check] @BuilderItems has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @BVB Building fortification has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @CF has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @Community-Online-Tools has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @Dabs Framework has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @DayZ Editor Loader has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @DayZ-Expansion-AI has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @DGO_Books has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @DGO_CarLock has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @DGO_M has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @DGO_MVSR has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @DGO_W has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @Ninjins-PvP-PvE-Bundle has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:40][#6] [Check] @Vanilla Upgradeable Storages has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:12:42][#6] Server: Started
+[12/14/2026-13:12:42][#6] [RCon] Connecting RCon for DGO-6.
+[12/14/2026-13:12:42][#6] [RCon] An existing connection was forcibly closed by the remote host
+[12/14/2026-13:13:10][#6] [RCon] BattlEye RCon did not answer on port 2806. The server has to be restarted after RConPort and RConPassword [redacted] saved.
+[12/14/2026-13:13:28][#6] [RCon] BattlEye refused the RCon password.
+[12/14/2026-13:14:03][#6] Action: Stop
+[12/14/2026-13:14:03][#6] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-13:14:06][#1] Action: Stop
+[12/14/2026-13:14:06][#1] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-13:14:14][#6] Server: Stopped
+[12/14/2026-13:14:14][#6] [NOTICE] Server fail to stop gracefully
+[12/14/2026-13:14:16][#1] Server: Stopped
+[12/14/2026-13:14:16][#1] [NOTICE] Server fail to stop gracefully
+[12/14/2026-13:32:12][#1] Action: Start
+[12/14/2026-13:32:13][#1] Server: Started
+[12/14/2026-13:32:13][#1] [RCon] Connecting RCon for DGO-1.
+[12/14/2026-13:32:13][#1] [RCon] An existing connection was forcibly closed by the remote host
+[12/14/2026-13:32:31][#1] [RCon] BattlEye RCon did not answer on port 2306. The server has to be restarted after RConPort and RConPassword [redacted] saved.
+[12/14/2026-13:32:46][#1] [RCon] BattlEye refused the RCon password.
+[12/14/2026-13:36:37][#6] Action: Start
+[12/14/2026-13:36:37][#6] [Check] @BuilderItems has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @BVB Building fortification has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @CF has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @Community-Online-Tools has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @Dabs Framework has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @DayZ Editor Loader has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @DayZ-Expansion-AI has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @DGO_Books has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @DGO_CarLock has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @DGO_M has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @DGO_MVSR has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @DGO_W has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @Ninjins-PvP-PvE-Bundle has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:37][#6] [Check] @Vanilla Upgradeable Storages has no .bikey inside the mod. Clients with signature checks on will be kicked if this mod signs its files.
+[12/14/2026-13:36:39][#6] Server: Started
+[12/14/2026-13:36:39][#6] [RCon] Connecting RCon for DGO-6.
+[12/14/2026-13:36:39][#6] [RCon] An existing connection was forcibly closed by the remote host
+[12/14/2026-13:37:07][#6] [RCon] BattlEye RCon did not answer on port 2806. The server has to be restarted after RConPort and RConPassword [redacted] saved.
+[12/14/2026-13:37:35][#6] [RCon] BattlEye refused the RCon password.
+[12/14/2026-13:41:49][#6] Action: Stop
+[12/14/2026-13:41:49][#6] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-13:41:59][#6] Server: Stopped
+[12/14/2026-13:41:59][#6] [NOTICE] Server fail to stop gracefully
+[12/14/2026-13:44:01][#6] Action: Start
+[12/14/2026-13:44:03][#6] Server: Started
+[12/14/2026-13:44:03][#6] [RCon] Connecting RCon for DGO-6.
+[12/14/2026-13:44:03][#6] [RCon] An existing connection was forcibly closed by the remote host
+[12/14/2026-13:44:21][#6] [RCon] BattlEye RCon did not answer on port 2806. The server has to be restarted after RConPort and RConPassword [redacted] saved.
+[12/14/2026-13:44:23][#6] Server: Crashed
+[12/14/2026-13:44:33][#1] Server: Crashed
+[12/14/2026-13:57:54][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-14:16:12][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-14:31:48][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-14:50:51][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-15:06:43][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-15:20:47][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-15:37:18][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-15:41:45][#1] Action: Start
+[12/14/2026-15:41:47][#1] Server: Started
+[12/14/2026-15:41:47][#1] [RCon] Connecting RCon for DGO-1.
+[12/14/2026-15:41:47][#1] [RCon] An existing connection was forcibly closed by the remote host
+[12/14/2026-15:42:05][#1] [RCon] BattlEye RCon did not answer on port 2306. The server has to be restarted after RConPort and RConPassword [redacted] saved.
+[12/14/2026-15:42:19][#1] [RCon] BattlEye refused the RCon password.
+[12/14/2026-15:42:55][#6] Action: Start
+[12/14/2026-15:42:57][#6] Server: Started
+[12/14/2026-15:42:57][#6] [RCon] Connecting RCon for DGO-6.
+[12/14/2026-15:42:57][#6] [RCon] An existing connection was forcibly closed by the remote host
+[12/14/2026-15:43:25][#6] [RCon] BattlEye RCon did not answer on port 2806. The server has to be restarted after RConPort and RConPassword [redacted] saved.
+[12/14/2026-15:43:53][#6] [RCon] BattlEye refused the RCon password.
+[12/14/2026-16:53:39][#6] Action: Stop
+[12/14/2026-16:53:39][#6] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-16:53:40][#1] Action: Stop
+[12/14/2026-16:53:40][#1] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-16:53:49][#6] Server: Stopped
+[12/14/2026-16:53:49][#6] [NOTICE] Server fail to stop gracefully
+[12/14/2026-16:53:51][#1] Server: Stopped
+[12/14/2026-16:53:51][#1] [NOTICE] Server fail to stop gracefully
+[12/14/2026-16:54:44][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-16:54:57][#6] Action: Start
+[12/14/2026-16:54:59][#6] Server: Started
+[12/14/2026-16:54:59][#6] [RCon] Waiting for BattlEye RCon. DayZ has to finish starting before it listens.
+[12/14/2026-16:55:19][#6] [RCon] Connecting RCon for DGO-6.
+[12/14/2026-16:55:27][#6] [RCon] BattlEye RCon did not answer on port 2806.
+[12/14/2026-16:55:55][#6] [RCon] BattlEye refused the RCon password in C:\windowsgsm\servers\6\serverfiles\battleye\BEServer_x64.cfg.
+[12/14/2026-16:56:49][#6] Action: Stop
+[12/14/2026-16:56:49][#6] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-16:56:59][#6] Server: Stopped
+[12/14/2026-16:56:59][#6] [NOTICE] Server fail to stop gracefully
+[12/14/2026-17:11:49][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-17:11:55][#1] Action: Start
+[12/14/2026-17:11:56][#1] Server: Started
+[12/14/2026-17:11:56][#1] [RCon] Waiting for BattlEye RCon. DayZ has to finish starting before it listens.
+[12/14/2026-17:12:16][#1] [RCon] Connecting RCon for DGO-1.
+[12/14/2026-17:12:25][#1] [RCon] BattlEye RCon did not answer on port 2305.
+[12/14/2026-17:13:22][#1] Action: Stop
+[12/14/2026-17:13:22][#1] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-17:13:32][#1] Server: Stopped
+[12/14/2026-17:13:32][#1] [NOTICE] Server fail to stop gracefully
+[12/14/2026-17:30:55][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-17:31:03][#1] Action: Start
+[12/14/2026-17:31:05][#1] Server: Started
+[12/14/2026-17:31:05][#1] [RCon] BattlEye is using port 2306 from C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64_active_475d.cfg.
+[12/14/2026-17:31:05][#1] [RCon] Waiting for BattlEye RCon on port 2306. DayZ has to finish starting before it listens.
+[12/14/2026-17:31:15][#1] [RCon] Connecting RCon for DGO-1 on port 2306.
+[12/14/2026-17:31:35][#1] [RCon] Still waiting for BattlEye RCon on port 2306.
+[12/14/2026-17:31:45][#1] [RCon] RCon logged in on 127.0.0.1:2306.
+[12/14/2026-18:13:34][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-18:13:35][#1] [RCon] RCon is written in C:\windowsgsm\servers\1\serverfiles\battleye\BEServer_x64.cfg on port 2306. Restart the server so BattlEye starts listening. This machine is the only one allowed to connect.
+[12/14/2026-18:13:40][#1] Action: Stop
+[12/14/2026-18:13:40][#1] [RCon] RCon is not connected. It connects after the server is online. If BattlEye was just given a port, restart the server once.
+[12/14/2026-18:13:50][#1] Server: Stopped
+[12/14/2026-18:13:50][#1] [NOTICE] Server fail to stop gracefully
+[12/14/2026-18:13:57][#1] Action: Start
+[12/14/2026-18:13:58][#1] Server: Started
+[12/14/2026-18:13:58][#1] [RCon] BattlEye is using port 2306 from C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64_active_475d.cfg.
+[12/14/2026-18:13:58][#1] [RCon] Waiting for BattlEye RCon on port 2306. DayZ has to finish starting before it listens.
+[12/14/2026-18:14:08][#1] [RCon] Connecting RCon for DGO-1 on port 2306.
+[12/14/2026-18:14:29][#1] [RCon] Still waiting for BattlEye RCon on port 2306.
+[12/14/2026-18:14:39][#1] [RCon] RCon logged in on 127.0.0.1:2306.
+[12/14/2026-18:15:35][#6] Action: Start
+[12/14/2026-18:15:36][#6] Server: Started
+[12/14/2026-18:15:36][#6] [RCon] BattlEye is using port 2806 from C:\windowsgsm\servers\6\serverfiles\profiles\BattlEye\BEServer_x64_active_3752.cfg.
+[12/14/2026-18:15:36][#6] [RCon] Waiting for BattlEye RCon on port 2806. DayZ has to finish starting before it listens.
+[12/14/2026-18:15:46][#6] [RCon] Connecting RCon for DGO-6 on port 2806.
+[12/14/2026-18:16:07][#6] [RCon] Still waiting for BattlEye RCon on port 2806.
+[12/14/2026-18:16:22][#6] [RCon] RCon logged in on 127.0.0.1:2806.
+[12/14/2026-18:29:55][#1] Action: Stop
+[12/14/2026-18:29:55][#1] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-18:29:55][#1] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-18:30:00][#1] Server: Stopped
+[12/14/2026-18:30:04][#6] Action: Stop
+[12/14/2026-18:30:05][#6] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-18:30:05][#6] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-18:30:10][#6] Server: Stopped
+[12/14/2026-18:30:21][#1] Action: Start
+[12/14/2026-18:30:22][#1] Server: Started
+[12/14/2026-18:30:22][#1] [RCon] BattlEye is using port 2306 from C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64_active_475d.cfg.
+[12/14/2026-18:30:22][#1] [RCon] Waiting for BattlEye RCon on port 2306. DayZ has to finish starting before it listens.
+[12/14/2026-18:30:32][#1] [RCon] Connecting RCon for DGO-1 on port 2306.
+[12/14/2026-18:30:53][#1] [RCon] Still waiting for BattlEye RCon on port 2306.
+[12/14/2026-18:30:58][#6] Action: Start
+[12/14/2026-18:31:00][#6] Server: Started
+[12/14/2026-18:31:00][#6] [RCon] BattlEye is using port 2806 from C:\windowsgsm\servers\6\serverfiles\profiles\BattlEye\BEServer_x64_active_3752.cfg.
+[12/14/2026-18:31:00][#6] [RCon] Waiting for BattlEye RCon on port 2806. DayZ has to finish starting before it listens.
+[12/14/2026-18:31:03][#1] [RCon] RCon logged in on 127.0.0.1:2306.
+[12/14/2026-18:31:10][#6] [RCon] Connecting RCon for DGO-6 on port 2806.
+[12/14/2026-18:31:30][#6] [RCon] Still waiting for BattlEye RCon on port 2806.
+[12/14/2026-18:31:46][#6] [RCon] RCon logged in on 127.0.0.1:2806.
+[12/14/2026-18:59:39][#6] Action: Stop
+[12/14/2026-18:59:40][#6] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-18:59:40][#6] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-18:59:45][#6] Server: Stopped
+[12/14/2026-19:00:15][#6] Action: Start
+[12/14/2026-19:00:17][#6] Server: Started
+[12/14/2026-19:00:17][#6] [RCon] BattlEye is using port 2806 from C:\windowsgsm\servers\6\serverfiles\profiles\BattlEye\BEServer_x64_active_3752.cfg.
+[12/14/2026-19:00:17][#6] [RCon] Waiting for BattlEye RCon on port 2806. DayZ has to finish starting before it listens.
+[12/14/2026-19:00:27][#6] [RCon] Connecting RCon for DGO-6 on port 2806.
+[12/14/2026-19:00:47][#6] [RCon] Still waiting for BattlEye RCon on port 2806.
+[12/14/2026-19:01:02][#6] [RCon] RCon logged in on 127.0.0.1:2806.
+[12/14/2026-19:17:30][#6] Action: Stop
+[12/14/2026-19:17:31][#6] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-19:17:31][#6] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-19:17:33][#1] Action: Stop
+[12/14/2026-19:17:34][#1] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-19:17:34][#1] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-19:17:36][#6] Server: Stopped
+[12/14/2026-19:17:39][#1] Server: Stopped
+[12/14/2026-20:03:38][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-20:03:45][#1] Action: Start
+[12/14/2026-20:03:47][#1] Server: Started
+[12/14/2026-20:03:47][#1] [RCon] BattlEye is using port 2306 from C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64_active_475d.cfg.
+[12/14/2026-20:03:47][#1] [RCon] Waiting for BattlEye RCon on port 2306. DayZ has to finish starting before it listens.
+[12/14/2026-20:03:57][#1] [RCon] Connecting RCon for DGO-1 on port 2306.
+[12/14/2026-20:04:18][#1] [RCon] Still waiting for BattlEye RCon on port 2306.
+[12/14/2026-20:04:28][#1] [RCon] RCon logged in on 127.0.0.1:2306.
+[12/14/2026-20:04:31][#6] Action: Start
+[12/14/2026-20:04:33][#6] Server: Started
+[12/14/2026-20:04:33][#6] [RCon] BattlEye is using port 2806 from C:\windowsgsm\servers\6\serverfiles\profiles\BattlEye\BEServer_x64_active_3752.cfg.
+[12/14/2026-20:04:33][#6] [RCon] Waiting for BattlEye RCon on port 2806. DayZ has to finish starting before it listens.
+[12/14/2026-20:04:43][#6] [RCon] Connecting RCon for DGO-6 on port 2806.
+[12/14/2026-20:05:03][#6] [RCon] Still waiting for BattlEye RCon on port 2806.
+[12/14/2026-20:05:21][#6] [RCon] RCon logged in on 127.0.0.1:2806.
+[12/14/2026-20:28:14][#6] Action: Stop
+[12/14/2026-20:28:15][#6] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-20:28:15][#6] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-20:28:17][#1] Action: Stop
+[12/14/2026-20:28:17][#1] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-20:28:17][#1] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-20:28:20][#6] Server: Stopped
+[12/14/2026-20:28:22][#1] Server: Stopped
+[12/14/2026-20:28:41][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-20:31:03][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-20:31:03][#1] Action: Start | Auto Start
+[12/14/2026-20:31:05][#1] Server: Started
+[12/14/2026-20:31:05][#6] Waiting 299 seconds so auto start does not overlap another server.
+[12/14/2026-20:31:05][#1] [RCon] BattlEye is using port 2306 from C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64_active_475d.cfg.
+[12/14/2026-20:31:05][#1] [RCon] Waiting for BattlEye RCon on port 2306. DayZ has to finish starting before it listens.
+[12/14/2026-20:31:15][#1] [RCon] Connecting RCon for DGO-1 on port 2306.
+[12/14/2026-20:31:35][#1] [RCon] Still waiting for BattlEye RCon on port 2306.
+[12/14/2026-20:31:45][#1] [RCon] RCon logged in on 127.0.0.1:2306.
+[12/14/2026-20:36:03][#6] Action: Start | Auto Start
+[12/14/2026-20:36:04][#6] Server: Started
+[12/14/2026-20:36:04][#6] [RCon] BattlEye is using port 2806 from C:\windowsgsm\servers\6\serverfiles\profiles\BattlEye\BEServer_x64_active_3752.cfg.
+[12/14/2026-20:36:04][#6] [RCon] Waiting for BattlEye RCon on port 2806. DayZ has to finish starting before it listens.
+[12/14/2026-20:36:14][#6] [RCon] Connecting RCon for DGO-6 on port 2806.
+[12/14/2026-20:36:35][#6] [RCon] Still waiting for BattlEye RCon on port 2806.
+[12/14/2026-20:36:51][#6] [RCon] RCon logged in on 127.0.0.1:2806.
+[12/14/2026-21:01:11][#1] Checking: Version (27117878) => (27117878)
+[12/14/2026-21:01:39][#1] Action: Stop
+[12/14/2026-21:01:39][#1] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-21:01:39][#1] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-21:01:42][#6] Action: Stop
+[12/14/2026-21:01:43][#6] [RCon] Sent. BattlEye returned no text.
+[12/14/2026-21:01:43][#6] Waiting for DayZ to save and exit. This can take a few minutes.
+[12/14/2026-21:01:43][#1] Server: Stopped
+[12/14/2026-21:01:48][#6] Server: Stopped
+[12/14/2026-21:02:17][Plugins] Installed: 0, Loaded: 0, Failed: 0
+[12/14/2026-21:02:17][#1] Action: Start | Auto Start
+[12/14/2026-21:02:18][#1] Server: Started
+[12/14/2026-21:02:18][#6] Waiting 119 seconds so auto start does not overlap another server.
+[12/14/2026-21:02:18][#1] [RCon] BattlEye is using port 2306 from C:\windowsgsm\servers\1\serverfiles\profile\BattlEye\BEServer_x64_active_475d.cfg.
+[12/14/2026-21:02:18][#1] [RCon] Waiting for BattlEye RCon on port 2306. DayZ has to finish starting before it listens.
+[12/14/2026-21:02:28][#1] [RCon] Connecting RCon for DGO-1 on port 2306.
+[12/14/2026-21:02:48][#1] [RCon] Still waiting for BattlEye RCon on port 2306.
+[12/14/2026-21:02:58][#1] [RCon] RCon logged in on 127.0.0.1:2306.
+[12/14/2026-21:04:17][#6] Action: Start | Auto Start
+[12/14/2026-21:04:19][#6] Server: Started
+[12/14/2026-21:04:19][#6] [RCon] BattlEye is using port 2806 from C:\windowsgsm\servers\6\serverfiles\profiles\BattlEye\BEServer_x64_active_3752.cfg.
+[12/14/2026-21:04:19][#6] [RCon] Waiting for BattlEye RCon on port 2806. DayZ has to finish starting before it listens.
+[12/14/2026-21:04:29][#6] [RCon] Connecting RCon for DGO-6 on port 2806.
+[12/14/2026-21:04:49][#6] [RCon] Still waiting for BattlEye RCon on port 2806.
+[12/14/2026-21:05:05][#6] [RCon] RCon logged in on 127.0.0.1:2806.
+[12/14/2026-21:32:24][#1] Checking: Version (27117878) => (27117878)
+[12/14/2026-21:34:25][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-22:02:30][#1] Checking: Version (27117878) => (27117878)
+[12/14/2026-22:04:31][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-22:32:36][#1] Checking: Version (27117878) => (27117878)
+[12/14/2026-22:34:37][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-23:02:43][#1] Checking: Version (27117878) => (27117878)
+[12/14/2026-23:04:43][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-23:32:49][#1] Checking: Version (27117878) => (27117878)
+[12/14/2026-23:34:50][#6] Checking: Version (27117878) => (27117878)
+[12/14/2026-23:55:00][#6] [Restart] Restart in about 5 minutes
+[12/14/2026-23:55:00][#1] [Restart] Restart in about 5 minutes
+[12/14/2026-23:59:00][#6] [Restart] Restart in about 1 minute
+[12/14/2026-23:59:00][#1] [Restart] Restart in about 1 minute

@@ -1,0 +1,4 @@
+WindowsGSM DGO Edition bug report
+Version: v1.24.33
+Game: DayZ Dedicated Server, DGO-1
+Passwords were removed.
