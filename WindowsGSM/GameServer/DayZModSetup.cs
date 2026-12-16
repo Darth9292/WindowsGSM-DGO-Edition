@@ -168,6 +168,15 @@ namespace WindowsGSM.GameServer
             }
 
             CopyHive(cache, root);
+            if (File.Exists(Path.Combine(root, "HiveExt.dll")))
+            {
+                notes.Add("HiveExt.dll is next to arma2oaserver.exe.");
+            }
+            else
+            {
+                notes.Add("HiveExt.dll is missing beside arma2oaserver.exe, so a player loads the world and returns to the lobby.");
+            }
+
             string serverAddon = await InstallServerPbo(cache, root);
             if (serverAddon != null)
             {
@@ -440,16 +449,15 @@ namespace WindowsGSM.GameServer
         {
             string hiveName = DAYZMOD.ModFolder(root, "hive");
             string hiveDir = Path.Combine(root, hiveName ?? "@hive");
-            string profile = Path.Combine(root, "dayzmod");
             Directory.CreateDirectory(hiveDir);
-            CopyBinary(cache, hiveDir, "HiveEXT.dll", "HiveExt.dll");
-            CopyBinary(cache, hiveDir, "DatabaseMySql.dll", "DatabaseMySql.dll");
-            CopyBinary(cache, hiveDir, "tbb.dll", "tbb.dll");
-            CopyBinary(cache, hiveDir, "tbbmalloc.dll", "tbbmalloc.dll");
-            CopyBinary(cache, profile, "HiveEXT.dll", "HiveExt.dll");
-            CopyBinary(cache, profile, "DatabaseMySql.dll", "DatabaseMySql.dll");
-            CopyBinary(cache, profile, "tbb.dll", "tbb.dll");
-            CopyBinary(cache, profile, "tbbmalloc.dll", "tbbmalloc.dll");
+            // callExtension loads HiveExt.dll from the folder that contains arma2oaserver.exe.
+            string[] names = new string[] { "HiveEXT.dll", "DatabaseMySql.dll", "tbb.dll", "tbbmalloc.dll" };
+            string[] destinations = new string[] { "HiveExt.dll", "DatabaseMySql.dll", "tbb.dll", "tbbmalloc.dll" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                CopyBinary(cache, root, names[i], destinations[i]);
+                CopyBinary(cache, hiveDir, names[i], destinations[i]);
+            }
 
             string shipped = LocalPack(cache, "Binaries/HiveExt.ini");
             string destination = Path.Combine(hiveDir, "HiveExt.ini");
@@ -472,6 +480,23 @@ namespace WindowsGSM.GameServer
             if (!File.Exists(destination) || new FileInfo(destination).Length != new FileInfo(source).Length)
             {
                 File.Copy(source, destination, true);
+            }
+
+            Unblock(destination);
+        }
+
+        private static void Unblock(string path)
+        {
+            try
+            {
+                string zone = path + ":Zone.Identifier";
+                if (File.Exists(zone))
+                {
+                    File.Delete(zone);
+                }
+            }
+            catch
+            {
             }
         }
 
