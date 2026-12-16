@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -249,24 +250,32 @@ namespace WindowsGSM.GameServer
             lock (ConsoleLock)
             {
                 bool attached = false;
+                IntPtr handle = IntPtr.Zero;
                 try
                 {
                     FreeConsole();
                     attached = AttachConsole((uint)process.Id);
                     if (!attached)
                     {
-                        return null;
+                        return "attach failed (" + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")";
                     }
 
-                    IntPtr handle = GetStdHandle(-11);
+                    handle = CreateFile("CONOUT$", 0x80000000 | 0x40000000, 0x00000001 | 0x00000002, IntPtr.Zero, 3, 0, IntPtr.Zero);
                     if (handle == IntPtr.Zero || handle == new IntPtr(-1))
                     {
-                        return null;
+                        return "screen buffer unavailable (" + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")";
+                    }
+
+                    short top = 0;
+                    ConsoleScreenBufferInfo info;
+                    if (GetConsoleScreenBufferInfo(handle, out info))
+                    {
+                        top = info.Window.Top;
                     }
 
                     var lines = new List<string>();
-                    var buffer = new char[160];
-                    for (short row = 0; row < 24; row++)
+                    var buffer = new char[200];
+                    for (short row = top; row < top + 40; row++)
                     {
                         uint read;
                         var coord = new ConsoleCoord();
@@ -286,13 +295,13 @@ namespace WindowsGSM.GameServer
 
                     if (lines.Count == 0)
                     {
-                        return null;
+                        return "screen is blank";
                     }
 
                     string text = string.Join(" / ", lines.ToArray());
-                    if (text.Length > 500)
+                    if (text.Length > 700)
                     {
-                        text = text.Substring(0, 500);
+                        text = text.Substring(0, 700);
                     }
 
                     return text;
@@ -303,6 +312,11 @@ namespace WindowsGSM.GameServer
                 }
                 finally
                 {
+                    if (handle != IntPtr.Zero && handle != new IntPtr(-1))
+                    {
+                        CloseHandle(handle);
+                    }
+
                     if (attached)
                     {
                         FreeConsole();
@@ -321,8 +335,33 @@ namespace WindowsGSM.GameServer
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool ReadConsoleOutputCharacter(IntPtr hConsoleOutput, [Out] char[] lpCharacter, uint nLength, ConsoleCoord dwReadCoord, out uint lpNumberOfCharsRead);
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ConsoleRect
+        {
+            public short Left;
+            public short Top;
+            public short Right;
+            public short Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ConsoleScreenBufferInfo
+        {
+            public ConsoleCoord Size;
+            public ConsoleCoord CursorPosition;
+            public ushort Attributes;
+            public ConsoleRect Window;
+            public ConsoleCoord MaximumWindowSize;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr CreateFile(string fileName, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr templateFile);
+
         [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern IntPtr GetStdHandle(int nStdHandle);
+        private static extern bool GetConsoleScreenBufferInfo(IntPtr handle, out ConsoleScreenBufferInfo info);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
 
         private static string WindowText(IntPtr hWnd)
         {

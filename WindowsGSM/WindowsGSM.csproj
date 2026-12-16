@@ -472,6 +472,7 @@
     <Compile Include="Functions\Arma3\Arma3BanList.cs" />
     <Compile Include="Functions\Arma3\Arma3Preflight.cs" />
     <Compile Include="Functions\DayZClassic\ClassicServer.cs" />
+    <Compile Include="Functions\DayZClassic\DirectDisplay.cs" />
     <Compile Include="Functions\DayZClassic\ClassicRcon.cs" />
     <Compile Include="GameServer\OLOW.cs" />
     <Compile Include="GameServer\SE.cs" />

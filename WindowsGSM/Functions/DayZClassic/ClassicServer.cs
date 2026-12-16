@@ -645,6 +645,12 @@ namespace WindowsGSM.Functions.DayZClassic
                 notes.Add("BEServer.dll was not found next to arma2oaserver.exe.");
             }
 
+            string display = DirectDisplay.Ensure(root);
+            if (!string.IsNullOrWhiteSpace(display))
+            {
+                notes.Add(display);
+            }
+
             return notes.Count == 0 ? null : string.Join(" ", notes.ToArray());
         }
 
