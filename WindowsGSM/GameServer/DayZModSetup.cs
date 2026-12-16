@@ -168,6 +168,12 @@ namespace WindowsGSM.GameServer
             }
 
             CopyHive(cache, root);
+            string serverAddon = await InstallServerPbo(cache, root);
+            if (serverAddon != null)
+            {
+                notes.Add(serverAddon);
+            }
+
             int serverInstance = InstanceId(serverId);
             string mission = InstallMission(cache, root, serverInstance);
             string active = PointTemplate(serverId, root, mission);
@@ -253,6 +259,181 @@ namespace WindowsGSM.GameServer
             }
 
             return null;
+        }
+
+        private static readonly string[] ServerFiles = new string[]
+        {
+            "$PBOPREFIX$",
+            "config.cpp",
+            "compile/server_deleteObj.sqf",
+            "compile/server_deleteObjDirect.sqf",
+            "compile/server_onPlayerDisconnect.sqf",
+            "compile/server_plantSpawner.sqf",
+            "compile/server_playerDied.sqf",
+            "compile/server_playerLogin.sqf",
+            "compile/server_playerSetup.sqf",
+            "compile/server_playerSync.sqf",
+            "compile/server_publishObject.sqf",
+            "compile/server_spawnCarePackages.sqf",
+            "compile/server_spawnCrashSites.sqf",
+            "compile/server_spawnInfectedCamps.sqf",
+            "compile/server_toggle_debug.hpp",
+            "compile/server_updateObject.sqf",
+            "compile/server_verifySender.sqf",
+            "compile/zombie_Wildgenerate.sqf",
+            "compile/zombie_findOwner.sqf",
+            "eventHandlers/server_sendKey.sqf",
+            "eventHandlers/server_sendToClient.sqf",
+            "init/server_functions.sqf",
+            "init/server_setKey.sqf",
+            "system/lit_fireplaces.sqf",
+            "system/s_fps.sqf",
+            "system/scheduler/sched_corpses.sqf",
+            "system/scheduler/sched_init.sqf",
+            "system/scheduler/sched_lootpiles.sqf",
+            "system/scheduler/sched_safetyVehicle.sqf",
+            "system/scheduler/sched_sync.sqf",
+            "system/server_cleanup.sqf",
+            "system/server_monitor.sqf",
+            "system/server_vehicleSync.fsm",
+            "system/zombie_wildagent.fsm"
+        };
+
+        /// <summary>
+        /// Steam's DayZ Mod has the client addon only. The lobby stays on server_setKey.sqf until the 1.9.0 server addon is loaded from @hive.
+        /// </summary>
+        private static async Task<string> InstallServerPbo(string cache, string root)
+        {
+            string hiveName = DAYZMOD.ModFolder(root, "hive");
+            string addons = Path.Combine(root, hiveName ?? "@hive", "addons");
+            Directory.CreateDirectory(addons);
+            string destination = Path.Combine(addons, "dayz_server.pbo");
+            if (Fresh(destination, 20000))
+            {
+                return null;
+            }
+
+            string source = LocalPack(cache, "SQF/dayz_server");
+            var failed = new List<string>();
+            foreach (string relative in ServerFiles)
+            {
+                string file = LocalPack(source, relative);
+                if (Fresh(file, 8))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await Download(ServerFileUrl(relative), file);
+                }
+                catch (Exception ex)
+                {
+                    failed.Add(Path.GetFileName(relative) + " (" + Short(ex.Message) + ")");
+                }
+            }
+
+            if (!Fresh(LocalPack(source, "init/server_setKey.sqf"), 8) || !Fresh(LocalPack(source, "config.cpp"), 8))
+            {
+                string reason = failed.Count == 0 ? "GitHub did not return the files." : string.Join(", ", failed.ToArray());
+                return "The DayZ server scripts did not download, so players stay in the lobby. " + reason;
+            }
+
+            try
+            {
+                PackPbo(source, destination, "z\\addons\\dayz_server");
+            }
+            catch (Exception ex)
+            {
+                return "The DayZ server addon could not be packed. " + Short(ex.Message);
+            }
+
+            return "DayZ server scripts are loaded from @hive\\addons\\dayz_server.pbo.";
+        }
+
+        private static string ServerFileUrl(string relative)
+        {
+            var parts = new List<string>();
+            parts.Add("SQF");
+            parts.Add("dayz_server");
+            foreach (string piece in relative.Split('/', '\\'))
+            {
+                parts.Add(Uri.EscapeDataString(piece));
+            }
+
+            return PackUrl + string.Join("/", parts.ToArray());
+        }
+
+        private static void PackPbo(string sourceDir, string pboPath, string prefix)
+        {
+            var names = new List<string>();
+            foreach (string relative in ServerFiles)
+            {
+                if (File.Exists(LocalPack(sourceDir, relative)))
+                {
+                    names.Add(relative.Replace('/', '\\'));
+                }
+            }
+
+            names.Sort(StringComparer.OrdinalIgnoreCase);
+            var payloads = new List<byte[]>();
+            foreach (string name in names)
+            {
+                payloads.Add(File.ReadAllBytes(LocalPack(sourceDir, name)));
+            }
+
+            string temp = pboPath + ".part";
+            if (File.Exists(temp))
+            {
+                File.Delete(temp);
+            }
+
+            using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = new BinaryWriter(output))
+            {
+                writer.Write((byte)0);
+                writer.Write(0x56657273);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(0);
+                WriteAscii(writer, "prefix");
+                WriteAscii(writer, prefix);
+                writer.Write((byte)0);
+                for (int i = 0; i < names.Count; i++)
+                {
+                    WriteAscii(writer, names[i]);
+                    writer.Write(0);
+                    writer.Write(payloads[i].Length);
+                    writer.Write(0);
+                    writer.Write(0);
+                    writer.Write(payloads[i].Length);
+                }
+
+                writer.Write((byte)0);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(0);
+                for (int i = 0; i < payloads.Count; i++)
+                {
+                    writer.Write(payloads[i]);
+                }
+            }
+
+            if (File.Exists(pboPath))
+            {
+                File.Delete(pboPath);
+            }
+
+            File.Move(temp, pboPath);
+        }
+
+        private static void WriteAscii(BinaryWriter writer, string text)
+        {
+            writer.Write(Encoding.ASCII.GetBytes(text ?? string.Empty));
+            writer.Write((byte)0);
         }
 
         private static void CopyHive(string cache, string root)

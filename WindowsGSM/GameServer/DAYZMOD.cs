@@ -115,12 +115,11 @@ namespace WindowsGSM.GameServer
             string hive = ModFolder(root, "hive");
             var args = new StringBuilder();
             args.Append("-mod=");
+            args.Append(dayz);
             if (hive != null)
             {
-                args.Append(hive).Append(';');
+                args.Append(';').Append(hive);
             }
-
-            args.Append(dayz);
             foreach (string folder in mods.Folders)
             {
                 args.Append(';').Append(folder);
