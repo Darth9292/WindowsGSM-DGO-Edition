@@ -130,6 +130,11 @@ namespace WindowsGSM.GameServer
             string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
             string profileNote = ClassicServer.EnsureProfile(profile, "dayzmod");
             args.Append(" -port=").Append(port.ToString(CultureInfo.InvariantCulture));
+            string listen = string.IsNullOrWhiteSpace(_serverData.ServerIP) ? string.Empty : _serverData.ServerIP.Trim();
+            if (listen.Length > 0)
+            {
+                args.Append(" -ip=").Append(listen);
+            }
             args.Append(" \"-config=").Append(config).Append('"');
             args.Append(" \"-cfg=").Append(basic).Append('"');
             args.Append(" \"-profiles=").Append(profile).Append('"');
@@ -149,6 +154,9 @@ namespace WindowsGSM.GameServer
             }
 
             Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
+            Notice += listen.Length > 0
+                ? " Listening on " + listen + "."
+                : " No IP is set, so Arma 2 picks an adapter.";
             string lifted = ClassicServer.LiftNote(port, storedQuery, query);
             if (!string.IsNullOrWhiteSpace(lifted))
             {

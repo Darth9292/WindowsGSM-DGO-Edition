@@ -106,27 +106,31 @@ namespace WindowsGSM.GameServer
             var args = new StringBuilder();
             args.Append("\"-mod=").Append(modLine).Append('"');
             args.Append(" -port=").Append(port.ToString(CultureInfo.InvariantCulture));
+            string listen = string.IsNullOrWhiteSpace(_serverData.ServerIP) ? string.Empty : _serverData.ServerIP.Trim();
+            if (listen.Length > 0)
+            {
+                args.Append(" -ip=").Append(listen);
+            }
             args.Append(" \"-config=").Append(setup.Config).Append('"');
             args.Append(" \"-cfg=").Append(setup.Basic).Append('"');
             args.Append(" \"-profiles=").Append(setup.Profiles).Append('"');
             args.Append(" -name=server");
             args.Append(" \"-BEpath=").Append(setup.BattlEye).Append('"');
-            // system keeps HiveExt's tbbmalloc.dll from becoming the game allocator. -world=empty is only used when that world was installed with Arma 2.
+            // system keeps HiveExt's tbbmalloc.dll from becoming the game allocator. The official Epoch launch does not preload a world; the host is created first.
             string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
             string profileNote = ClassicServer.EnsureProfile(setup.Profiles, "server");
             string runtime = ClassicServer.PrepareRuntime(root);
             string battleye = ClassicServer.PlaceBattlEye(root, setup.BattlEye);
             args.Append(" -malloc=system");
-            if (ClassicServer.HasPbo(root, "chernarus.pbo"))
-            {
-                args.Append(" -world=Chernarus");
-            }
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
             Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
+            Notice += listen.Length > 0
+                ? " Listening on " + listen + "."
+                : " No IP is set, so Arma 2 picks an adapter. The DayZ servers on this machine are started with -ip.";
             string lifted = ClassicServer.LiftNote(port, storedQuery, query);
             if (!string.IsNullOrWhiteSpace(lifted))
             {

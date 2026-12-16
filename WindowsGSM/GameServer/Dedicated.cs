@@ -322,7 +322,7 @@ namespace WindowsGSM.GameServer
                 return null;
             }
 
-            Match match = Regex.Match(arguments, "(?i)(?:^|\\s)-" + Regex.Escape(name) + "=(?:\"([^\"]*)\"|(\\S+))");
+            Match match = Regex.Match(arguments, "(?i)(?:^|\\s)\"?-" + Regex.Escape(name) + "=(?:\"([^\"]*)\"|([^\"\\s]+))");
             if (!match.Success)
             {
                 return null;
