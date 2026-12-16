@@ -69,6 +69,60 @@ namespace WindowsGSM.Functions.DayZClassic
             return Path.Combine(Profile(serverId, game), "BattlEye", "BEServer.cfg");
         }
 
+        /// <summary>
+        /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret,
+        /// so RCon does not wait for a separate setup step.
+        /// </summary>
+        public static void FillRconPassword(string serverId, string game, int gamePort)
+        {
+            string path = BattlEyePath(serverId, game);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string secretPath = AdminPath(serverId, game);
+            string password = Dedicated.ReadSecret(secretPath);
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                password = Dedicated.Token(10);
+                Dedicated.WriteSecret(secretPath, password);
+            }
+
+            password = password.Trim();
+            string portLine = "RConPort " + (gamePort + 3).ToString(CultureInfo.InvariantCulture);
+            var lines = new List<string>(File.Exists(path) ? File.ReadAllLines(path) : new string[0]);
+            bool foundPort = false;
+            bool foundPassword = false;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string trimmed = lines[i].TrimStart();
+                if (trimmed.StartsWith("RConPort", StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = portLine;
+                    foundPort = true;
+                }
+                else if (trimmed.StartsWith("RConPassword", StringComparison.OrdinalIgnoreCase))
+                {
+                    string rest = trimmed.Substring("RConPassword".Length).Trim();
+                    if (rest.Length == 0 || rest.Equals("changeme", StringComparison.OrdinalIgnoreCase) || rest.IndexOf("ChangeMe", StringComparison.Ordinal) >= 0)
+                    {
+                        lines[i] = "RConPassword " + password;
+                    }
+
+                    foundPassword = true;
+                }
+            }
+
+            if (!foundPassword)
+            {
+                lines.Insert(0, "RConPassword " + password);
+            }
+
+            if (!foundPort)
+            {
+                lines.Add(portLine);
+            }
+
+            File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
+        }
+
         public static string SteamKey(string game)
         {
             return IsEpoch(game) ? "steamport" : "steamPort";
@@ -352,7 +406,9 @@ namespace WindowsGSM.Functions.DayZClassic
                 notes.Add("The hive login file has not been written yet.");
             }
 
-            if (!File.Exists(BattlEyePath(serverId, game)))
+            int rconPort;
+            string rconPassword;
+            if (!ClassicRcon.TryRead(serverId, game, out rconPort, out rconPassword))
             {
                 notes.Add("BattlEye RCon is written the next time the server starts.");
             }

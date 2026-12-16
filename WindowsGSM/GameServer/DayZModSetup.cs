@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using WindowsGSM.Functions;
+using WindowsGSM.Functions.DayZClassic;
 
 namespace WindowsGSM.GameServer
 {
@@ -709,6 +710,7 @@ namespace WindowsGSM.GameServer
                 text.AppendLine(portLine);
                 File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
                 DeleteFile(old);
+                ClassicServer.FillRconPassword(serverId, DAYZMOD.FullName, gamePort);
                 return;
             }
 
@@ -729,8 +731,9 @@ namespace WindowsGSM.GameServer
                 lines.Add(portLine);
             }
 
-            File.WriteAllLines(path, lines.ToArray());
+            File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
             DeleteFile(old);
+            ClassicServer.FillRconPassword(serverId, DAYZMOD.FullName, gamePort);
         }
 
         private static void DeleteFile(string path)

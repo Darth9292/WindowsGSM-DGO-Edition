@@ -18,8 +18,8 @@ namespace WindowsGSM.Functions.DayZClassic
         {
             port = 0;
             password = string.Empty;
-            string path = ClassicServer.BattlEyePath(serverId, game);
-            if (!File.Exists(path))
+            string path = NewestConfig(ClassicServer.BattlEyePath(serverId, game));
+            if (path == null)
             {
                 return false;
             }
@@ -52,15 +52,25 @@ namespace WindowsGSM.Functions.DayZClassic
                 return results;
             }
 
-            var rcon = new BattlEyeRCon();
-            using (var cancel = new CancellationTokenSource())
+            var tried = new List<string>();
+            BattlEyeRCon rcon = null;
+            CancellationTokenSource cancel = null;
+            Task loop = null;
+            Exception error = null;
+            foreach (string host in Hosts(serverId))
             {
-                Exception error = null;
-                Task loop = Task.Run(() =>
+                tried.Add(host);
+                error = null;
+                rcon = new BattlEyeRCon();
+                cancel = new CancellationTokenSource();
+                BattlEyeRCon session = rcon;
+                CancellationToken token = cancel.Token;
+                string address = host;
+                loop = Task.Run(() =>
                 {
                     try
                     {
-                        rcon.Run("127.0.0.1", port, password, cancel.Token, null, 8);
+                        session.Run(address, port, password, token, null, 8);
                     }
                     catch (OperationCanceledException)
                     {
@@ -77,14 +87,35 @@ namespace WindowsGSM.Functions.DayZClassic
                     await Task.Delay(200);
                 }
 
-                if (!rcon.LoggedIn)
+                if (rcon.LoggedIn)
                 {
-                    cancel.Cancel();
-                    await Finish(loop);
-                    rcon.Dispose();
-                    results.Add(RconCommandResult.NotSent(error == null ? "BattlEye RCon did not answer on port " + port.ToString(CultureInfo.InvariantCulture) + "." : error.Message));
-                    return results;
+                    break;
                 }
+
+                cancel.Cancel();
+                await Finish(loop);
+                rcon.Dispose();
+                rcon = null;
+                cancel.Dispose();
+                cancel = null;
+                if (error != null && error.Message != null && error.Message.IndexOf("refused the RCon password", StringComparison.Ordinal) >= 0)
+                {
+                    break;
+                }
+            }
+
+            if (rcon == null || !rcon.LoggedIn)
+            {
+                string where = string.Join(" or ", tried.ToArray());
+                string message = error == null || error is TimeoutException
+                    ? "BattlEye RCon did not answer on port " + port.ToString(CultureInfo.InvariantCulture) + " at " + where + "."
+                    : error.Message;
+                results.Add(RconCommandResult.NotSent(message));
+                return results;
+            }
+
+            using (cancel)
+            {
 
                 foreach (string command in commands)
                 {
@@ -115,6 +146,80 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             return results;
+        }
+
+        private static string NewestConfig(string path)
+        {
+            string directory = Path.GetDirectoryName(path);
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+            {
+                return File.Exists(path) ? path : null;
+            }
+
+            string chosen = null;
+            DateTime chosenTime = DateTime.MinValue;
+            foreach (string file in Directory.GetFiles(directory, "BEServer*.cfg"))
+            {
+                string name = Path.GetFileName(file);
+                bool main = name.Equals("BEServer.cfg", StringComparison.OrdinalIgnoreCase);
+                bool active = name.IndexOf("_active_", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!main && !active)
+                {
+                    continue;
+                }
+
+                int port;
+                string password;
+                if (!Readable(file, out port, out password))
+                {
+                    continue;
+                }
+
+                DateTime written = File.GetLastWriteTimeUtc(file);
+                if (chosen == null || written >= chosenTime)
+                {
+                    chosen = file;
+                    chosenTime = written;
+                }
+            }
+
+            return chosen;
+        }
+
+        private static bool Readable(string path, out int port, out string password)
+        {
+            port = 0;
+            password = string.Empty;
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            var lines = new List<string>(File.ReadAllLines(path));
+            password = Read(lines, "RConPassword");
+            port = Parse(Read(lines, "RConPort"));
+            return port > 0 && !string.IsNullOrWhiteSpace(password);
+        }
+
+        private static IEnumerable<string> Hosts(string serverId)
+        {
+            string ip = null;
+            try
+            {
+                var data = new WindowsGSM.Functions.ServerConfig(serverId);
+                ip = data.ServerIP == null ? string.Empty : data.ServerIP.Trim();
+            }
+            catch (Exception)
+            {
+                ip = null;
+            }
+
+            if (ip != null && ip.Length > 0 && ip != "0.0.0.0" && ip != "127.0.0.1" && !ip.Equals("localhost", StringComparison.OrdinalIgnoreCase) && ip != "::1")
+            {
+                yield return ip;
+            }
+
+            yield return "127.0.0.1";
         }
 
         private static async Task Finish(Task loop)

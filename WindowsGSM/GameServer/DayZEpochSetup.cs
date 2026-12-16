@@ -679,6 +679,7 @@ namespace WindowsGSM.GameServer
                 text.AppendLine("MaxSetDamagePerInterval 3 1");
                 text.AppendLine("MaxSetPosPerInterval 10 1");
                 File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
+                ClassicServer.FillRconPassword(serverId, DAYZEPOCH.FullName, gamePort);
                 return;
             }
 
@@ -703,7 +704,8 @@ namespace WindowsGSM.GameServer
                 lines.Add(portLine);
             }
 
-            File.WriteAllLines(path, lines.ToArray());
+            File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
+            ClassicServer.FillRconPassword(serverId, DAYZEPOCH.FullName, gamePort);
         }
 
         private static bool HasChernarus(string root)
