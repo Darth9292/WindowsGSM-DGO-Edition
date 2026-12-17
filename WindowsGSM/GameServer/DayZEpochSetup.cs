@@ -217,6 +217,12 @@ namespace WindowsGSM.GameServer
                 notes.Add(missionNote);
             }
 
+            string bugNote = EpochBug.Install(root, template);
+            if (!string.IsNullOrWhiteSpace(bugNote))
+            {
+                notes.Add(bugNote);
+            }
+
             result.ClientMod = ClientModArgument(root, clientMod, notes);
             result.ServerMod = "@DayZ_Epoch_Server";
             string dgo = await ApplyDgoPack(serverId, Path.Combine(cache, "dgo"), root, clientMod, serverMod);

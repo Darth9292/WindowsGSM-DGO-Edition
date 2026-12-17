@@ -12,7 +12,6 @@ namespace WindowsGSM.Functions
     /// </summary>
     internal static class BugReport
     {
-        private const string IssuePrefix = "https://github.com/Darth9292/WindowsGSM-DGO-Edition/issues/new?labels=bug&body=";
         private const int MaxLogChars = 1500000;
         private static readonly Regex Secret = new Regex(@"(?i)(RConPassword\s+)\S+|(\bpasswordAdmin\s*=\s*"")[^""]*|(\b(?:password|passwd)\s*[=:]\s*)\S+", RegexOptions.Compiled);
 
@@ -24,8 +23,13 @@ namespace WindowsGSM.Functions
 
         public static Text Create(string version, string game)
         {
-            string header = Header(version, game);
-            string zipPath = WriteZip(version, game);
+            return Create(version, game, string.Empty, string.Empty, null, null);
+        }
+
+        internal static Text Create(string version, string game, string happened, string expected, string issuePage, string title)
+        {
+            string header = Header(version, game, happened, expected);
+            string zipPath = WriteZip(version, game, happened, expected);
             var body = new StringBuilder();
             body.Append(header);
             body.AppendLine("**Logs**");
@@ -39,14 +43,25 @@ namespace WindowsGSM.Functions
                 body.AppendLine("The log zip is on the clipboard. Click this box and press Ctrl+V to attach " + Path.GetFileName(zipPath) + ". Passwords were removed.");
             }
 
+            string page = string.IsNullOrWhiteSpace(issuePage) ? "https://github.com/Darth9292/WindowsGSM-DGO-Edition/issues/new" : issuePage;
+            var url = new StringBuilder();
+            url.Append(page);
+            url.Append(page.IndexOf('?') >= 0 ? '&' : '?');
+            url.Append("labels=bug");
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                url.Append("&title=").Append(Uri.EscapeDataString(title));
+            }
+
+            url.Append("&body=").Append(Uri.EscapeDataString(body.ToString()));
             return new Text
             {
                 ZipPath = zipPath,
-                Url = IssuePrefix + Uri.EscapeDataString(body.ToString())
+                Url = url.ToString()
             };
         }
 
-        private static string WriteZip(string version, string game)
+        private static string WriteZip(string version, string game, string happened, string expected)
         {
             try
             {
@@ -72,6 +87,16 @@ namespace WindowsGSM.Functions
                     readme.AppendLine("Version: " + (string.IsNullOrWhiteSpace(version) ? "unknown" : version));
                     readme.AppendLine("Game: " + (string.IsNullOrWhiteSpace(game) ? string.Empty : game));
                     readme.AppendLine("Passwords were removed.");
+                    if (!string.IsNullOrWhiteSpace(happened))
+                    {
+                        readme.AppendLine("What happened: " + Redact(happened).Trim());
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(expected))
+                    {
+                        readme.AppendLine("What you expected: " + Redact(expected).Trim());
+                    }
+
                     AddText(zip, "report.txt", readme.ToString());
 
                     AddFile(zip, "logs/" + Path.GetFileName(LogFile(DateTime.Now)), LogFile(DateTime.Now));
@@ -111,7 +136,7 @@ namespace WindowsGSM.Functions
             }
         }
 
-        private static string Header(string version, string game)
+        private static string Header(string version, string game, string happened, string expected)
         {
             var text = new StringBuilder();
             text.Append("**Version** ").AppendLine(string.IsNullOrWhiteSpace(version) ? "unknown" : version);
@@ -120,10 +145,10 @@ namespace WindowsGSM.Functions
             text.AppendLine(string.IsNullOrWhiteSpace(game) ? string.Empty : game);
             text.AppendLine();
             text.AppendLine("**What happened**");
-            text.AppendLine();
+            text.AppendLine(Redact(happened ?? string.Empty).Trim());
             text.AppendLine();
             text.AppendLine("**What you expected**");
-            text.AppendLine();
+            text.AppendLine(Redact(expected ?? string.Empty).Trim());
             text.AppendLine();
             return text.ToString();
         }

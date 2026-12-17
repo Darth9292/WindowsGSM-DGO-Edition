@@ -144,7 +144,12 @@ namespace WindowsGSM.Functions.DayZClassic
                 return;
             }
 
-            console.Publish(Secret.Replace(line, "$1$2[redacted]"));
+            string shown = Secret.Replace(line, "$1$2[redacted]");
+            console.Publish(shown);
+            if (shown.IndexOf("DGO_BUG", StringComparison.Ordinal) >= 0)
+            {
+                console.Publish("[WindowsGSM] A player sent a bug report. Epoch Tools, File on GitHub, opens it.");
+            }
         }
 
         private static Dictionary<string, long> Snapshot(string profile)

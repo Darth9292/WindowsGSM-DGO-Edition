@@ -6,9 +6,11 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using MahApps.Metro.Controls.Dialogs;
 using MahApps.Metro.Controls;
 using WindowsGSM.Functions;
 using WindowsGSM.Functions.DayZ;
@@ -36,6 +38,11 @@ namespace WindowsGSM
             _epoch = epoch;
             _game = epoch ? DAYZEPOCH.FullName : DAYZMOD.FullName;
             InitializeComponent();
+            if (!_epoch)
+            {
+                FileBugButton.Visibility = Visibility.Collapsed;
+            }
+
             Title = (epoch ? "DayZ Epoch Tools - " : "DayZ Mod Tools - ") + serverName;
             BuildSettings();
             ModsHint.Text = epoch
@@ -300,6 +307,54 @@ namespace WindowsGSM
         {
             LogBox.Text = ClassicServer.LatestLog(_serverId, _game);
             StatusText.Text = "Log loaded.";
+        }
+
+        private async void FileBug_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_epoch)
+            {
+                return;
+            }
+
+            EpochBug.Report report = EpochBug.Next(_serverId);
+            if (report == null)
+            {
+                StatusText.Text = "No new in-game bug reports.";
+                return;
+            }
+
+            BugReport.Text issue = EpochBug.ToGitHub(MainWindow.WGSM_VERSION, report);
+            bool copied = false;
+            try
+            {
+                if (!string.IsNullOrEmpty(issue.ZipPath) && File.Exists(issue.ZipPath))
+                {
+                    var files = new System.Collections.Specialized.StringCollection();
+                    files.Add(issue.ZipPath);
+                    Clipboard.SetFileDropList(files);
+                    copied = true;
+                }
+            }
+            catch
+            {
+            }
+
+            string who = string.IsNullOrWhiteSpace(report.Name) ? "A player" : report.Name;
+            string more = report.Waiting > 0 ? " " + report.Waiting.ToString(CultureInfo.InvariantCulture) + " more are waiting." : string.Empty;
+            string note = copied
+                ? "The log zip is on the clipboard. On the GitHub page, click the text and press Ctrl+V."
+                : "The log zip could not be copied. The GitHub page will still open.";
+            await this.ShowMessageAsync("File on GitHub", who + " reported a bug." + more + " " + note);
+            EpochBug.MarkFiled(_serverId, report.Key);
+            try
+            {
+                Process.Start(issue.Url);
+            }
+            catch
+            {
+            }
+
+            StatusText.Text = "Opened the GitHub form for " + who + ".";
         }
 
         private void LoadAll()

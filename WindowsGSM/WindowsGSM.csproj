@@ -476,6 +476,7 @@
     <Compile Include="Functions\DayZClassic\DirectDisplay.cs" />
     <Compile Include="Functions\DayZClassic\ClassicRcon.cs" />
     <Compile Include="Functions\DayZClassic\ClassicConsole.cs" />
+    <Compile Include="Functions\DayZClassic\EpochBug.cs" />
     <Compile Include="GameServer\OLOW.cs" />
     <Compile Include="GameServer\SE.cs" />
     <Compile Include="GameServer\Engine\GoldSource.cs" />
