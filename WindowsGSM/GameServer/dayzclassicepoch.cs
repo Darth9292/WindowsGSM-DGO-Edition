@@ -118,6 +118,7 @@ namespace WindowsGSM.GameServer
             args.Append(" \"-BEpath=").Append(setup.BattlEye).Append('"');
             // system keeps HiveExt's tbbmalloc.dll from becoming the game allocator. The official Epoch launch does not preload a world; the host is created first.
             string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
+            string steamClient = ClassicServer.DropSteamClient(root);
             string profileNote = ClassicServer.EnsureProfile(setup.Profiles, "server");
             string runtime = ClassicServer.PrepareRuntime(root);
             string battleye = ClassicServer.PlaceBattlEye(root, setup.BattlEye);
@@ -144,6 +145,11 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(mods.Notice))
             {
                 Notice += " " + mods.Notice;
+            }
+
+            if (!string.IsNullOrWhiteSpace(steamClient))
+            {
+                Notice += " " + steamClient;
             }
 
             if (!string.IsNullOrWhiteSpace(repair))

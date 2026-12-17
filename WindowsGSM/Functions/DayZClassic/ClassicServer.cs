@@ -6,7 +6,6 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Windows;
 using WindowsGSM.GameServer;
 using WindowsGSM.Installer;
 
@@ -825,39 +824,19 @@ namespace WindowsGSM.Functions.DayZClassic
         }
 
         /// <summary>
-        /// empty.pbo ships with Arma 2. The mission stays on Connected to Steam servers when that world file was never installed.
+        /// The current Arma 2 depot does not ship empty.pbo. Validating the depot puts steamclient.dll
+        /// back beside arma2oaserver.exe and logs into Steam. That copy connects, then the process stops
+        /// before the mission, and the other server's repair does it while the first is still connecting.
         /// </summary>
-        public static async Task<string> RepairWorld(string serverId, string root, bool loginAnonymous)
+        public static Task<string> RepairWorld(string serverId, string root, bool loginAnonymous)
         {
             string addons = AddonNote(root);
             if (FindPbo(root, "empty.pbo") != null)
             {
-                return addons;
+                return Task.FromResult(addons);
             }
 
-            string stamp = Path.Combine(root, "steamapps", "wgsm-arma2-repair.txt");
-            if (RecentStamp(stamp))
-            {
-                return addons + " empty.pbo is still missing after the last Arma 2 repair. The SteamCMD account needs to own Arma 2.";
-            }
-
-            Note(serverId, "Repairing Arma 2 because empty.pbo is missing. The world cannot load without it.");
-            string result = await SteamCMD.RepairApps(root, new string[] { "33910", "33930", "33935" }, loginAnonymous, line => Note(serverId, line));
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(stamp));
-                File.WriteAllText(stamp, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), new UTF8Encoding(false));
-            }
-            catch
-            {
-            }
-
-            if (FindPbo(root, "empty.pbo") != null)
-            {
-                return "Repaired Arma 2 and empty.pbo is installed. " + AddonNote(root);
-            }
-
-            return "empty.pbo is still missing. " + (result ?? "SteamCMD did not install Arma 2.") + " " + AddonNote(root);
+            return Task.FromResult("empty.pbo is not in the current Arma 2 files. Steam repair is skipped so a login does not interrupt a server that is already starting. " + addons);
         }
 
         /// <summary>
@@ -953,52 +932,6 @@ namespace WindowsGSM.Functions.DayZClassic
             catch
             {
                 return 0;
-            }
-        }
-
-        private static bool RecentStamp(string path)
-        {
-            try
-            {
-                if (!File.Exists(path))
-                {
-                    return false;
-                }
-
-                DateTime when;
-                if (!DateTime.TryParse(File.ReadAllText(path).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out when))
-                {
-                    return false;
-                }
-
-                return DateTime.UtcNow - when.ToUniversalTime() < TimeSpan.FromHours(12);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        private static void Note(string serverId, string text)
-        {
-            try
-            {
-                var window = Application.Current == null ? null : Application.Current.MainWindow as MainWindow;
-                if (window == null)
-                {
-                    return;
-                }
-
-                if (window.Dispatcher.CheckAccess())
-                {
-                    window.Log(serverId, text);
-                    return;
-                }
-
-                window.Dispatcher.BeginInvoke(new Action(() => window.Log(serverId, text)));
-            }
-            catch
-            {
             }
         }
 
