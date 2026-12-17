@@ -229,6 +229,34 @@ namespace WindowsGSM.GameServer
             result.Notice = string.Join(" ", notes.ToArray());
         }
 
+        internal static async Task<string> RefreshInstalled(string serverId, string root)
+        {
+            Progress(serverId, "Checking the Epoch mod on DayZ-Epoch-DGO-Edition.");
+            string cache = Path.Combine(MainWindow.WGSM_PATH, "dayzepoch-1071");
+            string clientMod = ModRoot(FindNamed(Path.Combine(cache, "client"), "dayz_code.pbo"));
+            string linked = Path.Combine(root, "@DayZ_Epoch");
+            string serverMod = Path.Combine(root, "@DayZ_Epoch_Server");
+            if (!Directory.Exists(linked) && string.IsNullOrWhiteSpace(clientMod))
+            {
+                return "The Epoch client is not in this server folder yet. Start the server once so the Epoch packs can be installed.";
+            }
+
+            if (!Directory.Exists(serverMod))
+            {
+                return "@DayZ_Epoch_Server is not in this server folder yet. Start the server once so the Epoch packs can be installed.";
+            }
+
+            string clientTarget = Directory.Exists(linked) ? linked : clientMod;
+            string error = await ApplyDgoPack(serverId, Path.Combine(cache, "dgo"), root, clientTarget, serverMod);
+            if (error != null)
+            {
+                return error;
+            }
+
+            Progress(serverId, "The Epoch mod in @DayZ_Epoch and @DayZ_Epoch_Server is the DGO Edition pack.");
+            return null;
+        }
+
         private static async Task<string> ApplyDgoPack(string serverId, string folder, string root, string clientMod, string serverMod)
         {
             try

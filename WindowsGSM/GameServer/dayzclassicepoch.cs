@@ -207,7 +207,31 @@ namespace WindowsGSM.GameServer
         private async Task<Process> UpdateChain(bool validate)
         {
             var result = await Installer.SteamCMD.UpdateChain(_serverData.ServerID, Apps, validate, loginAnonymous);
-            Error = result.Item2;
+            if (result.Item1 != null)
+            {
+                await Task.Run(() => result.Item1.WaitForExit());
+            }
+
+            if (!string.IsNullOrWhiteSpace(result.Item2))
+            {
+                Error = result.Item2;
+                return result.Item1;
+            }
+
+            string root = ServerPath.GetServersServerFiles(_serverData.ServerID);
+            string mods = await DayZEpochSetup.RefreshInstalled(_serverData.ServerID, root);
+            if (!string.IsNullOrWhiteSpace(mods))
+            {
+                Error = mods;
+                return null;
+            }
+
+            DayZClassicMods.Loaded loaded = await DayZClassicMods.Apply(_serverData.ServerID, root, DayZClassicMods.ListPath(_serverData.ServerID, true));
+            if (!string.IsNullOrWhiteSpace(loaded.Notice))
+            {
+                Notice = loaded.Notice;
+            }
+
             return result.Item1;
         }
 
