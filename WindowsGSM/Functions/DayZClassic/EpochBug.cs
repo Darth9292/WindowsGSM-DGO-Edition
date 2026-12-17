@@ -99,14 +99,8 @@ namespace WindowsGSM.Functions.DayZClassic
 
         internal static BugReport.Text ToGitHub(string version, Report report)
         {
-            string title = report.Happened ?? string.Empty;
-            if (title.Length > 80)
-            {
-                title = title.Substring(0, 80);
-            }
-
             string game = "DayZ Epoch, in game, " + (report.Name ?? string.Empty) + " " + (report.Uid ?? string.Empty) + " at " + (report.Position ?? string.Empty);
-            return BugReport.Create(version, game.Trim(), report.Happened, report.Expected, IssuePage, title);
+            return BugReport.Create(version, game.Trim(), report.Happened, report.Expected, IssuePage);
         }
 
         private static Report Parse(string line)

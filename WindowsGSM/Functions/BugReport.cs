@@ -23,17 +23,13 @@ namespace WindowsGSM.Functions
 
         public static Text Create(string version, string game)
         {
-            return Create(version, game, string.Empty, string.Empty, null, null);
+            return Create(version, game, string.Empty, string.Empty, null);
         }
 
-        internal static Text Create(string version, string game, string happened, string expected, string issuePage, string title)
+        internal static Text Create(string version, string game, string happened, string expected, string issuePage)
         {
-            string header = Header(version, game, happened, expected);
             string zipPath = WriteZip(version, game, happened, expected);
             var body = new StringBuilder();
-            body.Append(header);
-            body.AppendLine("**Logs**");
-            body.AppendLine();
             if (zipPath == null)
             {
                 body.AppendLine("The log zip could not be created.");
@@ -43,16 +39,14 @@ namespace WindowsGSM.Functions
                 body.AppendLine("The log zip is on the clipboard. Click this box and press Ctrl+V to attach " + Path.GetFileName(zipPath) + ". Passwords were removed.");
             }
 
+            body.AppendLine();
+            body.AppendLine();
+
             string page = string.IsNullOrWhiteSpace(issuePage) ? "https://github.com/Darth9292/WindowsGSM-DGO-Edition/issues/new" : issuePage;
             var url = new StringBuilder();
             url.Append(page);
             url.Append(page.IndexOf('?') >= 0 ? '&' : '?');
             url.Append("labels=bug");
-            if (!string.IsNullOrWhiteSpace(title))
-            {
-                url.Append("&title=").Append(Uri.EscapeDataString(title));
-            }
-
             url.Append("&body=").Append(Uri.EscapeDataString(body.ToString()));
             return new Text
             {
@@ -134,23 +128,6 @@ namespace WindowsGSM.Functions
             {
                 writer.Write(text);
             }
-        }
-
-        private static string Header(string version, string game, string happened, string expected)
-        {
-            var text = new StringBuilder();
-            text.Append("**Version** ").AppendLine(string.IsNullOrWhiteSpace(version) ? "unknown" : version);
-            text.AppendLine();
-            text.AppendLine("**Game**");
-            text.AppendLine(string.IsNullOrWhiteSpace(game) ? string.Empty : game);
-            text.AppendLine();
-            text.AppendLine("**What happened**");
-            text.AppendLine(Redact(happened ?? string.Empty).Trim());
-            text.AppendLine();
-            text.AppendLine("**What you expected**");
-            text.AppendLine(Redact(expected ?? string.Empty).Trim());
-            text.AppendLine();
-            return text.ToString();
         }
 
         private sealed class LogFileEntry
