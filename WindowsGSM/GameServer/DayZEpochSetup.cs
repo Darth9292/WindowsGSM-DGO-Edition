@@ -15,12 +15,14 @@ namespace WindowsGSM.GameServer
 {
     /// <summary>
     /// Official DayZ Epoch 1.0.7.1 server and client packs, plus the local database the hive can sign in to.
+    /// dayz_code.pbo and dayz_server.pbo are then replaced from DayZ-Epoch-DGO-Edition, one file at a time.
     /// The published server archive password is the one the Epoch team prints on the 1.0.7.1 release.
     /// </summary>
     static class DayZEpochSetup
     {
         private const string ServerUrl = "https://drive.usercontent.google.com/download?id=1jDn86sfTwcRae4NZgHK76k_CaY1jOUP2&export=download&confirm=t";
         private const string ClientUrl = "https://drive.usercontent.google.com/download?id=19iCJevU008g311vsxJNR0PjYmkSv36YK&export=download&confirm=t";
+        private const string DgoBase = "https://raw.githubusercontent.com/Darth9292/DayZ-Epoch-DGO-Edition/Release_1.0.7.1/PACKEDMOD/";
         private const string SevenUrl = "https://www.7-zip.org/a/7zr.exe";
         private const string ArchivePassword = "123456";
         private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -216,7 +218,186 @@ namespace WindowsGSM.GameServer
 
             result.ClientMod = ClientModArgument(root, clientMod, notes);
             result.ServerMod = "@DayZ_Epoch_Server";
+            string dgo = await ApplyDgoPack(serverId, Path.Combine(cache, "dgo"), root, clientMod, serverMod);
+            if (dgo != null)
+            {
+                result.Error = dgo;
+                return;
+            }
+
+            notes.Add("DGO Epoch replaced dayz_code.pbo and dayz_server.pbo from the DayZ-Epoch-DGO-Edition repository.");
             result.Notice = string.Join(" ", notes.ToArray());
+        }
+
+        private static async Task<string> ApplyDgoPack(string serverId, string folder, string root, string clientMod, string serverMod)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                string code = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch/addons/dayz_code.pbo", Path.Combine(folder, "dayz_code.pbo"), 30000000L, "dayz_code.pbo");
+                string codeSign = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch/addons/dayz_code.pbo.DayZEpochDGO.bisign", Path.Combine(folder, "dayz_code.pbo.DayZEpochDGO.bisign"), 400L, "dayz_code.pbo.DayZEpochDGO.bisign");
+                string server = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch_Server/addons/dayz_server.pbo", Path.Combine(folder, "dayz_server.pbo"), 200000L, "dayz_server.pbo");
+                string serverSign = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch_Server/addons/dayz_server.pbo.DayZEpochDGO.bisign", Path.Combine(folder, "dayz_server.pbo.DayZEpochDGO.bisign"), 400L, "dayz_server.pbo.DayZEpochDGO.bisign");
+                string key = await DownloadChanged(serverId, DgoBase + "Keys/DayZEpochDGO.bikey", Path.Combine(folder, "DayZEpochDGO.bikey"), 100L, "DayZEpochDGO.bikey");
+                PlacePbo(clientMod, "dayz_code.pbo", code, codeSign);
+                string linked = Path.Combine(root, "@DayZ_Epoch");
+                if (Directory.Exists(linked))
+                {
+                    PlacePbo(linked, "dayz_code.pbo", code, codeSign);
+                }
+
+                PlacePbo(serverMod, "dayz_server.pbo", server, serverSign);
+                string keys = Path.Combine(root, "Keys");
+                Directory.CreateDirectory(keys);
+                File.Copy(key, Path.Combine(keys, "DayZEpochDGO.bikey"), true);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return "The DGO Epoch pack could not be downloaded. " + Short(ex.Message);
+            }
+        }
+
+        private static async Task<string> DownloadChanged(string serverId, string url, string destination, long minimum, string label)
+        {
+            string etagPath = destination + ".etag";
+            string current = null;
+            if (File.Exists(destination) && File.Exists(etagPath) && new FileInfo(destination).Length >= minimum)
+            {
+                current = File.ReadAllText(etagPath).Trim();
+            }
+
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.UserAgent = "WindowsGSM";
+            request.Timeout = 120000;
+            request.ReadWriteTimeout = 300000;
+            if (!string.IsNullOrEmpty(current))
+            {
+                request.Headers[HttpRequestHeader.IfNoneMatch] = current;
+            }
+
+            HttpWebResponse response;
+            try
+            {
+                response = (HttpWebResponse)await request.GetResponseAsync();
+            }
+            catch (WebException ex)
+            {
+                HttpWebResponse failed = ex.Response as HttpWebResponse;
+                if (failed != null && failed.StatusCode == HttpStatusCode.NotModified)
+                {
+                    failed.Close();
+                    return destination;
+                }
+
+                if (failed != null)
+                {
+                    failed.Close();
+                }
+
+                if (File.Exists(destination) && new FileInfo(destination).Length >= minimum)
+                {
+                    return destination;
+                }
+
+                throw;
+            }
+
+            using (response)
+            {
+                if (response.StatusCode == HttpStatusCode.NotModified)
+                {
+                    return destination;
+                }
+
+                Stream input = response.GetResponseStream();
+                if (response.StatusCode != HttpStatusCode.OK || input == null)
+                {
+                    throw new InvalidOperationException("Download returned " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+                }
+
+                Progress(serverId, "Downloading DGO Epoch " + label + ".");
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                string temp = destination + ".part";
+                if (File.Exists(temp))
+                {
+                    File.Delete(temp);
+                }
+
+                try
+                {
+                    using (input)
+                    using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        await input.CopyToAsync(output);
+                    }
+                }
+                catch
+                {
+                    if (File.Exists(temp))
+                    {
+                        File.Delete(temp);
+                    }
+
+                    throw;
+                }
+
+                long length = new FileInfo(temp).Length;
+                if (length < minimum || (response.ContentLength > 0 && length != response.ContentLength))
+                {
+                    File.Delete(temp);
+                    throw new InvalidOperationException("The DGO Epoch download for " + label + " was incomplete.");
+                }
+
+                if (File.Exists(destination))
+                {
+                    File.Delete(destination);
+                }
+
+                File.Move(temp, destination);
+                string etag = response.Headers[HttpResponseHeader.ETag];
+                if (string.IsNullOrEmpty(etag))
+                {
+                    if (File.Exists(etagPath))
+                    {
+                        File.Delete(etagPath);
+                    }
+                }
+                else
+                {
+                    File.WriteAllText(etagPath, etag, new UTF8Encoding(false));
+                }
+            }
+
+            return destination;
+        }
+
+        private static void PlacePbo(string modFolder, string pboName, string sourcePbo, string sourceSign)
+        {
+            if (string.IsNullOrWhiteSpace(modFolder) || !Directory.Exists(modFolder))
+            {
+                throw new InvalidOperationException("The Epoch mod folder is missing.");
+            }
+
+            string addons = Path.Combine(modFolder, "addons");
+            if (!Directory.Exists(addons))
+            {
+                string upper = Path.Combine(modFolder, "Addons");
+                addons = Directory.Exists(upper) ? upper : addons;
+                Directory.CreateDirectory(addons);
+            }
+
+            string destination = Path.Combine(addons, pboName);
+            string signature = Path.Combine(addons, pboName + ".DayZEpochDGO.bisign");
+            File.Copy(sourcePbo, destination, true);
+            File.Copy(sourceSign, signature, true);
+            foreach (string old in Directory.GetFiles(addons, pboName + ".*.bisign"))
+            {
+                if (!string.Equals(Path.GetFileName(old), Path.GetFileName(signature), StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(old);
+                }
+            }
         }
 
         private static async Task<string> EnsureExe(string serverId, string path)

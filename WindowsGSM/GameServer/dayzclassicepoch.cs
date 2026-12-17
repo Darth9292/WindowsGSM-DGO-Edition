@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
 using WindowsGSM.Functions.DayZClassic;
@@ -96,12 +97,8 @@ namespace WindowsGSM.GameServer
 
             SyncConfig(setup.Config, name, slots, port, query);
             DayZClassicMods.Loaded mods = await DayZClassicMods.Apply(_serverData.ServerID, root, DayZClassicMods.ListPath(_serverData.ServerID, true));
-            var modLine = new StringBuilder();
-            modLine.Append(setup.ClientMod).Append(';').Append(setup.ServerMod).Append(';');
-            foreach (string folder in mods.Folders)
-            {
-                modLine.Append(Path.Combine(root, folder)).Append(';');
-            }
+            string launchParam = _serverData.ServerParam;
+            string modLine = EpochModLine(setup.ClientMod, setup.ServerMod, mods.Folders, ref launchParam);
 
             var args = new StringBuilder();
             args.Append("\"-mod=").Append(modLine).Append('"');
@@ -123,12 +120,12 @@ namespace WindowsGSM.GameServer
             string runtime = ClassicServer.PrepareRuntime(root);
             string battleye = ClassicServer.PlaceBattlEye(root, setup.BattlEye);
             args.Append(" -malloc=system");
-            if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
+            if (!string.IsNullOrWhiteSpace(launchParam))
             {
-                args.Append(' ').Append(_serverData.ServerParam.Trim());
+                args.Append(' ').Append(launchParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Mods load as " + modLine.TrimEnd(';') + ". @DayZ_Epoch_Server is last so its scripts stay in charge. Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter. The DayZ servers on this machine are started with -ip.";
@@ -276,6 +273,94 @@ namespace WindowsGSM.GameServer
         private static string StockConfig(string existing, string hostname, int slots, int port, int query, string admin)
         {
             return ClassicSettings.Compose(true, existing, hostname, slots, port, query, admin, "DayZ_Epoch_11.Chernarus", null, false);
+        }
+
+        /// <summary>
+        /// Epoch loads the client pack, then any extra packs, then the server pack.
+        /// A -mod in the extra launch parameters is merged into that order.
+        /// </summary>
+        private static string EpochModLine(string clientMod, string serverMod, IList<string> extras, ref string launchParam)
+        {
+            var parts = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            AddMod(parts, seen, clientMod, serverMod);
+            if (extras != null)
+            {
+                foreach (string folder in extras)
+                {
+                    AddMod(parts, seen, folder, serverMod);
+                }
+            }
+
+            foreach (string folder in ModsInParameter(launchParam))
+            {
+                AddMod(parts, seen, folder, serverMod);
+            }
+
+            AddMod(parts, seen, serverMod, null);
+            launchParam = StripModParameter(launchParam);
+            return string.Join(";", parts.ToArray()) + ";";
+        }
+
+        private static void AddMod(List<string> parts, HashSet<string> seen, string entry, string reservedServer)
+        {
+            if (string.IsNullOrWhiteSpace(entry))
+            {
+                return;
+            }
+
+            string trimmed = entry.Trim().TrimEnd('\\', '/');
+            if (trimmed.Length == 0)
+            {
+                return;
+            }
+
+            string key = ModKey(trimmed);
+            if (reservedServer != null && key.Equals(ModKey(reservedServer), StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (!seen.Add(key))
+            {
+                return;
+            }
+
+            parts.Add(trimmed);
+        }
+
+        private static string ModKey(string entry)
+        {
+            int slash = Math.Max(entry.LastIndexOf('\\'), entry.LastIndexOf('/'));
+            return slash >= 0 ? entry.Substring(slash + 1) : entry;
+        }
+
+        private static IEnumerable<string> ModsInParameter(string param)
+        {
+            if (string.IsNullOrWhiteSpace(param))
+            {
+                yield break;
+            }
+
+            foreach (Match match in Regex.Matches(param, "-mod=(?:\"(?<m>[^\"]*)\"|(?<m>\\S+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            {
+                string value = match.Groups["m"].Value;
+                foreach (string part in value.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    yield return part.Trim();
+                }
+            }
+        }
+
+        private static string StripModParameter(string param)
+        {
+            if (string.IsNullOrWhiteSpace(param))
+            {
+                return string.Empty;
+            }
+
+            string stripped = Regex.Replace(param, "-mod=(?:\"[^\"]*\"|\\S+)", " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return Regex.Replace(stripped, "[ \\t]{2,}", " ").Trim();
         }
 
         private static string Clean(string value)

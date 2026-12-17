@@ -39,7 +39,7 @@ namespace WindowsGSM
             Title = (epoch ? "DayZ Epoch Tools - " : "DayZ Mod Tools - ") + serverName;
             BuildSettings();
             ModsHint.Text = epoch
-                ? "The official Epoch client stays loaded. Checked packs are added after it. Panthera, Lingor, Namalsk, Taviana, and Sahrani download their Epoch mission into MPMissions. One checked map becomes the selected mission. More than one leaves Chernarus selected until you change it in Settings."
+                ? "The official Epoch client loads first. Checked packs load after it, and @DayZ_Epoch_Server loads last. Panthera, Lingor, Namalsk, Taviana, and Sahrani download their Epoch mission into MPMissions. One checked map becomes the selected mission. More than one leaves Chernarus selected until you change it in Settings."
                 : "Checked packs load after @hive and @dayz. DayZ Origins is listed twice because both versions are still published. A pack with no key stays off the mod line unless you allow those packs. A map still needs its own mission in MPMissions. Chernarus stays the mission until you change it in Settings.";
             LoadAll();
             Loaded += async (sender, args) => await LoadCatalogAsync();
