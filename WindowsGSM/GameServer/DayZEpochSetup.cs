@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.Cache;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -253,8 +254,23 @@ namespace WindowsGSM.GameServer
                 return error;
             }
 
-            Progress(serverId, "The Epoch mod in @DayZ_Epoch and @DayZ_Epoch_Server is the DGO Edition pack.");
+            long serverBytes = InstalledBytes(serverMod, "dayz_server.pbo");
+            Progress(serverId, "The Epoch mod in @DayZ_Epoch and @DayZ_Epoch_Server is the DGO Edition pack. dayz_server.pbo is " + serverBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
             return null;
+        }
+
+        private static long InstalledBytes(string modFolder, string pboName)
+        {
+            foreach (string addonsName in new[] { "addons", "Addons" })
+            {
+                string path = Path.Combine(modFolder, addonsName, pboName);
+                if (File.Exists(path))
+                {
+                    return new FileInfo(path).Length;
+                }
+            }
+
+            return 0;
         }
 
         private static async Task<string> ApplyDgoPack(string serverId, string folder, string root, string clientMod, string serverMod)
@@ -289,19 +305,70 @@ namespace WindowsGSM.GameServer
         private static async Task<string> DownloadChanged(string serverId, string url, string destination, long minimum, string label)
         {
             string etagPath = destination + ".etag";
-            string current = null;
-            if (File.Exists(destination) && File.Exists(etagPath) && new FileInfo(destination).Length >= minimum)
+            long localLength = File.Exists(destination) ? new FileInfo(destination).Length : -1;
+            string localEtag = localLength >= minimum && File.Exists(etagPath) ? File.ReadAllText(etagPath).Trim() : null;
+            Tuple<long, string> remote = await RemoteFile(url);
+            if (remote != null && remote.Item1 >= minimum && localLength == remote.Item1 && !string.IsNullOrEmpty(localEtag) && string.Equals(localEtag, remote.Item2, StringComparison.Ordinal))
             {
-                current = File.ReadAllText(etagPath).Trim();
+                Progress(serverId, "DGO Epoch " + label + " matches the repository, " + localLength.ToString(CultureInfo.InvariantCulture) + " bytes.");
+                return destination;
             }
 
+            if (remote != null && remote.Item1 >= minimum && localLength >= minimum && localLength != remote.Item1)
+            {
+                Progress(serverId, "DGO Epoch " + label + " is " + localLength.ToString(CultureInfo.InvariantCulture) + " bytes here and " + remote.Item1.ToString(CultureInfo.InvariantCulture) + " bytes in the repository.");
+            }
+
+            string conditional = remote == null ? localEtag : null;
+            try
+            {
+                await SaveBody(serverId, url, destination, etagPath, minimum, label, conditional);
+            }
+            catch (Exception ex)
+            {
+                if (localLength >= minimum)
+                {
+                    Progress(serverId, "Could not refresh DGO Epoch " + label + ", so the copy here stays at " + localLength.ToString(CultureInfo.InvariantCulture) + " bytes. " + Short(ex.Message));
+                    return destination;
+                }
+
+                throw;
+            }
+
+            return destination;
+        }
+
+        private static async Task<Tuple<long, string>> RemoteFile(string url)
+        {
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Method = "HEAD";
+            request.UserAgent = "WindowsGSM";
+            request.Timeout = 30000;
+            request.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
+            try
+            {
+                using (var response = (HttpWebResponse)await request.GetResponseAsync())
+                {
+                    string etag = response.Headers[HttpResponseHeader.ETag];
+                    return Tuple.Create(response.ContentLength, etag == null ? string.Empty : etag.Trim());
+                }
+            }
+            catch (WebException)
+            {
+                return null;
+            }
+        }
+
+        private static async Task SaveBody(string serverId, string url, string destination, string etagPath, long minimum, string label, string conditional)
+        {
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.UserAgent = "WindowsGSM";
             request.Timeout = 120000;
             request.ReadWriteTimeout = 300000;
-            if (!string.IsNullOrEmpty(current))
+            request.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
+            if (!string.IsNullOrEmpty(conditional))
             {
-                request.Headers[HttpRequestHeader.IfNoneMatch] = current;
+                request.Headers[HttpRequestHeader.IfNoneMatch] = conditional;
             }
 
             HttpWebResponse response;
@@ -315,17 +382,14 @@ namespace WindowsGSM.GameServer
                 if (failed != null && failed.StatusCode == HttpStatusCode.NotModified)
                 {
                     failed.Close();
-                    return destination;
+                    long kept = new FileInfo(destination).Length;
+                    Progress(serverId, "DGO Epoch " + label + " matches the repository, " + kept.ToString(CultureInfo.InvariantCulture) + " bytes.");
+                    return;
                 }
 
                 if (failed != null)
                 {
                     failed.Close();
-                }
-
-                if (File.Exists(destination) && new FileInfo(destination).Length >= minimum)
-                {
-                    return destination;
                 }
 
                 throw;
@@ -335,7 +399,9 @@ namespace WindowsGSM.GameServer
             {
                 if (response.StatusCode == HttpStatusCode.NotModified)
                 {
-                    return destination;
+                    long kept = new FileInfo(destination).Length;
+                    Progress(serverId, "DGO Epoch " + label + " matches the repository, " + kept.ToString(CultureInfo.InvariantCulture) + " bytes.");
+                    return;
                 }
 
                 Stream input = response.GetResponseStream();
@@ -393,11 +459,11 @@ namespace WindowsGSM.GameServer
                 }
                 else
                 {
-                    File.WriteAllText(etagPath, etag, new UTF8Encoding(false));
+                    File.WriteAllText(etagPath, etag.Trim(), new UTF8Encoding(false));
                 }
-            }
 
-            return destination;
+                Progress(serverId, "DGO Epoch " + label + " is now " + length.ToString(CultureInfo.InvariantCulture) + " bytes.");
+            }
         }
 
         private static void PlacePbo(string modFolder, string pboName, string sourcePbo, string sourceSign)

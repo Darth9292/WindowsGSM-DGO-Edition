@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Cache;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 
@@ -53,6 +54,7 @@ namespace WindowsGSM.Functions
             request.Method = "GET";
             request.UserAgent = "WindowsGSM-DGO";
             request.Accept = "application/vnd.github+json";
+            request.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
 
             using (WebResponse response = await request.GetResponseAsync())
             using (var reader = new StreamReader(response.GetResponseStream()))
@@ -90,6 +92,7 @@ namespace WindowsGSM.Functions
 
             using (var client = new WebClient())
             {
+                client.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
                 client.Headers[HttpRequestHeader.UserAgent] = "WindowsGSM-DGO";
                 await client.DownloadFileTaskAsync(release.ZipUrl, zipPath);
             }
