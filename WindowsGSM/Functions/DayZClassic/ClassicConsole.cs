@@ -146,8 +146,9 @@ namespace WindowsGSM.Functions.DayZClassic
 
             string shown = Secret.Replace(line, "$1$2[redacted]");
             console.Publish(shown);
-            if (shown.IndexOf("DGO_BUG", StringComparison.Ordinal) >= 0)
+            if (line.IndexOf("DGO_BUG", StringComparison.Ordinal) >= 0)
             {
+                EpochBug.Remember(console.ServerId, line);
                 console.Publish("[WindowsGSM] A player sent a bug report. Epoch Tools, File on GitHub, opens it.");
             }
         }

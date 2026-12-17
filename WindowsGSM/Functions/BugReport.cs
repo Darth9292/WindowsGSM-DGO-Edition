@@ -26,9 +26,9 @@ namespace WindowsGSM.Functions
             return Create(version, game, string.Empty, string.Empty, null);
         }
 
-        internal static Text Create(string version, string game, string happened, string expected, string issuePage)
+        internal static Text Create(string version, string game, string happened, string expected, string issuePage, string zipName = null)
         {
-            string zipPath = WriteZip(version, game, happened, expected);
+            string zipPath = WriteZip(version, game, happened, expected, zipName);
             var body = new StringBuilder();
             if (zipPath == null)
             {
@@ -55,23 +55,27 @@ namespace WindowsGSM.Functions
             };
         }
 
-        private static string WriteZip(string version, string game, string happened, string expected)
+        private static string WriteZip(string version, string game, string happened, string expected, string zipName)
         {
             try
             {
                 string directory = ServerPath.GetLogs();
                 Directory.CreateDirectory(directory);
-                string path = Path.Combine(directory, "WindowsGSM-bugreport.zip");
-                try
+                bool named = !string.IsNullOrWhiteSpace(zipName);
+                string path = Path.Combine(directory, named ? "WindowsGSM-bugreport-" + ZipToken(zipName) + ".zip" : "WindowsGSM-bugreport.zip");
+                if (!named)
                 {
-                    if (File.Exists(path))
+                    try
                     {
-                        File.Delete(path);
+                        if (File.Exists(path))
+                        {
+                            File.Delete(path);
+                        }
                     }
-                }
-                catch
-                {
-                    path = Path.Combine(directory, "WindowsGSM-bugreport-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
+                    catch
+                    {
+                        path = Path.Combine(directory, "WindowsGSM-bugreport-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
+                    }
                 }
 
                 using (var zip = new ZipArchive(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None), ZipArchiveMode.Create))
@@ -108,6 +112,26 @@ namespace WindowsGSM.Functions
             {
                 return null;
             }
+        }
+
+        private static string ZipToken(string key)
+        {
+            var text = new StringBuilder();
+            foreach (char c in key)
+            {
+                if (char.IsLetterOrDigit(c) || c == '-')
+                {
+                    text.Append(c);
+                }
+            }
+
+            string token = text.ToString();
+            if (token.Length > 48)
+            {
+                token = token.Substring(0, 48);
+            }
+
+            return token.Length == 0 ? "report" : token;
         }
 
         private static void AddFile(ZipArchive zip, string name, string path)

@@ -28,8 +28,11 @@ namespace WindowsGSM.Functions.DayZClassic
             public string Position;
             public string Happened;
             public string Expected;
+            public string Payload;
             public int Waiting;
         }
+
+        private static readonly object Gate = new object();
 
         internal static string Install(string serverRoot, string mission)
         {
@@ -61,33 +64,63 @@ namespace WindowsGSM.Functions.DayZClassic
                 return "The in-game bug report could not be added to the mission. " + ex.Message;
             }
 
-            return "Press Escape and choose Report a bug. The DGO Epoch client has that button. Epoch Tools files it on GitHub.";
+            return "Press Escape and choose Report a bug. Every report is kept until Epoch Tools files it.";
+        }
+
+        internal static void Collect(string serverId)
+        {
+            if (string.IsNullOrWhiteSpace(serverId))
+            {
+                return;
+            }
+
+            lock (Gate)
+            {
+                Harvest(serverId);
+            }
+        }
+
+        internal static void Remember(string serverId, string line)
+        {
+            if (string.IsNullOrWhiteSpace(serverId) || string.IsNullOrWhiteSpace(line))
+            {
+                return;
+            }
+
+            lock (Gate)
+            {
+                var known = InboxKeys(serverId);
+                Keep(serverId, line, known);
+            }
         }
 
         internal static Report Next(string serverId)
         {
-            string profile = ClassicServer.Profile(serverId, DAYZEPOCH.FullName);
-            var filed = ReadFiled(serverId);
-            var waiting = new List<Report>();
-            foreach (string line in TailLines(NewestRpt(profile)))
+            lock (Gate)
             {
-                Report report = Parse(line);
-                if (report == null || filed.Contains(report.Key))
+                Harvest(serverId);
+                var filed = ReadFiled(serverId);
+                var waiting = new List<Report>();
+                foreach (string line in ReadLines(InboxPath(serverId)))
                 {
-                    continue;
+                    Report report = Parse(line);
+                    if (report == null || filed.Contains(report.Key))
+                    {
+                        continue;
+                    }
+
+                    waiting.Add(report);
                 }
 
-                waiting.Add(report);
-            }
+                if (waiting.Count == 0)
+                {
+                    return null;
+                }
 
-            if (waiting.Count == 0)
-            {
-                return null;
+                Report next = waiting[0];
+                next.Waiting = waiting.Count - 1;
+                return next;
             }
-
-            Report next = waiting[0];
-            next.Waiting = waiting.Count - 1;
-            return next;
         }
 
         internal static void MarkFiled(string serverId, string key)
@@ -105,7 +138,7 @@ namespace WindowsGSM.Functions.DayZClassic
         internal static BugReport.Text ToGitHub(string version, Report report)
         {
             string game = "DayZ Epoch, in game, " + (report.Name ?? string.Empty) + " " + (report.Uid ?? string.Empty) + " at " + (report.Position ?? string.Empty);
-            return BugReport.Create(version, game.Trim(), report.Happened, report.Expected, IssuePage);
+            return BugReport.Create(version, game.Trim(), report.Happened, report.Expected, IssuePage, report.Key);
         }
 
         private static Report Parse(string line)
@@ -128,14 +161,16 @@ namespace WindowsGSM.Functions.DayZClassic
                 return null;
             }
 
+            string id = parts.Length >= 7 ? parts[6].Trim() : string.Empty;
             return new Report
             {
-                Key = Key(payload),
+                Key = id.Length > 0 ? id : Key(payload),
                 Name = parts[1].Trim(),
                 Uid = parts[2].Trim(),
                 Position = parts[3].Trim(),
                 Happened = parts[4].Trim(),
-                Expected = parts[5].Trim()
+                Expected = parts[5].Trim(),
+                Payload = string.Join("\t", parts)
             };
         }
 
@@ -179,66 +214,104 @@ namespace WindowsGSM.Functions.DayZClassic
             return ServerPath.GetServersConfigs(serverId, "epoch-bug-filed.txt");
         }
 
-        private static string NewestRpt(string profile)
+        private static string InboxPath(string serverId)
         {
-            if (string.IsNullOrWhiteSpace(profile) || !Directory.Exists(profile))
-            {
-                return null;
-            }
-
-            string best = null;
-            DateTime bestTime = DateTime.MinValue;
-            try
-            {
-                foreach (string file in Directory.GetFiles(profile, "*.rpt"))
-                {
-                    DateTime written = File.GetLastWriteTimeUtc(file);
-                    if (best == null || written > bestTime)
-                    {
-                        best = file;
-                        bestTime = written;
-                    }
-                }
-            }
-            catch (IOException)
-            {
-            }
-
-            return best;
+            return ServerPath.GetServersConfigs(serverId, "epoch-bug-inbox.txt");
         }
 
-        private static IEnumerable<string> TailLines(string path)
+        private static void Harvest(string serverId)
         {
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            var known = InboxKeys(serverId);
+            string profile = ClassicServer.Profile(serverId, DAYZEPOCH.FullName);
+            if (string.IsNullOrWhiteSpace(profile) || !Directory.Exists(profile))
             {
-                yield break;
+                return;
             }
 
-            string text;
+            string[] files;
             try
             {
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                files = Directory.GetFiles(profile, "*.rpt");
+            }
+            catch (IOException)
+            {
+                return;
+            }
+
+            Array.Sort(files, (a, b) => File.GetLastWriteTimeUtc(a).CompareTo(File.GetLastWriteTimeUtc(b)));
+            foreach (string file in files)
+            {
+                foreach (string line in ReadLines(file))
                 {
-                    if (stream.Length > 2000000)
+                    if (line.IndexOf("DGO_BUG", StringComparison.Ordinal) < 0)
                     {
-                        stream.Seek(-2000000, SeekOrigin.End);
+                        continue;
                     }
 
-                    using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                    Keep(serverId, line, known);
+                }
+            }
+        }
+
+        private static void Keep(string serverId, string line, HashSet<string> known)
+        {
+            Report report = Parse(line);
+            if (report == null || known.Contains(report.Key))
+            {
+                return;
+            }
+
+            string path = InboxPath(serverId);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.AppendAllText(path, report.Payload + Environment.NewLine, new UTF8Encoding(false));
+            known.Add(report.Key);
+        }
+
+        private static HashSet<string> InboxKeys(string serverId)
+        {
+            var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string line in ReadLines(InboxPath(serverId)))
+            {
+                Report report = Parse(line);
+                if (report != null)
+                {
+                    known.Add(report.Key);
+                }
+            }
+
+            return known;
+        }
+
+        private static List<string> ReadLines(string path)
+        {
+            var lines = new List<string>();
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                return lines;
+            }
+
+            try
+            {
+                using (var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), Encoding.UTF8, true))
+                {
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
                     {
-                        text = reader.ReadToEnd();
+                        if (line.Length > 0)
+                        {
+                            lines.Add(line);
+                        }
                     }
                 }
             }
             catch (IOException)
             {
-                yield break;
+            }
+            catch (UnauthorizedAccessException)
+            {
             }
 
-            foreach (string line in text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                yield return line.TrimEnd('\r');
-            }
+            return lines;
         }
 
         private static void EnsureLine(string path, string mark, string line)
@@ -320,28 +393,19 @@ namespace WindowsGSM.Functions.DayZClassic
             "\t_expected = [_expected, 240] call DGO_BugClean;\r\n" +
             "\tif (_happened == \"\") exitWith { cutText [\"Write what happened first.\", \"PLAIN DOWN\"]; };\r\n" +
             "\t_pos = mapGridPosition (getPosATL player);\r\n" +
-            "\tDGO_BugReport = [name player, getPlayerUID player, _pos, _happened, _expected];\r\n" +
+            "\tDGO_BugReport = [name player, getPlayerUID player, _pos, _happened, _expected, format [\"%1-%2-%3\", getPlayerUID player, floor (time * 1000), floor (random 1000000)]];\r\n" +
             "\tpublicVariableServer \"DGO_BugReport\";\r\n" +
             "\tcutText [\"Bug report sent. The server keeps it for GitHub.\", \"PLAIN DOWN\"];\r\n" +
             "};\r\n" +
             "if (isServer) then {\r\n" +
             "\tDGO_BugReport = [];\r\n" +
-            "\tDGO_BugAt = [];\r\n" +
             "\t\"DGO_BugReport\" addPublicVariableEventHandler {\r\n" +
-            "\t\tprivate [\"_data\",\"_uid\",\"_now\",\"_wait\",\"_kept\"];\r\n" +
+            "\t\tprivate [\"_data\",\"_id\"];\r\n" +
             "\t\t_data = _this select 1;\r\n" +
             "\t\tif (typeName _data != \"ARRAY\") exitWith {};\r\n" +
             "\t\tif ((count _data) < 5) exitWith {};\r\n" +
-            "\t\t_uid = _data select 1;\r\n" +
-            "\t\t_now = time;\r\n" +
-            "\t\t_wait = false;\r\n" +
-            "\t\t{ if ((_x select 0) == _uid && {(_now - (_x select 1)) < 60}) then { _wait = true; }; } forEach DGO_BugAt;\r\n" +
-            "\t\tif (_wait) exitWith {};\r\n" +
-            "\t\t_kept = [];\r\n" +
-            "\t\t{ if ((_x select 0) != _uid) then { _kept set [count _kept, _x]; }; } forEach DGO_BugAt;\r\n" +
-            "\t\t_kept set [count _kept, [_uid, _now]];\r\n" +
-            "\t\tDGO_BugAt = _kept;\r\n" +
-            "\t\tdiag_log format [\"DGO_BUG\t%1\t%2\t%3\t%4\t%5\", _data select 0, _uid, _data select 2, _data select 3, _data select 4];\r\n" +
+            "\t\t_id = if ((count _data) >= 6) then { _data select 5 } else { \"\" };\r\n" +
+            "\t\tdiag_log format [\"DGO_BUG\t%1\t%2\t%3\t%4\t%5\t%6\", _data select 0, _data select 1, _data select 2, _data select 3, _data select 4, _id];\r\n" +
             "\t};\r\n" +
             "};\r\n";
     }

@@ -38,6 +38,11 @@ namespace WindowsGSM.Functions
             _serverId = serverId.ToString();
         }
 
+        public string ServerId
+        {
+            get { return _serverId; }
+        }
+
         public async void AddOutput(object sender, DataReceivedEventArgs args)
         {
             System.Windows.Application.Current?.Dispatcher.Invoke(() =>

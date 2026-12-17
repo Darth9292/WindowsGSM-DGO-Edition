@@ -171,6 +171,7 @@ namespace WindowsGSM.GameServer
 
             try
             {
+                EpochBug.Collect(_serverData.ServerID);
                 Process process = Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, false, true);
                 if (AllowsEmbedConsole && process != null)
                 {
