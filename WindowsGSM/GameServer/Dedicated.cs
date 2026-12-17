@@ -136,6 +136,68 @@ namespace WindowsGSM.GameServer
         }
 
         /// <summary>
+        /// Arma 2 reads #shutdown from its console. A window started by this program has no console, so AttachConsole fails.
+        /// </summary>
+        public static Process LaunchInConsole(string serverId, string exePath, string arguments, string workingDirectory, bool watchWindow)
+        {
+            Process process = StartInNewConsole(exePath, arguments, workingDirectory);
+            if (process == null)
+            {
+                MirrorConsole(serverId, "The server could not be given its own console (" + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ").");
+                return Launch(serverId, exePath, arguments, workingDirectory, false, false, false, watchWindow);
+            }
+
+            if (watchWindow)
+            {
+                WatchWindows(serverId, process, arguments, workingDirectory);
+            }
+
+            return process;
+        }
+
+        private static Process StartInNewConsole(string exePath, string arguments, string workingDirectory)
+        {
+            var command = new StringBuilder(32768);
+            command.Append('"').Append(exePath).Append('"');
+            if (!string.IsNullOrEmpty(arguments))
+            {
+                command.Append(' ').Append(arguments);
+            }
+
+            var startup = new STARTUPINFO();
+            startup.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+            startup.dwFlags = 0x00000001;
+            startup.wShowWindow = 7;
+            PROCESS_INFORMATION info;
+            const uint createNewConsole = 0x00000010;
+            if (!CreateProcess(exePath, command, IntPtr.Zero, IntPtr.Zero, false, createNewConsole, IntPtr.Zero, workingDirectory, ref startup, out info))
+            {
+                return null;
+            }
+
+            if (info.hThread != IntPtr.Zero)
+            {
+                CloseHandle(info.hThread);
+            }
+
+            if (info.hProcess != IntPtr.Zero)
+            {
+                CloseHandle(info.hProcess);
+            }
+
+            try
+            {
+                Process process = Process.GetProcessById(info.dwProcessId);
+                process.EnableRaisingEvents = true;
+                return process;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// A missing-file box or a crash box keeps arma2oaserver.exe alive and writes nothing to the report.
         /// Dedicated host created is a console line. logFile writes it to server_log.txt. The .rpt stays on Connected to Steam servers until a player joins.
         /// </summary>
@@ -852,6 +914,7 @@ namespace WindowsGSM.GameServer
         private static INPUT_RECORD Key(char character, bool down)
         {
             ushort virtualKey = 0;
+            uint control = 0;
             if (character == '\r')
             {
                 virtualKey = 0x0D;
@@ -862,6 +925,21 @@ namespace WindowsGSM.GameServer
                 if (scan >= 0)
                 {
                     virtualKey = (ushort)(scan & 0xFF);
+                    int state = (scan >> 8) & 0xFF;
+                    if ((state & 1) != 0)
+                    {
+                        control |= 0x0010;
+                    }
+
+                    if ((state & 2) != 0)
+                    {
+                        control |= 0x0008;
+                    }
+
+                    if ((state & 4) != 0)
+                    {
+                        control |= 0x0002;
+                    }
                 }
             }
 
@@ -873,10 +951,46 @@ namespace WindowsGSM.GameServer
                     KeyDown = down ? 1 : 0,
                     RepeatCount = 1,
                     VirtualKeyCode = virtualKey,
-                    UnicodeChar = character
+                    UnicodeChar = character,
+                    ControlKeyState = control
                 }
             };
         }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct STARTUPINFO
+        {
+            public int cb;
+            public string lpReserved;
+            public string lpDesktop;
+            public string lpTitle;
+            public int dwX;
+            public int dwY;
+            public int dwXSize;
+            public int dwYSize;
+            public int dwXCountChars;
+            public int dwYCountChars;
+            public int dwFillAttribute;
+            public int dwFlags;
+            public short wShowWindow;
+            public short cbReserved2;
+            public IntPtr lpReserved2;
+            public IntPtr hStdInput;
+            public IntPtr hStdOutput;
+            public IntPtr hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_INFORMATION
+        {
+            public IntPtr hProcess;
+            public IntPtr hThread;
+            public int dwProcessId;
+            public int dwThreadId;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CreateProcess(string applicationName, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, uint creationFlags, IntPtr environment, string currentDirectory, ref STARTUPINFO startupInfo, out PROCESS_INFORMATION processInformation);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AttachConsole(uint processId);

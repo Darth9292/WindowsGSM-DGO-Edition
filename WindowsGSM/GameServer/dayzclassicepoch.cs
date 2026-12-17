@@ -172,7 +172,7 @@ namespace WindowsGSM.GameServer
             try
             {
                 EpochBug.Collect(_serverData.ServerID);
-                Process process = Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, false, true);
+                Process process = Dedicated.LaunchInConsole(_serverData.ServerID, exe, args.ToString(), root, true);
                 if (AllowsEmbedConsole && process != null)
                 {
                     ClassicConsole.Follow(process, setup.Profiles, _serverData.ServerID);
