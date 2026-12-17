@@ -70,8 +70,8 @@ namespace WindowsGSM.Functions.DayZClassic
 
         /// <summary>
         /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret.
-        /// RConIP stays unset so BattlEye listens on every interface, which is its own default. The game
-        /// address comes from -ip, and a stop dials that address from a socket bound to it.
+        /// When the server is started with -ip, BattlEye opens RCon on that address. RConIP has to be
+        /// the same address. Loopback does not match that bind, so it is not written.
         /// </summary>
         public static void FillRconPassword(string serverId, string game, int gamePort)
         {
@@ -111,8 +111,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
                 else if (trimmed.StartsWith("RConIP", StringComparison.OrdinalIgnoreCase))
                 {
-                    // An explicit loopback address left this BattlEye build with no RCon socket
-                    // once the dedicated server was started on another IP. Drop the line.
+                    // Replaced below with the address -ip actually binds, or removed when -ip is unset.
                     lines[i] = null;
                 }
                 else if (trimmed.StartsWith("RestrictRCon", StringComparison.OrdinalIgnoreCase))
@@ -140,7 +139,46 @@ namespace WindowsGSM.Functions.DayZClassic
                 lines.Add("RestrictRCon 0");
             }
 
+            string listen = RconInterface(serverId);
+            if (listen != null)
+            {
+                lines.Add("RConIP " + listen);
+            }
+
             File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
+        }
+
+        private static string RconInterface(string serverId)
+        {
+            string ip;
+            try
+            {
+                var data = new ServerConfig(serverId);
+                ip = data.ServerIP;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(ip))
+            {
+                return null;
+            }
+
+            ip = ip.Trim().Trim('"');
+            if (ip.Length == 0 || ip == "0.0.0.0" || ip == "127.0.0.1" || ip == "::1" || ip.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            System.Net.IPAddress address;
+            if (!System.Net.IPAddress.TryParse(ip, out address) || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            {
+                return null;
+            }
+
+            return ip;
         }
 
         public static string SteamKey(string game)

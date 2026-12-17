@@ -153,7 +153,7 @@ namespace WindowsGSM.GameServer
 
             Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
             Notice += listen.Length > 0
-                ? " Listening on " + listen + "."
+                ? " Listening on " + listen + ". BattlEye RCon uses that address."
                 : " No IP is set, so Arma 2 picks an adapter.";
             string lifted = ClassicServer.LiftNote(port, storedQuery, query);
             if (!string.IsNullOrWhiteSpace(lifted))
@@ -203,7 +203,7 @@ namespace WindowsGSM.GameServer
 
             try
             {
-                Process process = Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, true);
+                Process process = Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, false, true);
                 if (AllowsEmbedConsole && process != null)
                 {
                     ClassicConsole.Follow(process, profile, _serverData.ServerID);

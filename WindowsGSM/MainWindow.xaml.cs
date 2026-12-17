@@ -2294,9 +2294,33 @@ namespace WindowsGSM
                     classicSave = true;
                     Log(server.ID, "[RCon] " + shutdown.Text);
                 }
-                else if (!string.IsNullOrWhiteSpace(shutdown.Text))
+                else
                 {
-                    Log(server.ID, "[RCon] " + shutdown.Text);
+                    if (!string.IsNullOrWhiteSpace(shutdown.Text))
+                    {
+                        Log(server.ID, "[RCon] " + shutdown.Text);
+                    }
+
+                    if (!Exited() && GameServer.Dedicated.SendConsoleLine(p, "#shutdown"))
+                    {
+                        classicSave = true;
+                        Log(server.ID, "[console] Sent #shutdown to the server console.");
+                    }
+                    else if (!Exited())
+                    {
+                        try
+                        {
+                            p.Refresh();
+                            if (p.MainWindowHandle != IntPtr.Zero)
+                            {
+                                ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "#shutdown");
+                                Log(server.ID, "[console] Posted #shutdown to the server window.");
+                            }
+                        }
+                        catch
+                        {
+                        }
+                    }
                 }
             }
 

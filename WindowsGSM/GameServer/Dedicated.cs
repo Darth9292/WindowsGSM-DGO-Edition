@@ -59,6 +59,11 @@ namespace WindowsGSM.GameServer
 
         public static Process Launch(string serverId, string exePath, string arguments, string workingDirectory, bool captureOutput, bool captureInput, bool mirrorLog)
         {
+            return Launch(serverId, exePath, arguments, workingDirectory, captureOutput, captureInput, mirrorLog, false);
+        }
+
+        public static Process Launch(string serverId, string exePath, string arguments, string workingDirectory, bool captureOutput, bool captureInput, bool mirrorLog, bool watchWindow)
+        {
             bool readPipes = captureOutput || mirrorLog;
             var process = new Process
             {
@@ -122,7 +127,7 @@ namespace WindowsGSM.GameServer
                 process.BeginErrorReadLine();
             }
 
-            if (mirrorLog)
+            if (mirrorLog || watchWindow)
             {
                 WatchWindows(serverId, process, arguments, workingDirectory);
             }
@@ -309,7 +314,7 @@ namespace WindowsGSM.GameServer
 
             if (cfg)
             {
-                return "BattlEye has not loaded BEServer.cfg.";
+                return "BEServer.cfg is in the BattlEye folder. Arma 2 leaves that file in place while it runs.";
             }
 
             return "BattlEye folder has no BEServer.cfg.";
@@ -667,6 +672,74 @@ namespace WindowsGSM.GameServer
         private static readonly object ConsoleLock = new object();
 
         /// <summary>
+        /// Types one line into the server console. Arma 2 reads #shutdown there when BattlEye RCon is silent.
+        /// </summary>
+        public static bool SendConsoleLine(Process process, string line)
+        {
+            if (process == null || string.IsNullOrEmpty(line))
+            {
+                return false;
+            }
+
+            try
+            {
+                if (process.HasExited)
+                {
+                    return false;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+
+            var records = new INPUT_RECORD[line.Length * 2 + 2];
+            int index = 0;
+            foreach (char character in line)
+            {
+                records[index++] = Key(character, true);
+                records[index++] = Key(character, false);
+            }
+
+            records[index++] = Key('\r', true);
+            records[index] = Key('\r', false);
+
+            lock (ConsoleLock)
+            {
+                bool attached = false;
+                try
+                {
+                    FreeConsole();
+                    attached = AttachConsole((uint)process.Id);
+                    if (!attached)
+                    {
+                        return false;
+                    }
+
+                    IntPtr input = GetStdHandle(-10);
+                    if (input == IntPtr.Zero || input == new IntPtr(-1))
+                    {
+                        return false;
+                    }
+
+                    uint written;
+                    return WriteConsoleInput(input, records, (uint)records.Length, out written) && written == (uint)records.Length;
+                }
+                catch
+                {
+                    return false;
+                }
+                finally
+                {
+                    if (attached)
+                    {
+                        FreeConsole();
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Ctrl+C on that server's console. Valheim and the other Unity servers save when they receive it.
         /// </summary>
         public static bool RequestSave(Process process)
@@ -756,8 +829,66 @@ namespace WindowsGSM.GameServer
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
 
+        [StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)]
+        private struct INPUT_RECORD
+        {
+            [FieldOffset(0)]
+            public ushort EventType;
+            [FieldOffset(4)]
+            public KEY_EVENT_RECORD KeyEvent;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct KEY_EVENT_RECORD
+        {
+            public int KeyDown;
+            public ushort RepeatCount;
+            public ushort VirtualKeyCode;
+            public ushort VirtualScanCode;
+            public char UnicodeChar;
+            public uint ControlKeyState;
+        }
+
+        private static INPUT_RECORD Key(char character, bool down)
+        {
+            ushort virtualKey = 0;
+            if (character == '\r')
+            {
+                virtualKey = 0x0D;
+            }
+            else
+            {
+                short scan = VkKeyScan(character);
+                if (scan >= 0)
+                {
+                    virtualKey = (ushort)(scan & 0xFF);
+                }
+            }
+
+            return new INPUT_RECORD
+            {
+                EventType = 1,
+                KeyEvent = new KEY_EVENT_RECORD
+                {
+                    KeyDown = down ? 1 : 0,
+                    RepeatCount = 1,
+                    VirtualKeyCode = virtualKey,
+                    UnicodeChar = character
+                }
+            };
+        }
+
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AttachConsole(uint processId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GetStdHandle(int handle);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool WriteConsoleInput(IntPtr consoleInput, INPUT_RECORD[] buffer, uint length, out uint written);
+
+        [DllImport("user32.dll")]
+        private static extern short VkKeyScan(char character);
 
         [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
         private static extern bool FreeConsole();
