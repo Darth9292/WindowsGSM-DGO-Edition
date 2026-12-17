@@ -94,7 +94,7 @@ namespace WindowsGSM.Functions.DayZClassic
             }
         }
 
-        internal static Report Next(string serverId)
+        internal static List<Report> Pending(string serverId)
         {
             lock (Gate)
             {
@@ -112,14 +112,7 @@ namespace WindowsGSM.Functions.DayZClassic
                     waiting.Add(report);
                 }
 
-                if (waiting.Count == 0)
-                {
-                    return null;
-                }
-
-                Report next = waiting[0];
-                next.Waiting = waiting.Count - 1;
-                return next;
+                return waiting;
             }
         }
 
@@ -135,10 +128,37 @@ namespace WindowsGSM.Functions.DayZClassic
             File.AppendAllText(path, key + Environment.NewLine, new UTF8Encoding(false));
         }
 
-        internal static BugReport.Text ToGitHub(string version, Report report)
+        internal static BugReport.Text ToGitHub(string version, IList<Report> reports)
         {
-            string game = "DayZ Epoch, in game, " + (report.Name ?? string.Empty) + " " + (report.Uid ?? string.Empty) + " at " + (report.Position ?? string.Empty);
-            return BugReport.Create(version, game.Trim(), report.Happened, report.Expected, IssuePage, report.Key);
+            var text = new StringBuilder();
+            text.Append("Reports: ").AppendLine((reports == null ? 0 : reports.Count).ToString(CultureInfo.InvariantCulture));
+            if (reports != null)
+            {
+                int number = 1;
+                foreach (Report report in reports)
+                {
+                    text.AppendLine();
+                    text.Append(number.ToString(CultureInfo.InvariantCulture)).Append(". ");
+                    text.Append(string.IsNullOrWhiteSpace(report.Name) ? "A player" : report.Name.Trim());
+                    if (!string.IsNullOrWhiteSpace(report.Uid))
+                    {
+                        text.Append(' ').Append(report.Uid.Trim());
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(report.Position))
+                    {
+                        text.Append(" at ").Append(report.Position.Trim());
+                    }
+
+                    text.AppendLine();
+                    text.AppendLine("What happened: " + (report.Happened ?? string.Empty).Trim());
+                    text.AppendLine("What you expected: " + (report.Expected ?? string.Empty).Trim());
+                    number++;
+                }
+            }
+
+            string zipName = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            return BugReport.Create(version, "DayZ Epoch, in game", string.Empty, string.Empty, IssuePage, zipName, text.ToString());
         }
 
         private static Report Parse(string line)

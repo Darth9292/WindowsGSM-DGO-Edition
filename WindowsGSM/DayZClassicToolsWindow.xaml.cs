@@ -316,14 +316,14 @@ namespace WindowsGSM
                 return;
             }
 
-            EpochBug.Report report = EpochBug.Next(_serverId);
-            if (report == null)
+            List<EpochBug.Report> reports = EpochBug.Pending(_serverId);
+            if (reports.Count == 0)
             {
                 StatusText.Text = "No new in-game bug reports.";
                 return;
             }
 
-            BugReport.Text issue = EpochBug.ToGitHub(MainWindow.WGSM_VERSION, report);
+            BugReport.Text issue = EpochBug.ToGitHub(MainWindow.WGSM_VERSION, reports);
             bool copied = false;
             try
             {
@@ -339,13 +339,19 @@ namespace WindowsGSM
             {
             }
 
-            string who = string.IsNullOrWhiteSpace(report.Name) ? "A player" : report.Name;
-            string more = report.Waiting > 0 ? " " + report.Waiting.ToString(CultureInfo.InvariantCulture) + " more are waiting." : string.Empty;
+            string count = reports.Count.ToString(CultureInfo.InvariantCulture);
             string note = copied
-                ? "The log zip is on the clipboard. On the GitHub page, click the text and press Ctrl+V."
+                ? count + " in-game bug reports are in the log zip. On the GitHub page, click the text and press Ctrl+V."
                 : "The log zip could not be copied. The GitHub page will still open.";
-            await this.ShowMessageAsync("File on GitHub", who + " reported a bug." + more + " " + note);
-            EpochBug.MarkFiled(_serverId, report.Key);
+            await this.ShowMessageAsync("File on GitHub", note);
+            if (copied)
+            {
+                foreach (EpochBug.Report report in reports)
+                {
+                    EpochBug.MarkFiled(_serverId, report.Key);
+                }
+            }
+
             try
             {
                 Process.Start(issue.Url);
@@ -354,7 +360,7 @@ namespace WindowsGSM
             {
             }
 
-            StatusText.Text = "Opened the GitHub form for " + who + ".";
+            StatusText.Text = "Opened the GitHub form with " + count + " reports.";
         }
 
         private void LoadAll()

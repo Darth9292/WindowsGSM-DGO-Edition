@@ -26,9 +26,9 @@ namespace WindowsGSM.Functions
             return Create(version, game, string.Empty, string.Empty, null);
         }
 
-        internal static Text Create(string version, string game, string happened, string expected, string issuePage, string zipName = null)
+        internal static Text Create(string version, string game, string happened, string expected, string issuePage, string zipName = null, string details = null)
         {
-            string zipPath = WriteZip(version, game, happened, expected, zipName);
+            string zipPath = WriteZip(version, game, happened, expected, zipName, details);
             var body = new StringBuilder();
             if (zipPath == null)
             {
@@ -55,7 +55,7 @@ namespace WindowsGSM.Functions
             };
         }
 
-        private static string WriteZip(string version, string game, string happened, string expected, string zipName)
+        private static string WriteZip(string version, string game, string happened, string expected, string zipName, string details)
         {
             try
             {
@@ -85,14 +85,21 @@ namespace WindowsGSM.Functions
                     readme.AppendLine("Version: " + (string.IsNullOrWhiteSpace(version) ? "unknown" : version));
                     readme.AppendLine("Game: " + (string.IsNullOrWhiteSpace(game) ? string.Empty : game));
                     readme.AppendLine("Passwords were removed.");
-                    if (!string.IsNullOrWhiteSpace(happened))
+                    if (!string.IsNullOrWhiteSpace(details))
                     {
-                        readme.AppendLine("What happened: " + Redact(happened).Trim());
+                        readme.AppendLine(Redact(details).Trim());
                     }
-
-                    if (!string.IsNullOrWhiteSpace(expected))
+                    else
                     {
-                        readme.AppendLine("What you expected: " + Redact(expected).Trim());
+                        if (!string.IsNullOrWhiteSpace(happened))
+                        {
+                            readme.AppendLine("What happened: " + Redact(happened).Trim());
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(expected))
+                        {
+                            readme.AppendLine("What you expected: " + Redact(expected).Trim());
+                        }
                     }
 
                     AddText(zip, "report.txt", readme.ToString());
