@@ -203,11 +203,15 @@ namespace WindowsGSM.Functions.DayZClassic
 
         private static IEnumerable<string> Hosts(string serverId)
         {
+            // A start writes RConIP 127.0.0.1. A server that is already running still has
+            // BattlEye on the game address, so that address is the second try.
+            yield return "127.0.0.1";
+
             string ip = null;
             try
             {
                 var data = new WindowsGSM.Functions.ServerConfig(serverId);
-                ip = data.ServerIP == null ? string.Empty : data.ServerIP.Trim();
+                ip = data.ServerIP == null ? string.Empty : data.ServerIP.Trim().Trim('"');
             }
             catch (Exception)
             {
@@ -218,8 +222,6 @@ namespace WindowsGSM.Functions.DayZClassic
             {
                 yield return ip;
             }
-
-            yield return "127.0.0.1";
         }
 
         private static async Task Finish(Task loop)

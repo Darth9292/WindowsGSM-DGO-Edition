@@ -37,6 +37,7 @@ namespace WindowsGSM.Functions.DayZ
         private readonly object _gate = new object();
         private readonly Dictionary<byte, string> _seenMessages = new Dictionary<byte, string>();
         private UdpClient _udp;
+        private IPEndPoint _peer;
         private Pending _inflight;
         private bool _accepting;
         private int _sequence;
@@ -106,9 +107,19 @@ namespace WindowsGSM.Functions.DayZ
                 waitSeconds = 2;
             }
 
-            using (_udp = new UdpClient())
+            IPAddress address;
+            if (!IPAddress.TryParse(host, out address))
             {
-                _udp.Connect(host, port);
+                IPAddress[] resolved = Dns.GetHostAddresses(host);
+                address = resolved.Length == 0 ? IPAddress.Loopback : resolved[0];
+            }
+
+            _peer = new IPEndPoint(address, port);
+            using (_udp = new UdpClient(AddressFamily.InterNetwork))
+            {
+                // Do not Connect(). On a machine with more than one address, BattlEye can
+                // answer from a different source than the address it was dialed on, and a
+                // connected socket throws that reply away.
                 _udp.Client.ReceiveTimeout = 1000;
                 byte[] login = Build(Prefix(0x00, Encoding.ASCII.GetBytes(password ?? string.Empty)));
                 DateTime deadline = DateTime.UtcNow.AddSeconds(waitSeconds);
@@ -118,18 +129,7 @@ namespace WindowsGSM.Functions.DayZ
                     cancel.ThrowIfCancellationRequested();
                     if (DateTime.UtcNow >= nextSend)
                     {
-                        try
-                        {
-                            _udp.Send(login, login.Length);
-                        }
-                        catch (SocketException ex)
-                        {
-                            if (ex.SocketErrorCode != SocketError.ConnectionReset && ex.SocketErrorCode != SocketError.ConnectionAborted)
-                            {
-                                throw;
-                            }
-                        }
-
+                        Send(login);
                         nextSend = DateTime.UtcNow.AddSeconds(2);
                     }
 
@@ -299,7 +299,7 @@ namespace WindowsGSM.Functions.DayZ
             }
 
             byte[] packet = Build(Prefix(0x01, body));
-            _udp.Send(packet, packet.Length);
+            Send(packet);
             _lastCommandUtc = DateTime.UtcNow;
         }
 
@@ -397,7 +397,27 @@ namespace WindowsGSM.Functions.DayZ
         private void Acknowledge(byte seq)
         {
             byte[] packet = Build(Prefix(0x02, new[] { seq }));
-            _udp.Send(packet, packet.Length);
+            Send(packet);
+        }
+
+        private void Send(byte[] packet)
+        {
+            if (_udp == null || _peer == null || packet == null)
+            {
+                return;
+            }
+
+            try
+            {
+                _udp.Send(packet, packet.Length, _peer);
+            }
+            catch (SocketException ex)
+            {
+                if (ex.SocketErrorCode != SocketError.ConnectionReset && ex.SocketErrorCode != SocketError.ConnectionAborted)
+                {
+                    throw;
+                }
+            }
         }
 
         private bool IsRepeat(byte seq, string text)

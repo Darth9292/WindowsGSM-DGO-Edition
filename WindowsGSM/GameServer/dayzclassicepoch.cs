@@ -127,7 +127,7 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon 127.0.0.1 UDP " + (port + 3) + ". Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter. The DayZ servers on this machine are started with -ip.";

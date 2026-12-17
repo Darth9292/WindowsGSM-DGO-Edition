@@ -90,6 +90,8 @@ namespace WindowsGSM.Functions.DayZClassic
             var lines = new List<string>(File.Exists(path) ? File.ReadAllLines(path) : new string[0]);
             bool foundPort = false;
             bool foundPassword = false;
+            bool foundIp = false;
+            bool foundRestrict = false;
             for (int i = 0; i < lines.Count; i++)
             {
                 string trimmed = lines[i].TrimStart();
@@ -108,6 +110,18 @@ namespace WindowsGSM.Functions.DayZClassic
 
                     foundPassword = true;
                 }
+                else if (trimmed.StartsWith("RConIP", StringComparison.OrdinalIgnoreCase))
+                {
+                    // The game port follows -ip. RCon stays on this machine so a stop can reach it.
+                    lines[i] = "RConIP 127.0.0.1";
+                    foundIp = true;
+                }
+                else if (trimmed.StartsWith("RestrictRCon", StringComparison.OrdinalIgnoreCase))
+                {
+                    // BattlEye's default blocks #shutdown. 0 allows it. The socket is still loopback only.
+                    lines[i] = "RestrictRCon 0";
+                    foundRestrict = true;
+                }
             }
 
             if (!foundPassword)
@@ -118,6 +132,16 @@ namespace WindowsGSM.Functions.DayZClassic
             if (!foundPort)
             {
                 lines.Add(portLine);
+            }
+
+            if (!foundIp)
+            {
+                lines.Add("RConIP 127.0.0.1");
+            }
+
+            if (!foundRestrict)
+            {
+                lines.Add("RestrictRCon 0");
             }
 
             File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));

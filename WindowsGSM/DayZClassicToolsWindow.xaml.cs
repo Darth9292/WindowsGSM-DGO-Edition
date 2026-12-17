@@ -320,7 +320,7 @@ namespace WindowsGSM
             string password;
             if (ClassicRcon.TryRead(_serverId, _game, out port, out password))
             {
-                RconStatus.Text = "RCon listens on UDP " + port.ToString(CultureInfo.InvariantCulture) + " after the server is running. The password stays in BattlEye\\BEServer.cfg.";
+                RconStatus.Text = "RCon listens on 127.0.0.1 UDP " + port.ToString(CultureInfo.InvariantCulture) + " after the next start. The password stays in BattlEye\\BEServer.cfg.";
             }
             else
             {
