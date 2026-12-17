@@ -115,7 +115,7 @@ namespace WindowsGSM.Functions.DayZ
             }
 
             _peer = new IPEndPoint(address, port);
-            using (_udp = new UdpClient(AddressFamily.InterNetwork))
+            using (_udp = Open(address))
             {
                 // Do not Connect(). On a machine with more than one address, BattlEye can
                 // answer from a different source than the address it was dialed on, and a
@@ -167,6 +167,24 @@ namespace WindowsGSM.Functions.DayZ
 
                 throw new TimeoutException("BattlEye RCon did not answer on port " + port + ".");
             }
+        }
+
+        private static UdpClient Open(IPAddress address)
+        {
+            // A tunnel or dedicated address only delivers a local packet when the
+            // socket is bound to that same address. Loopback stays unbound.
+            if (address != null && address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
+            {
+                try
+                {
+                    return new UdpClient(new IPEndPoint(address, 0));
+                }
+                catch (SocketException)
+                {
+                }
+            }
+
+            return new UdpClient(AddressFamily.InterNetwork);
         }
 
         public void Dispose()

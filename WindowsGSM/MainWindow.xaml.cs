@@ -4213,6 +4213,7 @@ namespace WindowsGSM
             if (server == null) { return; }
             _serverMetadata[int.Parse(server.ID)].EmbedConsole = switch_embedconsole.IsOn;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.EmbedConsole, GetServerMetadata(server.ID).EmbedConsole ? "1" : "0");
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.EmbedConsoleSet, "1");
         }
 
         private void Button_AutoRestart_Click(object sender, RoutedEventArgs e)

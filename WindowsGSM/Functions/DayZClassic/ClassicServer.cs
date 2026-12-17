@@ -69,8 +69,9 @@ namespace WindowsGSM.Functions.DayZClassic
         }
 
         /// <summary>
-        /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret,
-        /// so RCon does not wait for a separate setup step.
+        /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret.
+        /// RConIP stays unset so BattlEye listens on every interface, which is its own default. The game
+        /// address comes from -ip, and a stop dials that address from a socket bound to it.
         /// </summary>
         public static void FillRconPassword(string serverId, string game, int gamePort)
         {
@@ -89,11 +90,10 @@ namespace WindowsGSM.Functions.DayZClassic
             var lines = new List<string>(File.Exists(path) ? File.ReadAllLines(path) : new string[0]);
             bool foundPort = false;
             bool foundPassword = false;
-            bool foundIp = false;
             bool foundRestrict = false;
             for (int i = 0; i < lines.Count; i++)
             {
-                string trimmed = lines[i].TrimStart();
+                string trimmed = lines[i] == null ? string.Empty : lines[i].TrimStart();
                 if (trimmed.StartsWith("RConPort", StringComparison.OrdinalIgnoreCase))
                 {
                     lines[i] = portLine;
@@ -111,17 +111,19 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
                 else if (trimmed.StartsWith("RConIP", StringComparison.OrdinalIgnoreCase))
                 {
-                    // The game port follows -ip. RCon stays on this machine so a stop can reach it.
-                    lines[i] = "RConIP 127.0.0.1";
-                    foundIp = true;
+                    // An explicit loopback address left this BattlEye build with no RCon socket
+                    // once the dedicated server was started on another IP. Drop the line.
+                    lines[i] = null;
                 }
                 else if (trimmed.StartsWith("RestrictRCon", StringComparison.OrdinalIgnoreCase))
                 {
-                    // BattlEye's default blocks #shutdown. 0 allows it. The socket is still loopback only.
+                    // BattlEye's default blocks #shutdown. 0 allows it.
                     lines[i] = "RestrictRCon 0";
                     foundRestrict = true;
                 }
             }
+
+            lines.RemoveAll(line => line == null);
 
             if (!foundPassword)
             {
@@ -131,11 +133,6 @@ namespace WindowsGSM.Functions.DayZClassic
             if (!foundPort)
             {
                 lines.Add(portLine);
-            }
-
-            if (!foundIp)
-            {
-                lines.Add("RConIP 127.0.0.1");
             }
 
             if (!foundRestrict)

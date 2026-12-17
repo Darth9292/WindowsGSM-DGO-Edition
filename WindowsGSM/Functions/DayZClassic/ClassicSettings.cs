@@ -413,7 +413,7 @@ namespace WindowsGSM.Functions.DayZClassic
             Add(rules, "voteThreshold", "Vote yes share", "Share of votes that must be yes. The old Arma sample uses 0.33. A decimal is kept. When the line is missing, the stock file writes 2, so a mission vote does not pass.", Kind.Decimal, false, "2", true, "2");
 
             const string log = "Log and checks";
-            Add(log, "logFile", "Console log file", "Where the server console log is written, next to the profile. server_log.txt is the usual name.", Kind.Text, false, "server_log.txt", true, "server_log.txt");
+            Add(log, "logFile", "Console log file", "Where the server console log is written, next to the profile. The embedded console reads this file. server_log.txt is the usual name.", Kind.Text, true, "server_log.txt", true, "server_log.txt");
             Add(log, "timeStampFormat", "Log time format", "none, short, or full. Short is the stock Epoch value.", Kind.Text, false, "short", true, "short");
             Add(log, "doubleIdDetected", "Duplicate id command", "Command Arma runs when the same id is already on. Empty runs nothing.", Kind.Script, false, "", true, "");
             Add(log, "onUserConnected", "Player connected command", "Command Arma runs when a player finishes connecting. Empty runs nothing.", Kind.Script, false, "", true, "");

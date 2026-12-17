@@ -30,6 +30,7 @@ namespace WindowsGSM.Functions
             public const string RestartCrontab = "restartcrontab";
             public const string CrontabFormat = "crontabformat";
             public const string EmbedConsole = "embedconsole";
+            public const string EmbedConsoleSet = "embedconsoleset";
             public const string AutoStartAlert = "autostartalert";
             public const string AutoRestartAlert = "autorestartalert";
             public const string AutoUpdateAlert = "autoupdatealert";
@@ -61,6 +62,7 @@ namespace WindowsGSM.Functions
         public bool RestartCrontab;
         public string CrontabFormat;
         public bool EmbedConsole;
+        public bool EmbedConsoleSet;
         public bool AutoStartAlert;
         public bool AutoRestartAlert;
         public bool AutoUpdateAlert;
@@ -133,6 +135,7 @@ namespace WindowsGSM.Functions
                             case SettingName.RestartCrontab: RestartCrontab = keyvalue[1] == "1"; break;
                             case SettingName.CrontabFormat: CrontabFormat = keyvalue[1]; break;
                             case SettingName.EmbedConsole: EmbedConsole = keyvalue[1] == "1"; break;
+                            case SettingName.EmbedConsoleSet: EmbedConsoleSet = keyvalue[1] == "1"; break;
                             case SettingName.AutoStartAlert: AutoStartAlert = keyvalue[1] == "1"; break;
                             case SettingName.AutoRestartAlert: AutoRestartAlert = keyvalue[1] == "1"; break;
                             case SettingName.AutoUpdateAlert: AutoUpdateAlert = keyvalue[1] == "1"; break;
@@ -142,6 +145,20 @@ namespace WindowsGSM.Functions
                             case SettingName.CPUAffinity: CPUAffinity = keyvalue[1]; break;
                             case SettingName.AutoScroll: AutoScroll = keyvalue[1] == "1"; break;
                         }
+                    }
+                }
+
+                if (ClassicGame(ServerGame) && !EmbedConsoleSet)
+                {
+                    EmbedConsole = true;
+                    EmbedConsoleSet = true;
+                    try
+                    {
+                        SetSetting(ServerID, SettingName.EmbedConsole, "1");
+                        SetSetting(ServerID, SettingName.EmbedConsoleSet, "1");
+                    }
+                    catch
+                    {
                     }
                 }
             }
@@ -187,7 +204,8 @@ namespace WindowsGSM.Functions
             ServerMaxPlayer = gameServer.Maxplayers;
             ServerGSLT = string.Empty;
             ServerParam = gameServer.Additional;
-            EmbedConsole = serverGame == GameServer.DAYZ.FullName;
+            EmbedConsole = serverGame == GameServer.DAYZ.FullName || ClassicGame(serverGame);
+            EmbedConsoleSet = true;
 
             AutoRestart = false;
             AutoStart = false;
@@ -247,6 +265,7 @@ namespace WindowsGSM.Functions
                     textwriter.WriteLine($"{SettingName.CrontabFormat}=\"{CrontabFormat}\"");
                     textwriter.WriteLine(string.Empty);
                     textwriter.WriteLine($"{SettingName.EmbedConsole}=\"{(EmbedConsole ? "1" : "0")}\"");
+                    textwriter.WriteLine($"{SettingName.EmbedConsoleSet}=\"1\"");
                     textwriter.WriteLine($"{SettingName.AutoScroll}=\"{(AutoScroll ? "1" : "0")}\"");
                     textwriter.WriteLine(string.Empty);
                     textwriter.WriteLine($"{SettingName.AutoStartAlert}=\"1\"");
@@ -419,6 +438,11 @@ namespace WindowsGSM.Functions
             }
 
             return string.Empty;
+        }
+
+        private static bool ClassicGame(string game)
+        {
+            return game == GameServer.DAYZMOD.FullName || game == GameServer.DAYZEPOCH.FullName;
         }
 
         public static void SetSetting(string serverId, string settingName, string data)

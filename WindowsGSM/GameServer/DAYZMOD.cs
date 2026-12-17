@@ -28,7 +28,7 @@ namespace WindowsGSM.GameServer
 
         public const string FullName = "Arma 2: DayZ Mod";
         public string StartPath = "arma2oaserver.exe";
-        public bool AllowsEmbedConsole = false;
+        public bool AllowsEmbedConsole = true;
         // Game, query, Steam, and BattlEye RCon. Query is the game port plus 1, because Arma 2 binds that port itself.
         // Steam is the game port plus 2. RCon is the game port plus 3.
         public int PortIncrements = 4;
@@ -151,7 +151,7 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon 127.0.0.1 UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter.";
@@ -203,7 +203,13 @@ namespace WindowsGSM.GameServer
 
             try
             {
-                return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, true);
+                Process process = Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), root, false, false, true);
+                if (AllowsEmbedConsole && process != null)
+                {
+                    ClassicConsole.Follow(process, profile, _serverData.ServerID);
+                }
+
+                return process;
             }
             catch (Exception ex)
             {
