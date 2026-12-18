@@ -102,6 +102,11 @@ namespace WindowsGSM.Functions.DayZ
 
         public void Run(string host, int port, string password, CancellationToken cancel, Action<string> log, int waitSeconds)
         {
+            Run(host, port, password, cancel, log, waitSeconds, true);
+        }
+
+        public void Run(string host, int port, string password, CancellationToken cancel, Action<string> log, int waitSeconds, bool bindLocal)
+        {
             if (waitSeconds < 2)
             {
                 waitSeconds = 2;
@@ -115,7 +120,7 @@ namespace WindowsGSM.Functions.DayZ
             }
 
             _peer = new IPEndPoint(address, port);
-            using (_udp = Open(address))
+            using (_udp = Open(address, bindLocal))
             {
                 // Do not Connect(). On a machine with more than one address, BattlEye can
                 // answer from a different source than the address it was dialed on, and a
@@ -169,11 +174,11 @@ namespace WindowsGSM.Functions.DayZ
             }
         }
 
-        private static UdpClient Open(IPAddress address)
+        private static UdpClient Open(IPAddress address, bool bindLocal)
         {
-            // A tunnel or dedicated address only delivers a local packet when the
-            // socket is bound to that same address. Loopback stays unbound.
-            if (address != null && address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
+            // Binding the socket to a tunnel address sends the packet out that tunnel.
+            // Loopback, and any dial that opts out, stays unbound.
+            if (bindLocal && address != null && address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
             {
                 try
                 {

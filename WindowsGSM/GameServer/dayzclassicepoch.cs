@@ -127,8 +127,14 @@ namespace WindowsGSM.GameServer
 
             Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Mods load as " + modLine.TrimEnd(';') + ". @DayZ_Epoch_Server is last so its scripts stay in charge. Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
             Notice += listen.Length > 0
-                ? " Listening on " + listen + ". BattlEye RCon uses that address."
+                ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter. The DayZ servers on this machine are started with -ip.";
+            Notice += " BattlEye RCon listens on 127.0.0.1 UDP " + (port + 3).ToString(CultureInfo.InvariantCulture) + ".";
+            string rconNote = ClassicServer.RconPasswordNote(_serverData.ServerID, FullName);
+            if (!string.IsNullOrWhiteSpace(rconNote))
+            {
+                Notice += " " + rconNote;
+            }
             string lifted = ClassicServer.LiftNote(port, storedQuery, query);
             if (!string.IsNullOrWhiteSpace(lifted))
             {

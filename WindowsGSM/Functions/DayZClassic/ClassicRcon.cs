@@ -11,7 +11,7 @@ namespace WindowsGSM.Functions.DayZClassic
     /// <summary>
     /// One-shot BattlEye commands for an Arma 2 DayZ Mod or Epoch server.
     /// The password and port live in the profile BattlEye\BEServer.cfg.
-    /// A stop dials the game IP first, from a socket bound to that address, then 127.0.0.1.
+    /// RCon is on 127.0.0.1. The game IP is only a fallback, and that socket is not bound to the tunnel.
     /// </summary>
     internal static class ClassicRcon
     {
@@ -58,20 +58,20 @@ namespace WindowsGSM.Functions.DayZClassic
             CancellationTokenSource cancel = null;
             Task loop = null;
             Exception error = null;
-            foreach (string host in Hosts(serverId))
+            foreach (Attempt attempt in Attempts(serverId))
             {
-                tried.Add(host);
+                tried.Add(attempt.Host);
                 error = null;
                 rcon = new BattlEyeRCon();
                 cancel = new CancellationTokenSource();
                 BattlEyeRCon session = rcon;
                 CancellationToken token = cancel.Token;
-                string address = host;
+                Attempt dial = attempt;
                 loop = Task.Run(() =>
                 {
                     try
                     {
-                        session.Run(address, port, password, token, null, 8);
+                        session.Run(dial.Host, port, password, token, null, 8, dial.BindLocal);
                     }
                     catch (OperationCanceledException)
                     {
@@ -202,9 +202,15 @@ namespace WindowsGSM.Functions.DayZClassic
             return port > 0 && !string.IsNullOrWhiteSpace(password);
         }
 
-        private static IEnumerable<string> Hosts(string serverId)
+        private struct Attempt
         {
-            // BattlEye follows the address from -ip. Dial that before loopback.
+            public string Host;
+            public bool BindLocal;
+        }
+
+        private static IEnumerable<Attempt> Attempts(string serverId)
+        {
+            yield return new Attempt { Host = "127.0.0.1", BindLocal = false };
             string ip = null;
             try
             {
@@ -218,10 +224,8 @@ namespace WindowsGSM.Functions.DayZClassic
 
             if (ip != null && ip.Length > 0 && ip != "0.0.0.0" && ip != "127.0.0.1" && !ip.Equals("localhost", StringComparison.OrdinalIgnoreCase) && ip != "::1")
             {
-                yield return ip;
+                yield return new Attempt { Host = ip, BindLocal = false };
             }
-
-            yield return "127.0.0.1";
         }
 
         private static async Task Finish(Task loop)

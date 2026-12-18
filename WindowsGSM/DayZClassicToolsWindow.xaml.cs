@@ -381,7 +381,7 @@ namespace WindowsGSM
             string password;
             if (ClassicRcon.TryRead(_serverId, _game, out port, out password))
             {
-                RconStatus.Text = "RCon listens on the server IP, UDP " + port.ToString(CultureInfo.InvariantCulture) + ", after the next start. The password stays in BattlEye\\BEServer.cfg.";
+                RconStatus.Text = "RCon listens on 127.0.0.1, UDP " + port.ToString(CultureInfo.InvariantCulture) + ", after the next start. Kick, ban, and shutdown use that. The password stays in BattlEye\\BEServer.cfg.";
             }
             else
             {
@@ -396,12 +396,12 @@ namespace WindowsGSM
 
         private async void RconLock_Click(object sender, RoutedEventArgs e)
         {
-            await RunRcon(new[] { "lock" }, false);
+            await RunRcon(new[] { "#lock" }, false);
         }
 
         private async void RconUnlock_Click(object sender, RoutedEventArgs e)
         {
-            await RunRcon(new[] { "unlock" }, false);
+            await RunRcon(new[] { "#unlock" }, false);
         }
 
         private async void RconShutdown_Click(object sender, RoutedEventArgs e)

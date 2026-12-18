@@ -70,8 +70,8 @@ namespace WindowsGSM.Functions.DayZClassic
 
         /// <summary>
         /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret.
-        /// When the server is started with -ip, BattlEye opens RCon on that address. RConIP has to be
-        /// the same address. Loopback does not match that bind, so it is not written.
+        /// RCon stays on 127.0.0.1. The game can still use -ip for players. BattlEye's default RestrictRCon
+        /// is 1, which blocks kick, ban, and #shutdown, so this writes 0.
         /// </summary>
         public static void FillRconPassword(string serverId, string game, int gamePort)
         {
@@ -91,6 +91,7 @@ namespace WindowsGSM.Functions.DayZClassic
             bool foundPort = false;
             bool foundPassword = false;
             bool foundRestrict = false;
+            bool foundListen = false;
             for (int i = 0; i < lines.Count; i++)
             {
                 string trimmed = lines[i] == null ? string.Empty : lines[i].TrimStart();
@@ -111,8 +112,8 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
                 else if (trimmed.StartsWith("RConIP", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Replaced below with the address -ip actually binds, or removed when -ip is unset.
-                    lines[i] = null;
+                    lines[i] = "RConIP 127.0.0.1";
+                    foundListen = true;
                 }
                 else if (trimmed.StartsWith("RestrictRCon", StringComparison.OrdinalIgnoreCase))
                 {
@@ -139,46 +140,40 @@ namespace WindowsGSM.Functions.DayZClassic
                 lines.Add("RestrictRCon 0");
             }
 
-            string listen = RconInterface(serverId);
-            if (listen != null)
+            if (!foundListen)
             {
-                lines.Add("RConIP " + listen);
+                lines.Add("RConIP 127.0.0.1");
             }
 
             File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
         }
 
-        private static string RconInterface(string serverId)
+        public static string RconPasswordNote(string serverId, string game)
         {
-            string ip;
-            try
-            {
-                var data = new ServerConfig(serverId);
-                ip = data.ServerIP;
-            }
-            catch (Exception)
+            string password = Dedicated.ReadSecret(AdminPath(serverId, game));
+            if (string.IsNullOrWhiteSpace(password))
             {
                 return null;
             }
 
-            if (string.IsNullOrWhiteSpace(ip))
+            password = password.Trim();
+            if (password.Length > 32)
             {
-                return null;
+                return "The RCon password is longer than 32 characters. BattlEye does not open RCon until it is shorter.";
             }
 
-            ip = ip.Trim().Trim('"');
-            if (ip.Length == 0 || ip == "0.0.0.0" || ip == "127.0.0.1" || ip == "::1" || ip.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            for (int i = 0; i < password.Length; i++)
             {
-                return null;
+                char c = password[i];
+                bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+                bool digit = c >= '0' && c <= '9';
+                if (!letter && !digit)
+                {
+                    return "The RCon password needs letters and numbers only. BattlEye does not open RCon when it contains anything else.";
+                }
             }
 
-            System.Net.IPAddress address;
-            if (!System.Net.IPAddress.TryParse(ip, out address) || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
-            {
-                return null;
-            }
-
-            return ip;
+            return null;
         }
 
         public static string SteamKey(string game)
