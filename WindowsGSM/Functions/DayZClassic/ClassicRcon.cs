@@ -27,8 +27,26 @@ namespace WindowsGSM.Functions.DayZClassic
 
             var lines = new List<string>(File.ReadAllLines(path));
             password = Read(lines, "RConPassword");
-            port = Parse(Read(lines, "RConPort"));
+            port = ServerGamePort(serverId);
+            if (port <= 0)
+            {
+                port = Parse(Read(lines, "RConPort"));
+            }
+
             return port > 0 && !string.IsNullOrWhiteSpace(password);
+        }
+
+        private static int ServerGamePort(string serverId)
+        {
+            try
+            {
+                var data = new WindowsGSM.Functions.ServerConfig(serverId);
+                return Parse(data.ServerPort);
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
         }
 
         public static async Task<RconCommandResult> CommandAsync(string serverId, string game, string command)
