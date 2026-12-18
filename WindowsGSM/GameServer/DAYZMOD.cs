@@ -29,8 +29,8 @@ namespace WindowsGSM.GameServer
         public const string FullName = "Arma 2: DayZ Mod";
         public string StartPath = "arma2oaserver.exe";
         public bool AllowsEmbedConsole = true;
-        // Game, query, Steam, and BattlEye RCon. Query is the game port plus 1, because Arma 2 binds that port itself.
-        // Steam is the game port plus 2. RCon is the game port plus 4.
+        // Query is the game port plus 1, because Arma 2 binds that port itself. Steam is the game port plus 2.
+        // BattlEye RCon uses the game port. The extra slots stay reserved so the next server stays off query and Steam.
         public int PortIncrements = 4;
         public dynamic QueryMethod = new Query.A2S();
         public bool loginAnonymous = false;
@@ -155,7 +155,7 @@ namespace WindowsGSM.GameServer
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter.";
-            Notice += " BattlEye RCon is UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + " on every interface.";
+            Notice += " BattlEye RCon uses the game port. This server does not open a separate RCon socket.";
             string rconNote = ClassicServer.RconPasswordNote(_serverData.ServerID, FullName);
             if (!string.IsNullOrWhiteSpace(rconNote))
             {

@@ -11,7 +11,7 @@ namespace WindowsGSM.Functions.DayZClassic
     /// <summary>
     /// One-shot BattlEye commands for an Arma 2 DayZ Mod or Epoch server.
     /// The password and port live in the profile BattlEye\BEServer.cfg.
-        /// The first dial is 127.0.0.1. The server address is the fallback, and that socket is not bound to the tunnel.
+    /// The game socket is bound to -ip, so the server address is dialed first. Loopback is the fallback when no address is set.
     /// </summary>
     internal static class ClassicRcon
     {
@@ -210,7 +210,6 @@ namespace WindowsGSM.Functions.DayZClassic
 
         private static IEnumerable<Attempt> Attempts(string serverId)
         {
-            yield return new Attempt { Host = "127.0.0.1", BindLocal = false };
             string ip = null;
             try
             {
@@ -226,6 +225,8 @@ namespace WindowsGSM.Functions.DayZClassic
             {
                 yield return new Attempt { Host = ip, BindLocal = false };
             }
+
+            yield return new Attempt { Host = "127.0.0.1", BindLocal = false };
         }
 
         private static async Task Finish(Task loop)

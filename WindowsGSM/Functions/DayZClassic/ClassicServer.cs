@@ -70,9 +70,9 @@ namespace WindowsGSM.Functions.DayZClassic
 
         /// <summary>
         /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret.
-        /// With -ip set, this BattlEye build opens RCon on that address only. A stop on the same machine
-        /// does not get the reply back from the tunnel, and 127.0.0.1 is not that address.
-        /// RConIP 0.0.0.0 asks for every interface, which includes 127.0.0.1.
+        /// Arma 2 OA calls BattlEye Init with version 11. This DLL then watches the game port and does not
+        /// bind RConPort, so the port written here is the game port and the stop dials that socket.
+        /// RConIP is removed. This path does not use it, and 0.0.0.0 did not open a socket.
         /// BattlEye's default RestrictRCon is 1, which blocks kick, ban, and #shutdown, so this writes 0.
         /// </summary>
         public static void FillRconPassword(string serverId, string game, int gamePort)
@@ -95,7 +95,6 @@ namespace WindowsGSM.Functions.DayZClassic
             bool foundPort = false;
             bool foundPassword = false;
             bool foundRestrict = false;
-            bool foundIp = false;
             bool foundLog = false;
             for (int i = 0; i < lines.Count; i++)
             {
@@ -107,8 +106,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
                 else if (trimmed.StartsWith("RConIP", StringComparison.OrdinalIgnoreCase))
                 {
-                    lines[i] = "RConIP 0.0.0.0";
-                    foundIp = true;
+                    lines[i] = null;
                 }
                 else if (trimmed.StartsWith("LogFile", StringComparison.OrdinalIgnoreCase))
                 {
@@ -133,6 +131,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
             }
 
+            lines.RemoveAll(delegate(string line) { return line == null; });
             if (!foundPassword)
             {
                 lines.Insert(0, "RConPassword " + password);
@@ -141,11 +140,6 @@ namespace WindowsGSM.Functions.DayZClassic
             if (!foundPort)
             {
                 lines.Add(portLine);
-            }
-
-            if (!foundIp)
-            {
-                lines.Add("RConIP 0.0.0.0");
             }
 
             if (!foundRestrict)
@@ -309,8 +303,9 @@ namespace WindowsGSM.Functions.DayZClassic
         }
 
         /// <summary>
-        /// BattlEye RCon is the game port plus 4. DayZ Standalone answers on that port (2302 uses 2306).
-        /// Plus 3 is inside the ports the game and BattlEye already bind, and dialing it never got an answer.
+        /// Arma 2 OA is game index 0 in BEServer.dll v1.219, and arma2oaserver calls Init with version 11.
+        /// That DLL binds its own RCon socket only for game index 2 or higher (DayZ Standalone) or version 16 or higher.
+        /// On Arma 2 it watches recvfrom on the game port. Dialing game+4 found no socket.
         /// </summary>
         public static int RconPort(int gamePort)
         {
@@ -319,13 +314,12 @@ namespace WindowsGSM.Functions.DayZClassic
                 gamePort = 2302;
             }
 
-            int port = gamePort + 4;
-            if (port > 65535)
+            if (gamePort > 65535)
             {
                 return 65535;
             }
 
-            return port;
+            return gamePort;
         }
 
         /// <summary>
