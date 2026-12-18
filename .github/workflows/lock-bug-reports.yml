@@ -1,0 +1,42 @@
+name: Lock bug report comments
+
+on:
+  issues:
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lock the report and drop outside comments
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          EVENT: ${{ github.event_name }}
+          ROLE: ${{ github.event.comment.author_association }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: |
+          meta=$(gh api "repos/$REPO/issues/$ISSUE" --jq '{labels: [.labels[].name], body: .body}')
+          labels=$(printf '%s' "$meta" | jq -r '.labels | join(",")')
+          body=$(printf '%s' "$meta" | jq -r '.body // ""')
+          bug=0
+          case ",$labels," in
+            *,bug,*) bug=1 ;;
+          esac
+          if [ "$bug" != 1 ] && ! printf '%s' "$body" | grep -q 'The log zip is on the clipboard'; then
+            exit 0
+          fi
+          gh api --method PUT "repos/$REPO/issues/$ISSUE/lock" || true
+          if [ "$EVENT" != "issue_comment" ] || [ -z "$COMMENT" ]; then
+            exit 0
+          fi
+          case "$ROLE" in
+            OWNER|MEMBER|COLLABORATOR) exit 0 ;;
+          esac
+          gh api --method DELETE "repos/$REPO/issues/comments/$COMMENT"
