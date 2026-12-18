@@ -381,7 +381,7 @@ namespace WindowsGSM
             string password;
             if (ClassicRcon.TryRead(_serverId, _game, out port, out password))
             {
-                RconStatus.Text = "RCon is UDP " + port.ToString(CultureInfo.InvariantCulture) + " after the next start. A stop types shutdown into the Arma console window. The password stays in BattlEye\\BEServer.cfg.";
+                RconStatus.Text = "RCon is UDP " + port.ToString(CultureInfo.InvariantCulture) + " after the next start. Kick, ban, and shutdown use it. The password stays in BattlEye\\BEServer.cfg.";
             }
             else
             {
@@ -785,7 +785,7 @@ namespace WindowsGSM
                 : string.Empty;
             StatusText.Text = reset
                 ? "Settings are back to the stock file. The server name, game port, player slots, and admin password were kept. Restart the server before this applies."
-                : "Saved. Query UDP " + query.ToString(CultureInfo.InvariantCulture) + ", Steam UDP " + (gamePort + 2).ToString(CultureInfo.InvariantCulture) + ", RCon UDP " + (gamePort + 3).ToString(CultureInfo.InvariantCulture) + ". Restart the server before this applies." + keptMission;
+                : "Saved. Query UDP " + query.ToString(CultureInfo.InvariantCulture) + ", Steam UDP " + (gamePort + 2).ToString(CultureInfo.InvariantCulture) + ", RCon UDP " + ClassicServer.RconPort(gamePort).ToString(CultureInfo.InvariantCulture) + ". Restart the server before this applies." + keptMission;
         }
 
         private string ValidateSettings()
@@ -866,7 +866,7 @@ namespace WindowsGSM
             }
 
             int query = ClassicServer.ResolveQuery(gamePort, 0);
-            editor.Derived.Text = "Query UDP " + query.ToString(CultureInfo.InvariantCulture) + ". Arma 2 uses this port, and the log calls it Steam Query Port. Steam UDP " + (gamePort + ClassicServer.SteamOffset(_game)).ToString(CultureInfo.InvariantCulture) + ". BattlEye RCon UDP " + (gamePort + 3).ToString(CultureInfo.InvariantCulture) + ".";
+            editor.Derived.Text = "Query UDP " + query.ToString(CultureInfo.InvariantCulture) + ". Arma 2 uses this port, and the log calls it Steam Query Port. Steam UDP " + (gamePort + ClassicServer.SteamOffset(_game)).ToString(CultureInfo.InvariantCulture) + ". BattlEye RCon UDP " + ClassicServer.RconPort(gamePort).ToString(CultureInfo.InvariantCulture) + ".";
         }
 
         private void SetEditor(string key, string value)

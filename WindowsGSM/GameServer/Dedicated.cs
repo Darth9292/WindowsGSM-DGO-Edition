@@ -284,6 +284,12 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(profiles))
             {
                 dirs.Add(profiles);
+                string profileName = ArgumentValue(arguments, "name");
+                if (!string.IsNullOrWhiteSpace(profileName))
+                {
+                    dirs.Add(Path.Combine(profiles, profileName));
+                }
+
                 string users = Path.Combine(profiles, "Users");
                 if (Directory.Exists(users))
                 {

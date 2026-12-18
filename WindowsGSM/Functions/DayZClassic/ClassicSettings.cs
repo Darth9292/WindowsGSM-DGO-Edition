@@ -386,7 +386,7 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             const string ports = "Ports";
-            Add(ports, "gamePort", "Game port", "The port players connect to. It is the -port launch parameter, and it is the port WindowsGSM stores for this server. Query becomes this plus 1, Steam plus 2, and BattlEye RCon plus 3. Arma 2 ignores a different query port. Restart to apply.", Kind.Port, false, "2302", false, "2302");
+            Add(ports, "gamePort", "Game port", "The port players connect to. It is the -port launch parameter, and it is the port WindowsGSM stores for this server. Query becomes this plus 1, Steam plus 2, and BattlEye RCon plus 4. Arma 2 ignores a different query port. Restart to apply.", Kind.Port, false, "2302", false, "2302");
 
             const string name = "Name and access";
             Add(name, "hostname", "Server name", "The name in the server browser. The same name is stored for this server in WindowsGSM.", Kind.Text, true, "", true, "");

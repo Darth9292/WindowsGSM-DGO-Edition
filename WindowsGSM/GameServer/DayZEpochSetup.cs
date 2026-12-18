@@ -938,7 +938,7 @@ namespace WindowsGSM.GameServer
         {
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, "BEServer.cfg");
-            string portLine = "RConPort " + (gamePort + 3).ToString(CultureInfo.InvariantCulture);
+            string portLine = "RConPort " + ClassicServer.RconPort(gamePort).ToString(CultureInfo.InvariantCulture);
             string password = Dedicated.ReadSecret(ServerPath.GetServersConfigs(serverId, "epoch-admin.txt"));
             if (string.IsNullOrWhiteSpace(password))
             {

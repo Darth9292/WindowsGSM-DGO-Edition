@@ -697,7 +697,7 @@ namespace WindowsGSM.GameServer
             {
                 File.Move(old, path);
             }
-            string portLine = "RConPort " + (gamePort + 3).ToString(CultureInfo.InvariantCulture);
+            string portLine = "RConPort " + ClassicServer.RconPort(gamePort).ToString(CultureInfo.InvariantCulture);
             if (!File.Exists(path))
             {
                 string password = Dedicated.ReadSecret(ServerPath.GetServersConfigs(serverId, "dayzmod-admin.txt"));

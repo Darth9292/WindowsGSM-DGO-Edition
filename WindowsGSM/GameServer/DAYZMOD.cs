@@ -30,7 +30,7 @@ namespace WindowsGSM.GameServer
         public string StartPath = "arma2oaserver.exe";
         public bool AllowsEmbedConsole = true;
         // Game, query, Steam, and BattlEye RCon. Query is the game port plus 1, because Arma 2 binds that port itself.
-        // Steam is the game port plus 2. RCon is the game port plus 3.
+        // Steam is the game port plus 2. RCon is the game port plus 4.
         public int PortIncrements = 4;
         public dynamic QueryMethod = new Query.A2S();
         public bool loginAnonymous = false;
@@ -151,11 +151,11 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter.";
-            Notice += " BattlEye RCon is UDP " + (port + 3).ToString(CultureInfo.InvariantCulture) + ". A stop types shutdown into the Arma console window.";
+            Notice += " BattlEye RCon is UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + ".";
             string rconNote = ClassicServer.RconPasswordNote(_serverData.ServerID, FullName);
             if (!string.IsNullOrWhiteSpace(rconNote))
             {

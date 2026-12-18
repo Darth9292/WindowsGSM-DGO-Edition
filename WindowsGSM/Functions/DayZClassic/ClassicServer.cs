@@ -87,7 +87,7 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             password = password.Trim();
-            string portLine = "RConPort " + (gamePort + 3).ToString(CultureInfo.InvariantCulture);
+            string portLine = "RConPort " + RconPort(gamePort).ToString(CultureInfo.InvariantCulture);
             var lines = new List<string>(File.Exists(path) ? File.ReadAllLines(path) : new string[0]);
             bool foundPort = false;
             bool foundPassword = false;
@@ -180,6 +180,26 @@ namespace WindowsGSM.Functions.DayZClassic
         {
             // The query port takes the game port plus 1. Steam takes the next port.
             return 2;
+        }
+
+        /// <summary>
+        /// BattlEye RCon is the game port plus 4. DayZ Standalone answers on that port (2302 uses 2306).
+        /// Plus 3 is inside the ports the game and BattlEye already bind, and dialing it never got an answer.
+        /// </summary>
+        public static int RconPort(int gamePort)
+        {
+            if (gamePort < 1)
+            {
+                gamePort = 2302;
+            }
+
+            int port = gamePort + 4;
+            if (port > 65535)
+            {
+                return 65535;
+            }
+
+            return port;
         }
 
         /// <summary>

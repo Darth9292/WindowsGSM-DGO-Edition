@@ -224,6 +224,17 @@ namespace WindowsGSM.Functions
             var paths = new List<string>();
             AddLog(paths, Path.Combine(folder, "server_log.txt"));
             AddLog(paths, Path.Combine(folder, "server_console.log"));
+            try
+            {
+                foreach (string sub in Directory.GetDirectories(folder))
+                {
+                    AddLog(paths, Path.Combine(sub, "server_log.txt"));
+                    AddLog(paths, Path.Combine(sub, "server_console.log"));
+                }
+            }
+            catch
+            {
+            }
             string users = Path.Combine(folder, "Users");
             if (Directory.Exists(users))
             {

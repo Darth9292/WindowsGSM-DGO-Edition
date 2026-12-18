@@ -30,7 +30,7 @@ namespace WindowsGSM.GameServer
         public string StartPath = "arma2oaserver.exe";
         public bool AllowsEmbedConsole = true;
         // Game, query, Steam, and BattlEye RCon. Query is the game port plus 1, because Arma 2 binds that port itself.
-        // Steam is the game port plus 2. RCon is the game port plus 3.
+        // Steam is the game port plus 2. RCon is the game port plus 4.
         public int PortIncrements = 4;
         public dynamic QueryMethod = new Query.A2S();
         public bool loginAnonymous = false;
@@ -125,11 +125,11 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(launchParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + (port + 3) + ". Mods load as " + modLine.TrimEnd(';') + ". @DayZ_Epoch_Server is last so its scripts stay in charge. Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + ". Mods load as " + modLine.TrimEnd(';') + ". @DayZ_Epoch_Server is last so its scripts stay in charge. Steam app 33930. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The admin password is configs\\epoch-admin.txt. Settings, the hive, launcher mods, and RCon are in DayZ Epoch Tools.";
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter. The DayZ servers on this machine are started with -ip.";
-            Notice += " BattlEye RCon is UDP " + (port + 3).ToString(CultureInfo.InvariantCulture) + ". A stop types shutdown into the Arma console window.";
+            Notice += " BattlEye RCon is UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + ".";
             string rconNote = ClassicServer.RconPasswordNote(_serverData.ServerID, FullName);
             if (!string.IsNullOrWhiteSpace(rconNote))
             {
