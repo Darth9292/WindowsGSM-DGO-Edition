@@ -4701,8 +4701,13 @@ namespace WindowsGSM
 
         public async Task StopDayZFromTools(string serverId)
         {
+            await StopFromTools(serverId);
+        }
+
+        public async Task StopFromTools(string serverId)
+        {
             var server = GetServerTableById(serverId);
-            if (server == null || server.Game != GameServer.DAYZ.FullName)
+            if (server == null || (server.Game != GameServer.DAYZ.FullName && !ClassicServer.IsClassic(server.Game)))
             {
                 return;
             }

@@ -10,6 +10,7 @@ using Discord;
 using Discord.WebSocket;
 using WindowsGSM.Functions;
 using WindowsGSM.Functions.DayZ;
+using WindowsGSM.Functions.DayZClassic;
 using WindowsGSM.Functions.Workshop;
 using WindowsGSM.GameServer;
 using WindowsGSM.GameServer.Query;
@@ -742,6 +743,7 @@ namespace WindowsGSM.DiscordBot
         private PanelView ServerView(PanelState state, ServerSnapshot snap)
         {
             bool dayz = snap.Game == DAYZ.FullName;
+            bool rconGame = dayz || ClassicServer.IsClassic(snap.Game);
             bool workshop = WorkshopCatalog.TryGet(snap.Game, out _);
             var body = new StringBuilder();
             body.Append(snap.Name).Append(" is ").Append(snap.Status).Append(".\n");
@@ -763,7 +765,7 @@ namespace WindowsGSM.DiscordBot
             components.WithButton(Button("Last crash", Id("wgsm", "act", "crash", snap.Id), ButtonStyle.Secondary, !dayz), 2);
             components.WithButton(Button("Ban.txt", Id("wgsm", "view", "bans", snap.Id, "0"), ButtonStyle.Secondary, !dayz), 2);
             components.WithButton(Button("Profiles", Id("wgsm", "view", "profiles", snap.Id, "0"), ButtonStyle.Secondary, !workshop), 2);
-            components.WithButton(Button("RCon", Id("wgsm", "view", "rcon", snap.Id, "0"), ButtonStyle.Danger, !dayz), 2);
+            components.WithButton(Button("RCon", Id("wgsm", "view", "rcon", snap.Id, "0"), ButtonStyle.Danger, !rconGame), 2);
             components.WithButton(Button("Refresh", Id("wgsm", "srv", snap.Id), ButtonStyle.Secondary, false), 3);
             components.WithButton(Button("All servers", Id("wgsm", "home", "0"), ButtonStyle.Secondary, false), 3);
             return new PanelView { Embed = embed.Build(), Components = components.Build() };
@@ -796,7 +798,8 @@ namespace WindowsGSM.DiscordBot
                 }
             }
 
-            bool rcon = snap.Game == DAYZ.FullName && DayZChatRelay.IsLoggedIn(snap.Id);
+            bool classic = ClassicServer.IsClassic(snap.Game);
+            bool rcon = classic ? snap.Started : snap.Game == DAYZ.FullName && DayZChatRelay.IsLoggedIn(snap.Id);
             if (snap.Started && snap.Game == DAYZ.FullName && !rcon)
             {
                 body.Append("\n\nKick and ban use the BattlEye numbers. RCon is not connected yet.");
@@ -840,20 +843,25 @@ namespace WindowsGSM.DiscordBot
 
         private PanelView RconView(PanelState state, ServerSnapshot snap)
         {
-            string body = DayZChatRelay.IsLoggedIn(snap.Id)
-                ? "RCon is connected. Player numbers change when someone reconnects, so refresh the player list before a kick or a ban."
-                : snap.Started
-                    ? "RCon is not connected yet. Start the server from WindowsGSM and give BattlEye a moment."
-                    : snap.Name + " is " + snap.Status + ".";
+            bool classic = ClassicServer.IsClassic(snap.Game);
+            string body = classic
+                ? (snap.Started
+                    ? "RCon uses the game port. Player numbers change when someone reconnects, so refresh the player list before a kick or a ban."
+                    : snap.Name + " is " + snap.Status + ".")
+                : DayZChatRelay.IsLoggedIn(snap.Id)
+                    ? "RCon is connected. Player numbers change when someone reconnects, so refresh the player list before a kick or a ban."
+                    : snap.Started
+                        ? "RCon is not connected yet. Start the server from WindowsGSM and give BattlEye a moment."
+                        : snap.Name + " is " + snap.Status + ".";
             var embed = Box(snap.Name + " RCon", body, state.Note);
-            bool ready = snap.Started && snap.Game == DAYZ.FullName;
+            bool ready = snap.Started && (snap.Game == DAYZ.FullName || classic);
             var components = new ComponentBuilder();
             components.WithButton(Button("Lock", Id("wgsm", "act", "lock", snap.Id), ButtonStyle.Secondary, !ready), 0);
             components.WithButton(Button("Unlock", Id("wgsm", "act", "unlock", snap.Id), ButtonStyle.Secondary, !ready), 0);
             components.WithButton(Button("Shutdown", Id("wgsm", "ask", "shutdown", snap.Id), ButtonStyle.Danger, !ready), 0);
             components.WithButton(Button("Say", Id("wgsm", "form", "tell", snap.Id, "-1"), ButtonStyle.Primary, !ready), 0);
             components.WithButton(Button("Command", Id("wgsm", "form", "cmd", snap.Id), ButtonStyle.Primary, !ready), 0);
-            components.WithButton(Button("Max ping", Id("wgsm", "form", "ping", snap.Id), ButtonStyle.Secondary, !ready), 1);
+            components.WithButton(Button("Max ping", Id("wgsm", "form", "ping", snap.Id), ButtonStyle.Secondary, !ready || classic), 1);
             components.WithButton(Button("Players", Id("wgsm", "view", "players", snap.Id, "0"), ButtonStyle.Primary, !snap.Started), 1);
             components.WithButton(Button("BattlEye bans", Id("wgsm", "view", "bebans", snap.Id, "0"), ButtonStyle.Secondary, !ready), 1);
             components.WithButton(Button("Refresh", Id("wgsm", "view", "rcon", snap.Id, "0"), ButtonStyle.Secondary, false), 1);
@@ -1007,7 +1015,7 @@ namespace WindowsGSM.DiscordBot
             bool picked = !string.IsNullOrEmpty(state.Selection);
             components.WithButton(Button("Remove", Id("wgsm", "act", "unban", snap.Id, state.Selection ?? "0"), ButtonStyle.Danger, !picked), row);
             components.WithButton(Button("Add ban", Id("wgsm", "form", "txt", snap.Id), ButtonStyle.Primary, snap.Game != DAYZ.FullName), row);
-            components.WithButton(Button("BattlEye bans", Id("wgsm", "view", "bebans", snap.Id, "0"), ButtonStyle.Secondary, snap.Game != DAYZ.FullName), row);
+            components.WithButton(Button("BattlEye bans", Id("wgsm", "view", "bebans", snap.Id, "0"), ButtonStyle.Secondary, snap.Game != DAYZ.FullName && !ClassicServer.IsClassic(snap.Game)), row);
             components.WithButton(Button("Refresh", Id("wgsm", "view", "bans", snap.Id, "0"), ButtonStyle.Secondary, false), row);
             components.WithButton(Button("Back", Id("wgsm", "srv", snap.Id), ButtonStyle.Secondary, false), row);
             return new PanelView { Embed = embed.Build(), Components = components.Build() };
@@ -1020,6 +1028,12 @@ namespace WindowsGSM.DiscordBot
             if (snap.Started && snap.Game == DAYZ.FullName && DayZChatRelay.IsLoggedIn(snap.Id))
             {
                 RconCommandResult result = await DayZChatRelay.CommandAsync(snap.Id, "bans");
+                raw = result.Text;
+                bans = DayZRcon.ParseBans(result.Text);
+            }
+            else if (snap.Started && ClassicServer.IsClassic(snap.Game))
+            {
+                RconCommandResult result = await ClassicRcon.CommandAsync(snap.Id, snap.Game, "bans");
                 raw = result.Text;
                 bans = DayZRcon.ParseBans(result.Text);
             }
@@ -1283,9 +1297,9 @@ namespace WindowsGSM.DiscordBot
             return await OnUi(async window =>
             {
                 ServerSnapshot snap = window.GetServerSnapshot(serverId);
-                if (snap == null || snap.Game != DAYZ.FullName)
+                if (snap == null || (snap.Game != DAYZ.FullName && !ClassicServer.IsClassic(snap.Game)))
                 {
-                    return "RCon controls are for DayZ.";
+                    return "RCon controls are for DayZ, DayZ Mod, and DayZ Epoch.";
                 }
 
                 if (!snap.Started)
@@ -1296,12 +1310,14 @@ namespace WindowsGSM.DiscordBot
                 if (DayZRcon.IsShutdown(command))
                 {
                     Log(window, user, "shutdown", serverId);
-                    await window.StopDayZFromTools(serverId);
+                    await window.StopFromTools(serverId);
                     return "Shutting down so characters can save.";
                 }
 
                 Log(window, user, "rcon", serverId);
-                RconCommandResult result = await DayZChatRelay.CommandAsync(serverId, command);
+                RconCommandResult result = ClassicServer.IsClassic(snap.Game)
+                    ? await ClassicRcon.CommandAsync(serverId, snap.Game, command)
+                    : await DayZChatRelay.CommandAsync(serverId, command);
                 return result.Text;
             });
         }
@@ -1314,9 +1330,11 @@ namespace WindowsGSM.DiscordBot
                 return list;
             }
 
-            if (snap.Game == DAYZ.FullName && DayZChatRelay.IsLoggedIn(snap.Id))
+            if ((snap.Game == DAYZ.FullName && DayZChatRelay.IsLoggedIn(snap.Id)) || ClassicServer.IsClassic(snap.Game))
             {
-                RconCommandResult result = await DayZChatRelay.CommandAsync(snap.Id, "players");
+                RconCommandResult result = ClassicServer.IsClassic(snap.Game)
+                    ? await ClassicRcon.CommandAsync(snap.Id, snap.Game, "players")
+                    : await DayZChatRelay.CommandAsync(snap.Id, "players");
                 foreach (RconPlayer player in DayZRcon.ParsePlayers(result.Text))
                 {
                     string slot = player.Slot.ToString(CultureInfo.InvariantCulture);

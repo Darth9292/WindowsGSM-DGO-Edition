@@ -7,6 +7,7 @@ using Discord;
 using Discord.WebSocket;
 using WindowsGSM.Functions.Arma3;
 using WindowsGSM.Functions.DayZ;
+using WindowsGSM.Functions.DayZClassic;
 using WindowsGSM.Functions.Workshop;
 using WindowsGSM.GameServer;
 using WindowsGSM.GameServer.Query;
@@ -97,6 +98,13 @@ namespace WindowsGSM.DiscordBot
             {
                 RconCommandResult result = await Arma3Rcon.CommandAsync(server.Id, "players");
                 await Send(message, server.Name, result.Text);
+                return;
+            }
+
+            if (ClassicServer.IsClassic(server.Game))
+            {
+                RconCommandResult result = await ClassicRcon.CommandAsync(server.Id, server.Game, "players");
+                await Send(message, server.Name, "RCon list. The number is what kick and ban use.\n" + result.Text);
                 return;
             }
 
@@ -351,7 +359,7 @@ namespace WindowsGSM.DiscordBot
             if (DayZRcon.IsShutdown(payload))
             {
                 await message.Channel.SendMessageAsync("Shutting " + server.Name + " down so characters can save.");
-                await window.StopDayZFromTools(server.Id);
+                await window.StopFromTools(server.Id);
                 return;
             }
 
@@ -490,15 +498,24 @@ namespace WindowsGSM.DiscordBot
                 return;
             }
 
-            RconCommandResult result = await DayZChatRelay.CommandAsync(server.Id, command);
+            RconCommandResult result;
+            if (ClassicServer.IsClassic(server.Game))
+            {
+                result = await ClassicRcon.CommandAsync(server.Id, server.Game, command);
+            }
+            else
+            {
+                result = await DayZChatRelay.CommandAsync(server.Id, command);
+            }
+
             await Send(message, server.Name, result.Text);
         }
 
         private static async Task<bool> Ready(SocketMessage message, ServerSnapshot server)
         {
-            if (server.Game != DAYZ.FullName)
+            if (server.Game != DAYZ.FullName && !ClassicServer.IsClassic(server.Game))
             {
-                await Send(message, server.Name, "RCon controls are for DayZ.");
+                await Send(message, server.Name, "RCon controls are for DayZ, DayZ Mod, and DayZ Epoch.");
                 return false;
             }
 

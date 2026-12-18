@@ -24,7 +24,7 @@
                     <CheckBox x:Name="WriteAllBox" DockPanel.Dock="Top" Margin="0,0,0,8"
                               Content="Write every on/off and number that has a value in its box. Empty boxes are left out of the file. Names, passwords, and the message of the day are written only if you change them or they are already in the file."/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.9"
-                               Text="Lines marked in the accent color are not in the stock config this game starts with. An empty box or a square checkbox means that line is not in this server's file. The game port is the -port launch parameter. Query is the game port plus 1, Steam is plus 2, and BattlEye RCon is plus 3. Arma 2 ignores a different query port. Restart the server after saving."/>
+                               Text="Lines marked in the accent color are not in the stock config this game starts with. An empty box or a square checkbox means that line is not in this server's file. The game port is the -port launch parameter. Query is the game port plus 1, Steam is plus 2, and BattlEye RCon uses the game port. Arma 2 ignores a different query port. Restart the server after saving."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="SettingsStack"/>
                     </ScrollViewer>

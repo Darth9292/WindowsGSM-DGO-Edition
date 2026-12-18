@@ -135,28 +135,88 @@ namespace WindowsGSM.Functions.DayZClassic
 
             using (cancel)
             {
-
-                foreach (string command in commands)
+                var heard = new List<string>();
+                var heardGate = new object();
+                Action<string> onMessage = line =>
                 {
-                    string cleaned = DayZRcon.Clean(command);
-                    string rejected = DayZRcon.RejectReason(cleaned);
-                    if (rejected != null)
+                    if (string.IsNullOrWhiteSpace(line))
                     {
-                        if (rejected.IndexOf("BEServer", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            rejected = "That setting stays in BattlEye\\BEServer.cfg. Change it there, then restart the server.";
-                        }
-
-                        results.Add(RconCommandResult.NotSent(rejected));
-                        continue;
+                        return;
                     }
 
-                    BattlEyeRCon.Reply reply = await rcon.Submit(cleaned, 8000);
-                    results.Add(new RconCommandResult
+                    string text = line.Trim();
+                    if (text.IndexOf("logged in", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        Sent = reply != null && reply.Sent,
-                        Text = reply == null || string.IsNullOrWhiteSpace(reply.Text) ? "No reply." : reply.Text
-                    });
+                        return;
+                    }
+
+                    lock (heardGate)
+                    {
+                        heard.Add(text);
+                    }
+                };
+                rcon.ServerMessage += onMessage;
+                await Task.Delay(400);
+                lock (heardGate)
+                {
+                    heard.Clear();
+                }
+
+                try
+                {
+                    foreach (string command in commands)
+                    {
+                        string cleaned = DayZRcon.Clean(command);
+                        string rewritten;
+                        string note;
+                        if (!DayZRcon.TryLiveCommand(cleaned, out rewritten, out note))
+                        {
+                            results.Add(new RconCommandResult { Sent = true, Text = note });
+                            continue;
+                        }
+
+                        cleaned = rewritten;
+                        string rejected = DayZRcon.RejectReason(cleaned);
+                        if (rejected != null)
+                        {
+                            if (rejected.IndexOf("BEServer", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                rejected = "That setting stays in BattlEye\\BEServer.cfg. Change it there, then restart the server.";
+                            }
+
+                            results.Add(RconCommandResult.NotSent(rejected));
+                            continue;
+                        }
+
+                        lock (heardGate)
+                        {
+                            heard.Clear();
+                        }
+
+                        BattlEyeRCon.Reply reply = await rcon.Submit(cleaned, 8000);
+                        string extra = null;
+                        if (reply != null && reply.Sent && reply.Answered && string.IsNullOrWhiteSpace(reply.Text))
+                        {
+                            await Task.Delay(750);
+                            lock (heardGate)
+                            {
+                                if (heard.Count > 0)
+                                {
+                                    extra = string.Join(Environment.NewLine, heard.ToArray());
+                                }
+                            }
+                        }
+
+                        results.Add(new RconCommandResult
+                        {
+                            Sent = reply != null && reply.Sent,
+                            Text = ReplyText(cleaned, reply, extra)
+                        });
+                    }
+                }
+                finally
+                {
+                    rcon.ServerMessage -= onMessage;
                 }
 
                 cancel.Cancel();
@@ -165,6 +225,45 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             return results;
+        }
+
+        /// <summary>
+        /// Classic BattlEye accepts kick, ban, lock, say, and #shutdown with a sequence-only reply.
+        /// players and bans put their text in that same reply. A later console line can arrive as a server message.
+        /// </summary>
+        private static string ReplyText(string command, BattlEyeRCon.Reply reply, string extra)
+        {
+            if (reply == null)
+            {
+                return "RCon did not answer.";
+            }
+
+            if (!reply.Sent)
+            {
+                return string.IsNullOrWhiteSpace(reply.Text) ? "RCon is not connected." : reply.Text;
+            }
+
+            if (!reply.Answered)
+            {
+                return string.IsNullOrWhiteSpace(reply.Text) ? "BattlEye did not answer." : reply.Text;
+            }
+
+            if (!string.IsNullOrWhiteSpace(reply.Text))
+            {
+                return reply.Text;
+            }
+
+            if (!string.IsNullOrWhiteSpace(extra))
+            {
+                return extra;
+            }
+
+            if (DayZRcon.IsShutdown(command))
+            {
+                return "Shutdown sent.";
+            }
+
+            return "Sent. BattlEye returned no text.";
         }
 
         private static string NewestConfig(string path)
