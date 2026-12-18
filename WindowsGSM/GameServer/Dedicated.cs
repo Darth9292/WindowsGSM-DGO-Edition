@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -237,6 +238,12 @@ namespace WindowsGSM.GameServer
                         note += " " + log;
                     }
 
+                    string sockets = UdpBinds(process.Id);
+                    if (!string.IsNullOrWhiteSpace(sockets))
+                    {
+                        note += " UDP: " + sockets;
+                    }
+
                     string battleye = BattlEyeState(arguments);
                     if (!string.IsNullOrWhiteSpace(battleye))
                     {
@@ -290,6 +297,7 @@ namespace WindowsGSM.GameServer
                     dirs.Add(Path.Combine(profiles, profileName));
                 }
 
+                dirs.Add(Path.Combine(profiles, "BattlEye"));
                 string users = Path.Combine(profiles, "Users");
                 if (Directory.Exists(users))
                 {
@@ -312,7 +320,7 @@ namespace WindowsGSM.GameServer
                     continue;
                 }
 
-                foreach (string name in new string[] { "server_log.txt", "server_console.log" })
+                foreach (string name in new string[] { "server_log.txt", "server_log-live.txt", "server_console.log", "beserver.log" })
                 {
                     string path = Path.Combine(dir, name);
                     if (!File.Exists(path))
@@ -340,6 +348,68 @@ namespace WindowsGSM.GameServer
 
             return best;
         }
+
+        /// <summary>
+        /// The addresses this process is listening on. A stop can only reach RCon when 127.0.0.1 or 0.0.0.0 is in this list.
+        /// </summary>
+        private static string UdpBinds(int pid)
+        {
+            IntPtr buffer = IntPtr.Zero;
+            try
+            {
+                int size = 0;
+                GetExtendedUdpTable(IntPtr.Zero, ref size, true, 2, 1, 0);
+                if (size < 4)
+                {
+                    return null;
+                }
+
+                buffer = Marshal.AllocHGlobal(size);
+                if (GetExtendedUdpTable(buffer, ref size, true, 2, 1, 0) != 0)
+                {
+                    return null;
+                }
+
+                int count = Marshal.ReadInt32(buffer);
+                var found = new List<string>();
+                for (int i = 0; i < count && found.Count < 16; i++)
+                {
+                    int offset = 4 + (i * 12);
+                    if (offset + 12 > size)
+                    {
+                        break;
+                    }
+
+                    if (Marshal.ReadInt32(buffer, offset + 8) != pid)
+                    {
+                        continue;
+                    }
+
+                    var address = new byte[4];
+                    Marshal.Copy(IntPtr.Add(buffer, offset), address, 0, 4);
+                    var portBytes = new byte[2];
+                    Marshal.Copy(IntPtr.Add(buffer, offset + 4), portBytes, 0, 2);
+                    int port = (portBytes[0] << 8) | portBytes[1];
+                    found.Add(new IPAddress(address).ToString() + ":" + port.ToString(CultureInfo.InvariantCulture));
+                }
+
+                return found.Count == 0 ? null : string.Join(" ", found.ToArray());
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            finally
+            {
+                if (buffer != IntPtr.Zero)
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+            }
+        }
+
+        [DllImport("iphlpapi.dll", SetLastError = true)]
+        private static extern uint GetExtendedUdpTable(IntPtr table, ref int size, bool order, uint family, uint tableClass, uint reserved);
 
         private static string BattlEyeState(string arguments)
         {

@@ -223,6 +223,7 @@ namespace WindowsGSM.Functions
 
             var paths = new List<string>();
             AddLog(paths, Path.Combine(folder, "server_log.txt"));
+            AddLog(paths, Path.Combine(folder, "server_log-live.txt"));
             AddLog(paths, Path.Combine(folder, "server_console.log"));
             try
             {

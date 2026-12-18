@@ -70,14 +70,16 @@ namespace WindowsGSM.Functions.DayZClassic
 
         /// <summary>
         /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret.
-        /// RConIP is left unset so BattlEye keeps its own bind. Pinning it to 127.0.0.1 produced no answer
-        /// on the loopback port or the server address. BattlEye's default RestrictRCon is 1, which blocks
-        /// kick, ban, and #shutdown, so this writes 0.
+        /// With -ip set, this BattlEye build opens RCon on that address only. A stop on the same machine
+        /// does not get the reply back from the tunnel, and 127.0.0.1 is not that address.
+        /// RConIP 0.0.0.0 asks for every interface, which includes 127.0.0.1.
+        /// BattlEye's default RestrictRCon is 1, which blocks kick, ban, and #shutdown, so this writes 0.
         /// </summary>
         public static void FillRconPassword(string serverId, string game, int gamePort)
         {
             string path = BattlEyePath(serverId, game);
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string directory = Path.GetDirectoryName(path);
+            Directory.CreateDirectory(directory);
             string secretPath = AdminPath(serverId, game);
             string password = Dedicated.ReadSecret(secretPath);
             if (string.IsNullOrWhiteSpace(password))
@@ -89,9 +91,12 @@ namespace WindowsGSM.Functions.DayZClassic
             password = password.Trim();
             string portLine = "RConPort " + RconPort(gamePort).ToString(CultureInfo.InvariantCulture);
             var lines = new List<string>(File.Exists(path) ? File.ReadAllLines(path) : new string[0]);
+            string logLine = "LogFile " + Path.Combine(directory, "beserver.log");
             bool foundPort = false;
             bool foundPassword = false;
             bool foundRestrict = false;
+            bool foundIp = false;
+            bool foundLog = false;
             for (int i = 0; i < lines.Count; i++)
             {
                 string trimmed = lines[i] == null ? string.Empty : lines[i].TrimStart();
@@ -99,6 +104,16 @@ namespace WindowsGSM.Functions.DayZClassic
                 {
                     lines[i] = portLine;
                     foundPort = true;
+                }
+                else if (trimmed.StartsWith("RConIP", StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = "RConIP 0.0.0.0";
+                    foundIp = true;
+                }
+                else if (trimmed.StartsWith("LogFile", StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = logLine;
+                    foundLog = true;
                 }
                 else if (trimmed.StartsWith("RConPassword", StringComparison.OrdinalIgnoreCase))
                 {
@@ -118,8 +133,6 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
             }
 
-            lines.RemoveAll(line => line == null || line.TrimStart().StartsWith("RConIP", StringComparison.OrdinalIgnoreCase));
-
             if (!foundPassword)
             {
                 lines.Insert(0, "RConPassword " + password);
@@ -130,12 +143,125 @@ namespace WindowsGSM.Functions.DayZClassic
                 lines.Add(portLine);
             }
 
+            if (!foundIp)
+            {
+                lines.Add("RConIP 0.0.0.0");
+            }
+
             if (!foundRestrict)
             {
                 lines.Add("RestrictRCon 0");
             }
 
+            if (!foundLog)
+            {
+                lines.Add(logLine);
+            }
+
             File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
+            DropActiveConfigs(directory);
+            PinConsoleLog(serverId, game);
+        }
+
+        /// <summary>
+        /// A previous run copies the config to a BEServer_active file and can keep reading that copy.
+        /// Removing those copies while the server is stopped makes the next start read BEServer.cfg.
+        /// </summary>
+        private static void DropActiveConfigs(string directory)
+        {
+            try
+            {
+                foreach (string file in Directory.GetFiles(directory, "*_active_*.cfg"))
+                {
+                    try
+                    {
+                        File.Delete(file);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        /// <summary>
+        /// The profile server_log.txt stopped updating after the first BattlEye start, so later runs
+        /// left no record of whether the RCon socket opened. A bare file name can also land beside the
+        /// executable. This points logFile at the profile and moves a stuck file out of the way.
+        /// </summary>
+        private static void PinConsoleLog(string serverId, string game)
+        {
+            try
+            {
+                string config = ConfigPath(serverId, game);
+                if (!File.Exists(config))
+                {
+                    return;
+                }
+
+                string profile = Profile(serverId, game);
+                Directory.CreateDirectory(profile);
+                string log = WritableLog(profile);
+                string line = "logFile = \"" + log + "\";";
+                var lines = new List<string>(File.ReadAllLines(config));
+                bool found = false;
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    string trimmed = lines[i] == null ? string.Empty : lines[i].TrimStart();
+                    if (trimmed.StartsWith("logFile", StringComparison.OrdinalIgnoreCase))
+                    {
+                        lines[i] = line;
+                        found = true;
+                    }
+                }
+
+                if (!found)
+                {
+                    lines.Insert(0, line);
+                }
+
+                File.WriteAllLines(config, lines.ToArray(), new UTF8Encoding(false));
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        private static string WritableLog(string profile)
+        {
+            string main = Path.Combine(profile, "server_log.txt");
+            try
+            {
+                if (File.Exists(main))
+                {
+                    string previous = Path.Combine(profile, "server_log.prev.txt");
+                    if (File.Exists(previous))
+                    {
+                        File.Delete(previous);
+                    }
+
+                    File.Move(main, previous);
+                }
+
+                return main;
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            return Path.Combine(profile, "server_log-live.txt");
         }
 
         public static string RconPasswordNote(string serverId, string game)

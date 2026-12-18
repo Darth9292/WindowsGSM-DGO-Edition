@@ -155,7 +155,7 @@ namespace WindowsGSM.GameServer
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter.";
-            Notice += " BattlEye RCon is UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + ".";
+            Notice += " BattlEye RCon is UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + " on every interface.";
             string rconNote = ClassicServer.RconPasswordNote(_serverData.ServerID, FullName);
             if (!string.IsNullOrWhiteSpace(rconNote))
             {
