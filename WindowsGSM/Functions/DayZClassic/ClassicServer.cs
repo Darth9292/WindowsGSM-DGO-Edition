@@ -70,8 +70,9 @@ namespace WindowsGSM.Functions.DayZClassic
 
         /// <summary>
         /// A stop needs the password BattlEye already loaded. The first start writes it from the admin secret.
-        /// RCon stays on 127.0.0.1. The game can still use -ip for players. BattlEye's default RestrictRCon
-        /// is 1, which blocks kick, ban, and #shutdown, so this writes 0.
+        /// RConIP is left unset so BattlEye keeps its own bind. Pinning it to 127.0.0.1 produced no answer
+        /// on the loopback port or the server address. BattlEye's default RestrictRCon is 1, which blocks
+        /// kick, ban, and #shutdown, so this writes 0.
         /// </summary>
         public static void FillRconPassword(string serverId, string game, int gamePort)
         {
@@ -91,7 +92,6 @@ namespace WindowsGSM.Functions.DayZClassic
             bool foundPort = false;
             bool foundPassword = false;
             bool foundRestrict = false;
-            bool foundListen = false;
             for (int i = 0; i < lines.Count; i++)
             {
                 string trimmed = lines[i] == null ? string.Empty : lines[i].TrimStart();
@@ -110,11 +110,6 @@ namespace WindowsGSM.Functions.DayZClassic
 
                     foundPassword = true;
                 }
-                else if (trimmed.StartsWith("RConIP", StringComparison.OrdinalIgnoreCase))
-                {
-                    lines[i] = "RConIP 127.0.0.1";
-                    foundListen = true;
-                }
                 else if (trimmed.StartsWith("RestrictRCon", StringComparison.OrdinalIgnoreCase))
                 {
                     // BattlEye's default blocks #shutdown. 0 allows it.
@@ -123,7 +118,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
             }
 
-            lines.RemoveAll(line => line == null);
+            lines.RemoveAll(line => line == null || line.TrimStart().StartsWith("RConIP", StringComparison.OrdinalIgnoreCase));
 
             if (!foundPassword)
             {
@@ -138,11 +133,6 @@ namespace WindowsGSM.Functions.DayZClassic
             if (!foundRestrict)
             {
                 lines.Add("RestrictRCon 0");
-            }
-
-            if (!foundListen)
-            {
-                lines.Add("RConIP 127.0.0.1");
             }
 
             File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));

@@ -2301,25 +2301,16 @@ namespace WindowsGSM
                         Log(server.ID, "[RCon] " + shutdown.Text);
                     }
 
-                    if (!Exited() && GameServer.Dedicated.SendConsoleLine(p, "#shutdown"))
+                    int gamePort;
+                    int.TryParse(server.Port, out gamePort);
+                    if (!Exited() && GameServer.Dedicated.SendArmaShutdown(p, gamePort))
                     {
                         classicSave = true;
-                        Log(server.ID, "[console] Sent #shutdown to the server console.");
+                        Log(server.ID, "[console] Typed shutdown into the Arma console window.");
                     }
                     else if (!Exited())
                     {
-                        try
-                        {
-                            p.Refresh();
-                            if (p.MainWindowHandle != IntPtr.Zero)
-                            {
-                                ServerConsole.SendMessageToMainWindow(p.MainWindowHandle, "#shutdown");
-                                Log(server.ID, "[console] Posted #shutdown to the server window.");
-                            }
-                        }
-                        catch
-                        {
-                        }
+                        Log(server.ID, "[console] The Arma console window for port " + server.Port + " was not open.");
                     }
                 }
             }

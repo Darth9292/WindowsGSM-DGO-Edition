@@ -381,7 +381,7 @@ namespace WindowsGSM
             string password;
             if (ClassicRcon.TryRead(_serverId, _game, out port, out password))
             {
-                RconStatus.Text = "RCon listens on 127.0.0.1, UDP " + port.ToString(CultureInfo.InvariantCulture) + ", after the next start. Kick, ban, and shutdown use that. The password stays in BattlEye\\BEServer.cfg.";
+                RconStatus.Text = "RCon is UDP " + port.ToString(CultureInfo.InvariantCulture) + " after the next start. A stop types shutdown into the Arma console window. The password stays in BattlEye\\BEServer.cfg.";
             }
             else
             {

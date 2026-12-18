@@ -11,7 +11,7 @@ namespace WindowsGSM.Functions.DayZClassic
     /// <summary>
     /// One-shot BattlEye commands for an Arma 2 DayZ Mod or Epoch server.
     /// The password and port live in the profile BattlEye\BEServer.cfg.
-    /// RCon is on 127.0.0.1. The game IP is only a fallback, and that socket is not bound to the tunnel.
+        /// The first dial is 127.0.0.1. The server address is the fallback, and that socket is not bound to the tunnel.
     /// </summary>
     internal static class ClassicRcon
     {

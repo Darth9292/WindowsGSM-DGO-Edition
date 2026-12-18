@@ -136,7 +136,8 @@ namespace WindowsGSM.GameServer
         }
 
         /// <summary>
-        /// Arma 2 reads #shutdown from its console. A window started by this program has no console, so AttachConsole fails.
+        /// arma2oaserver.exe is a windowed program. It never gets a Win32 console, so AttachConsole cannot type into it.
+        /// Its own window is titled "ArmA 2 OA Console version 1.64 : port N", and that window reads the word shutdown.
         /// </summary>
         public static Process LaunchInConsole(string serverId, string exePath, string arguments, string workingDirectory, bool watchWindow)
         {
@@ -734,7 +735,133 @@ namespace WindowsGSM.GameServer
         private static readonly object ConsoleLock = new object();
 
         /// <summary>
-        /// Types one line into the server console. Arma 2 reads #shutdown there when BattlEye RCon is silent.
+        /// Types shutdown into the Arma 2 console window for this port. The executable's command word is shutdown, with no hash.
+        /// A hash is the in-game chat form, and posting that into the window does not stop the process.
+        /// </summary>
+        public static bool SendArmaShutdown(Process process, int port)
+        {
+            IntPtr window = FindArmaConsole(process, port);
+            if (window == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            ShowWindow(window, 9);
+            TypeLine(window, "shutdown");
+            TryFocusKeys(window, "shutdown{ENTER}");
+            return true;
+        }
+
+        private static IntPtr FindArmaConsole(Process process, int port)
+        {
+            uint ownPid = 0;
+            try
+            {
+                if (process != null && !process.HasExited)
+                {
+                    ownPid = (uint)process.Id;
+                }
+            }
+            catch
+            {
+                ownPid = 0;
+            }
+
+            string portText = port > 0 ? "port " + port.ToString(CultureInfo.InvariantCulture) : null;
+            IntPtr titled = IntPtr.Zero;
+            IntPtr owned = IntPtr.Zero;
+            EnumWindowsProc callback = (hWnd, unused) =>
+            {
+                if (!IsWindowVisible(hWnd))
+                {
+                    return true;
+                }
+
+                string title = WindowText(hWnd);
+                if (title.IndexOf("OA Console", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    return true;
+                }
+
+                if (portText != null && title.IndexOf(portText, StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    return true;
+                }
+
+                uint windowPid;
+                GetWindowThreadProcessId(hWnd, out windowPid);
+                if (ownPid != 0 && windowPid == ownPid)
+                {
+                    owned = hWnd;
+                    return false;
+                }
+
+                if (titled == IntPtr.Zero)
+                {
+                    titled = hWnd;
+                }
+
+                return true;
+            };
+
+            try
+            {
+                EnumWindows(callback, IntPtr.Zero);
+            }
+            catch
+            {
+                return IntPtr.Zero;
+            }
+
+            return owned != IntPtr.Zero ? owned : titled;
+        }
+
+        private static void TypeLine(IntPtr window, string line)
+        {
+            foreach (char character in line)
+            {
+                short scan = VkKeyScan(character);
+                int virtualKey = scan < 0 ? 0 : scan & 0xFF;
+                SendMessageTimeout(window, 0x0100, (IntPtr)virtualKey, IntPtr.Zero, 0x0002, 400, out _);
+                SendMessageTimeout(window, 0x0102, (IntPtr)character, IntPtr.Zero, 0x0002, 400, out _);
+                SendMessageTimeout(window, 0x0101, (IntPtr)virtualKey, IntPtr.Zero, 0x0002, 400, out _);
+            }
+
+            SendMessageTimeout(window, 0x0100, (IntPtr)0x0D, IntPtr.Zero, 0x0002, 400, out _);
+            SendMessageTimeout(window, 0x0102, (IntPtr)'\r', IntPtr.Zero, 0x0002, 400, out _);
+            SendMessageTimeout(window, 0x0101, (IntPtr)0x0D, IntPtr.Zero, 0x0002, 400, out _);
+        }
+
+        private static void TryFocusKeys(IntPtr window, string keys)
+        {
+            uint thread = GetWindowThreadProcessId(window, out _);
+            uint current = GetCurrentThreadId();
+            bool attached = false;
+            try
+            {
+                attached = AttachThreadInput(current, thread, true);
+                SetForegroundWindow(window);
+                if (GetForegroundWindow() != window)
+                {
+                    return;
+                }
+
+                ServerConsole.SendWaitToMainWindow(keys);
+            }
+            catch
+            {
+            }
+            finally
+            {
+                if (attached)
+                {
+                    AttachThreadInput(current, thread, false);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Types one line into a real console. Arma 2's dedicated server is windowed, so this stays for the other games.
         /// </summary>
         public static bool SendConsoleLine(Process process, string line)
         {
@@ -890,6 +1017,24 @@ namespace WindowsGSM.GameServer
 
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int command);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern bool AttachThreadInput(uint attach, uint attachTo, bool attachState);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
 
         [StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)]
         private struct INPUT_RECORD
