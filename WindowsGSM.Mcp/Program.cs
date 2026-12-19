@@ -100,7 +100,7 @@ namespace WindowsGSM.Mcp
             result["capabilities"] = caps;
             var info = new JObject();
             info["name"] = "windowsgsm-dgo";
-            info["version"] = "1.0.0";
+            info["version"] = ProductVersion();
             result["serverInfo"] = info;
             return result;
         }
@@ -114,7 +114,7 @@ namespace WindowsGSM.Mcp
             tools.Add(Tool("read_log", "Read the latest DayZ log summary, or the latest DayZ Mod or Epoch server log.", Props("serverId")));
             tools.Add(Tool("list_mission_files", "List DayZ mission economy files, Expansion files, or DayZ Mod and Epoch mission files.", Props("serverId")));
             tools.Add(Tool("read_mission_file", "Read a mission, Expansion, or server file. Pass serverId and path.", Props("serverId", "path")));
-            tools.Add(Tool("write_mission_file", "Write a mission, Expansion, or server file. Pass serverId, path, and text. XML and JSON must stay valid.", Props("serverId", "path", "text")));
+            tools.Add(Tool("write_mission_file", "Write a mission, Expansion, or server text file. Pass serverId, path, text, and confirm=yes. XML and JSON must stay valid.", Optional("serverId", "path", "text", "confirm"), "serverId", "path", "text"));
             tools.Add(Tool("list_desks", "List the management desks this server can use.", Props("serverId")));
             tools.Add(Tool("read_settings", "Read one server's WindowsGSM settings. The Steam token is hidden.", Props("serverId")));
             tools.Add(Tool("read_schedule", "Read the restart schedule and the DayZ schedule switches.", Props("serverId")));
@@ -297,6 +297,23 @@ namespace WindowsGSM.Mcp
         private static JObject Optional(params string[] names)
         {
             return Props(names);
+        }
+
+        private static string ProductVersion()
+        {
+            try
+            {
+                string exe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WindowsGSM.exe");
+                if (File.Exists(exe))
+                {
+                    return AssemblyName.GetAssemblyName(exe).Version.ToString();
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            return "1.0.0";
         }
 
         private static string FindRoot(string[] args)

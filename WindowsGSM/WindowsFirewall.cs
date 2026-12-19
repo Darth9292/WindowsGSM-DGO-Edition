@@ -8,7 +8,7 @@ namespace WindowsGSM
     class WindowsFirewall
     {
         private const int AllProfiles = (int)NET_FW_PROFILE_TYPE2_.NET_FW_PROFILE2_ALL;
-        private const string InternetAddresses = "0.0.0.0-9.255.255.255,11.0.0.0-126.255.255.255,128.0.0.0-169.253.255.255,169.255.0.0-172.15.255.255,172.32.0.0-192.167.255.255,192.169.0.0-255.255.255.255";
+        private const string InternetAddresses = "0.0.0.0-9.255.255.255,11.0.0.0-100.63.255.255,100.128.0.0-126.255.255.255,128.0.0.0-169.253.255.255,169.255.0.0-172.15.255.255,172.32.0.0-192.167.255.255,192.169.0.0-255.255.255.255";
 
         private readonly string Name;
         private readonly string Path;

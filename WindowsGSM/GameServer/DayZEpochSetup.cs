@@ -23,7 +23,7 @@ namespace WindowsGSM.GameServer
     {
         private const string ServerUrl = "https://drive.usercontent.google.com/download?id=1jDn86sfTwcRae4NZgHK76k_CaY1jOUP2&export=download&confirm=t";
         private const string ClientUrl = "https://drive.usercontent.google.com/download?id=19iCJevU008g311vsxJNR0PjYmkSv36YK&export=download&confirm=t";
-        private const string DgoBase = "https://raw.githubusercontent.com/Darth9292/DayZ-Epoch-DGO-Edition/Release_1.0.7.1/PACKEDMOD/";
+        private const string DgoBase = "https://raw.githubusercontent.com/Darth9292/DayZ-Epoch-DGO-Edition/Release_1.0.7.2/PACKEDMOD/";
         private const string SevenUrl = "https://www.7-zip.org/a/7zr.exe";
         private const string ArchivePassword = "123456";
         private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -232,7 +232,7 @@ namespace WindowsGSM.GameServer
                 return;
             }
 
-            notes.Add("DGO Epoch replaced dayz_code.pbo and dayz_server.pbo from the DayZ-Epoch-DGO-Edition repository.");
+            notes.Add("DGO Epoch replaced dayz_code.pbo, dayz_server.pbo, and mod.cpp from the DayZ-Epoch-DGO-Edition 1.0.7.2 repository.");
             result.Notice = string.Join(" ", notes.ToArray());
         }
 
@@ -261,7 +261,7 @@ namespace WindowsGSM.GameServer
             }
 
             long serverBytes = InstalledBytes(serverMod, "dayz_server.pbo");
-            Progress(serverId, "The Epoch mod in @DayZ_Epoch and @DayZ_Epoch_Server is the DGO Edition pack. dayz_server.pbo is " + serverBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
+            Progress(serverId, "The Epoch mod in @DayZ_Epoch and @DayZ_Epoch_Server is the DGO Edition 1.0.7.2 pack. dayz_server.pbo is " + serverBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
             return null;
         }
 
@@ -289,11 +289,14 @@ namespace WindowsGSM.GameServer
                 string server = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch_Server/addons/dayz_server.pbo", Path.Combine(folder, "dayz_server.pbo"), 200000L, "dayz_server.pbo");
                 string serverSign = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch_Server/addons/dayz_server.pbo.DayZEpochDGO.bisign", Path.Combine(folder, "dayz_server.pbo.DayZEpochDGO.bisign"), 400L, "dayz_server.pbo.DayZEpochDGO.bisign");
                 string key = await DownloadChanged(serverId, DgoBase + "Keys/DayZEpochDGO.bikey", Path.Combine(folder, "DayZEpochDGO.bikey"), 100L, "DayZEpochDGO.bikey");
+                string mod = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch/mod.cpp", Path.Combine(folder, "mod.cpp"), 40L, "mod.cpp");
                 PlacePbo(clientMod, "dayz_code.pbo", code, codeSign);
+                File.Copy(mod, Path.Combine(clientMod, "mod.cpp"), true);
                 string linked = Path.Combine(root, "@DayZ_Epoch");
                 if (Directory.Exists(linked))
                 {
                     PlacePbo(linked, "dayz_code.pbo", code, codeSign);
+                    File.Copy(mod, Path.Combine(linked, "mod.cpp"), true);
                 }
 
                 PlacePbo(serverMod, "dayz_server.pbo", server, serverSign);

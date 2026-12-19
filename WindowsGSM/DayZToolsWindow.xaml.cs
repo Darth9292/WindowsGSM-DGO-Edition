@@ -389,6 +389,7 @@ namespace WindowsGSM
             }
 
             LoadSettings();
+            LoadEconomyUi();
             string kept = mission != null && mission.Present && mission.Changed() && mission.Current().Trim().Length == 0
                 ? " The mission box was empty, so the existing mission block was kept."
                 : string.Empty;

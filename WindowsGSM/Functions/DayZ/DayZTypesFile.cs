@@ -92,7 +92,13 @@ namespace WindowsGSM.Functions.DayZ
                 return "That file is not a types file.";
             }
 
-            DayZTypesDocument fresh = Load(loaded.Path, loaded.RelativePath);
+            string currentPath = DayZMissionFiles.ResolveMissionPath(serverId, loaded.RelativePath);
+            if (!string.Equals(Path.GetFullPath(loaded.Path ?? string.Empty), Path.GetFullPath(currentPath), StringComparison.OrdinalIgnoreCase))
+            {
+                return "The mission changed. Reload types before saving.";
+            }
+
+            DayZTypesDocument fresh = Load(currentPath, loaded.RelativePath);
             foreach (DayZTypeRow row in loaded.Rows)
             {
                 DayZTypeRow target = null;

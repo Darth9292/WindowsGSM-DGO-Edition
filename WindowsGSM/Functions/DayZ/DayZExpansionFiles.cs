@@ -55,7 +55,20 @@ namespace WindowsGSM.Functions.DayZ
                 profiles = "profiles";
             }
 
-            return Path.IsPathRooted(profiles) ? profiles : Path.Combine(files, profiles);
+            if (Path.IsPathRooted(profiles))
+            {
+                string full = Path.GetFullPath(profiles);
+                string serverRoot = Path.GetFullPath(ServerPath.GetServers(serverId));
+                string prefix = serverRoot.TrimEnd('\\') + "\\";
+                if (full.Equals(serverRoot, StringComparison.OrdinalIgnoreCase) || full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return full;
+                }
+
+                return Path.Combine(files, "profiles");
+            }
+
+            return Path.Combine(files, profiles);
         }
 
         public static string ExpansionRoot(string serverId)
@@ -276,16 +289,22 @@ namespace WindowsGSM.Functions.DayZ
 
         public static string SaveRaw(string serverId, DayZExpansionFile file, string text)
         {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return "The file was left unchanged because it is not valid JSON. The file is empty.";
+            }
+
+            JToken document;
             try
             {
-                JToken.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);
+                document = JToken.Parse(text);
             }
             catch (Exception ex)
             {
                 return "The file was left unchanged because it is not valid JSON. " + ex.Message;
             }
 
-            return SaveJson(serverId, file.FullPath, JToken.Parse(text));
+            return SaveJson(serverId, file.FullPath, document);
         }
 
         private static string SaveJson(string serverId, string path, JToken document)

@@ -130,8 +130,6 @@ Allow support more game servers by installing plugins!
 ### License
 This project is licensed under the MIT License - see the [LICENSE.md](https://github.com/WindowsGSM/WindowsGSM/blob/master/LICENSE) file for details
 
-========================================================================================================================================================
-
 ![DayZ Game Over](WindowsGSM/Images/dgo-game-over.jpg?raw=true)
 
 # DGO Edition
@@ -339,11 +337,11 @@ DayZ Mod does not use Steam Workshop. Extra maps and mods come from the DayZ Lau
 
 ## DayZ Epoch
 
-**Arma 2: DayZ Epoch** is DayZ Epoch 1.0.7.1, separate from DayZ Mod. Install uses the same SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. The first start downloads the Epoch server pack and the Epoch client, about 4.3 GB. Those files are kept in `dayzepoch-1071` next to `WindowsGSM.exe` and shared by every Epoch server. Update detection uses the pack file ETag and size. The server config, BattlEye, and hive file sit in `epoch-config` next to the server files, outside the game folder.
+**Arma 2: DayZ Epoch** is DayZ Epoch DGO Edition 1.0.7.2, separate from DayZ Mod. Install uses the same SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. The first start downloads the official Epoch 1.0.7.1 server pack and client, about 4.3 GB, then replaces `dayz_code.pbo`, `dayz_server.pbo`, and `mod.cpp` with the signed 1.0.7.2 files. Those files are kept in `dayzepoch-1071` next to `WindowsGSM.exe` and shared by every Epoch server. Update detection uses the pack file ETag and size. The server config, BattlEye, and hive file sit in `epoch-config` next to the server files, outside the game folder.
 
 Game UDP 2302, query UDP 2303, Steam UDP 2304, and BattlEye RCon on the game port, UDP 2302. The next server steps four ports ahead. Arma 2 sets the query port to the game port plus 1, and the server log prints that number as Steam Query Port. Chernarus is the stock mission, `DayZ_Epoch_11.Chernarus`. The launch line loads the official Epoch client pack, extra packs, then `@DayZ_Epoch_Server`, with `-name=server`. `steam_appid.txt` is 33930.
 
-The admin password is written once to `configs\epoch-admin.txt`. BattlEye RCon uses that same password. The hive login is `configs\epoch-hive.txt`. `Local=1` uses the same database program as DayZ Mod, on `127.0.0.1` port 3316. Every Epoch server shares the `epoch` account and gets its own database. `Local=0` leaves the database to the operator. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The DGO client patcher is the matching client update for this pack.
+The admin password is written once to `configs\epoch-admin.txt`. BattlEye RCon uses that same password. The hive login is `configs\epoch-hive.txt`. `Local=1` uses the same database program as DayZ Mod, on `127.0.0.1` port 3316. Every Epoch server shares the `epoch` account and gets its own database. `Local=0` leaves the database to the operator. Players join with DayZ Epoch DGO Edition 1.0.7.2. The DGO client patcher is the matching client update for this pack.
 
 **Tools → DayZ Epoch Tools** tabs are Settings, Hive, Mods, Files, Traders, Loot, Start check, RCon, and Latest log.
 
@@ -540,7 +538,7 @@ File tools: `list_servers`, `server_status`, `run_start_check`, `read_log`, `lis
 
 Desk tools: `list_desks`, `read_settings`, `read_schedule`, `write_schedule`, `read_console`, `list_players`, `list_bans`, `add_ban`, `remove_ban`, `read_hive`, `write_hive`, `list_mods`, `set_mod_enabled`, `apply_mods`, `update_mods`, `start_server`, `stop_server`, `restart_server`, `backup_server`, `send_rcon`, `kick_player`, `ban_player`, `say_server`.
 
-Writes use the same backup and XML or JSON check as the Files tab. Replies hide passwords, RCon secrets, Steam tokens, GSLT values, hive passwords, and catalog keys. There is no shell and no Discord token. Start, stop, restart, backup, RCon, kick, ban, say, hive writes, schedule writes, and mod changes need `confirm=yes`.
+Writes use the same backup and XML or JSON check as the Files tab. Replies hide passwords, RCon secrets, Steam tokens, GSLT values, hive passwords, and catalog keys. There is no shell and no Discord token. `write_mission_file`, start, stop, restart, backup, RCon, kick, ban, say, hive writes, schedule writes, and mod changes need `confirm=yes`.
 
 ## Other dedicated servers
 

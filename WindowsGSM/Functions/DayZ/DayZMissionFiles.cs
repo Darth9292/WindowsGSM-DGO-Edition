@@ -111,7 +111,12 @@ namespace WindowsGSM.Functions.DayZ
                 }
                 else if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 {
-                    JToken.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        return "The file was left unchanged because it is not valid JSON. The file is empty.";
+                    }
+
+                    JToken.Parse(text);
                 }
             }
             catch (Exception ex)
@@ -188,7 +193,8 @@ namespace WindowsGSM.Functions.DayZ
 
         private static void BackupOnce(string serverId, string relativePath, string path)
         {
-            string key = serverId + "|" + relativePath;
+            string mission = MissionName(serverId);
+            string key = serverId + "|" + mission + "|" + relativePath;
             if (BackedUp.Contains(key) || !File.Exists(path))
             {
                 BackedUp.Add(key);
@@ -196,7 +202,7 @@ namespace WindowsGSM.Functions.DayZ
             }
 
             string backupRoot = ServerPath.GetServersCache(serverId, "mission-backup");
-            string backup = Path.Combine(backupRoot, relativePath.Replace('/', '\\'));
+            string backup = Path.Combine(backupRoot, mission, relativePath.Replace('/', '\\'));
             Directory.CreateDirectory(Path.GetDirectoryName(backup));
             File.Copy(path, backup, true);
             BackedUp.Add(key);
@@ -279,10 +285,23 @@ namespace WindowsGSM.Functions.DayZ
                             continue;
                         }
 
+                        string folderName = folder.Value.Trim();
+                        string fileName = name.Value.Trim();
+                        if (folderName.IndexOf("..", StringComparison.Ordinal) >= 0 || fileName.IndexOf("..", StringComparison.Ordinal) >= 0)
+                        {
+                            continue;
+                        }
+
                         var item = new DayZMissionFile();
-                        item.RelativePath = Path.Combine(folder.Value.Trim(), name.Value.Trim());
+                        item.RelativePath = Path.Combine(folderName, fileName);
+                        string kind = KindOf(item.RelativePath);
                         XAttribute type = file.Attribute("type");
-                        item.Kind = type == null ? "economy" : type.Value;
+                        if (kind == "economy" && type != null && !string.IsNullOrWhiteSpace(type.Value))
+                        {
+                            kind = type.Value;
+                        }
+
+                        item.Kind = kind;
                         extras.Add(item);
                     }
                 }

@@ -146,6 +146,11 @@ namespace WindowsGSM.Functions.LocalAi
                 return null;
             }
 
+            if (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+            {
+                return null;
+            }
+
             return "Remote AI tools stay on a private or tunnel address. A public address is refused.";
         }
 

@@ -6,7 +6,7 @@ namespace WindowsGSM.Functions.LocalAi
     public static class LocalAiRedact
     {
         private static readonly Regex Secret = new Regex(
-            "(?i)(\"(?:password|passwordAdmin|adminPassword|rconPassword|token|steamLogin|gslt|secret)\"\\s*:\\s*\")([^\"]*)(\")|(passwordAdmin|password|RConPassword|steamLogin|servergslt)\\s*=\\s*([^;\\r\\n]+)|(-(?:AdminPassword|Password|ModioToken)=)(\\S+)|(RConPassword\\s+)(\\S+)",
+            "(?i)(\"(?:password|passwordAdmin|adminPassword|rconPassword|token|steamLogin|gslt|secret)\"\\s*:\\s*\")([^\"]*)(\")|(passwordAdmin|password|RConPassword|steamLogin|servergslt|serverPassword)\\s*=\\s*([^;\\r\\n]+)|(-(?:AdminPassword|Password|ServerPassword|ModioToken)=)(\\S+)|(RConPassword\\s+)(\\S+)",
             RegexOptions.Compiled);
 
         public static string Apply(string text)

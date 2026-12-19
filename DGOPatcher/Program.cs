@@ -117,6 +117,11 @@ namespace DGOPatcher
                     form.Controls.Add(label);
                     form.Show();
                     Application.DoEvents();
+                    if (!AllowedDownload(url))
+                    {
+                        throw new InvalidOperationException("The release download address is not a GitHub HTTPS file.");
+                    }
+
                     using (var client = new WebClient())
                     {
                         client.Headers[HttpRequestHeader.UserAgent] = "WindowsGSM-DGO";
@@ -342,7 +347,26 @@ namespace DGOPatcher
                 }
             }
 
-            return !string.IsNullOrWhiteSpace(tag) && !string.IsNullOrWhiteSpace(url);
+            return !string.IsNullOrWhiteSpace(tag) && AllowedDownload(url);
+        }
+
+        private static bool AllowedDownload(string url)
+        {
+            Uri uri;
+            if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out uri))
+            {
+                return false;
+            }
+
+            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string host = uri.Host ?? string.Empty;
+            return host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+                || host.Equals("objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
         }
 
         private static ZipArchiveEntry FindEntry(ZipArchive zip, string fileName)

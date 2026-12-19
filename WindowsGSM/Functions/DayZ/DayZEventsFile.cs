@@ -244,16 +244,44 @@ namespace WindowsGSM.Functions.DayZ
             XDocument document = XDocument.Load(path, LoadOptions.PreserveWhitespace);
             foreach (DayZCoreRow row in rows)
             {
-                if (row.Kind != "default" || document.Root == null)
+                if (document.Root == null)
                 {
                     continue;
                 }
 
-                foreach (XElement element in document.Root.Descendants("default"))
+                if (row.Kind == "default")
                 {
-                    if (string.Equals(Attr(element, "name"), row.Name, StringComparison.OrdinalIgnoreCase))
+                    foreach (XElement element in document.Root.Descendants("default"))
                     {
-                        element.SetAttributeValue("value", row.Value ?? string.Empty);
+                        if (string.Equals(Attr(element, "name"), row.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            element.SetAttributeValue("value", row.Value ?? string.Empty);
+                        }
+                    }
+                }
+                else if (row.Kind == "rootclass")
+                {
+                    foreach (XElement element in document.Root.Descendants("rootclass"))
+                    {
+                        if (string.Equals(Attr(element, "name"), row.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            element.SetAttributeValue("act", row.Value ?? string.Empty);
+                        }
+                    }
+                }
+                else if (row.Kind == "ce")
+                {
+                    foreach (XElement ce in document.Root.Elements("ce"))
+                    {
+                        string folder = Attr(ce, "folder");
+                        foreach (XElement file in ce.Elements("file"))
+                        {
+                            string name = folder + "\\" + Attr(file, "name");
+                            if (string.Equals(name, row.Name, StringComparison.OrdinalIgnoreCase))
+                            {
+                                file.SetAttributeValue("type", row.Value ?? string.Empty);
+                            }
+                        }
                     }
                 }
             }

@@ -43,6 +43,11 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
             }
 
+            if (!Ready(serverId))
+            {
+                return "The trader and loot configs were not copied completely, so description.ext was left unchanged.";
+            }
+
             string extError = RetargetDescription(serverId, mission);
             if (extError != null)
             {
@@ -64,7 +69,8 @@ namespace WindowsGSM.Functions.DayZClassic
             {
                 string mission = ClassicMissionFiles.MissionRoot(serverId, true);
                 return File.Exists(Path.Combine(mission, "dgo_override", "CfgLoot", "CfgLoot.hpp"))
-                    && File.Exists(Path.Combine(mission, "dgo_override", "CfgServerTrader", "cfgServerTrader.hpp"));
+                    && File.Exists(Path.Combine(mission, "dgo_override", "CfgServerTrader", "cfgServerTrader.hpp"))
+                    && File.Exists(Path.Combine(mission, "dgo_override", "CfgServerTraderZSC", "cfgServerTrader.hpp"));
             }
             catch (Exception)
             {

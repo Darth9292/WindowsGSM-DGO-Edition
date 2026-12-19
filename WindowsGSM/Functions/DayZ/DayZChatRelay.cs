@@ -65,9 +65,10 @@ namespace WindowsGSM.Functions.DayZ
                 wrote = true;
             }
 
-            if (ReadValue(lines, "RestrictRCon") == null)
+            if (!string.Equals(ReadValue(lines, "RestrictRCon"), "0", StringComparison.Ordinal))
             {
-                Upsert(lines, "RestrictRCon", "1");
+                // BattlEye's default blocks #shutdown. 0 allows it.
+                Upsert(lines, "RestrictRCon", "0");
                 wrote = true;
             }
 

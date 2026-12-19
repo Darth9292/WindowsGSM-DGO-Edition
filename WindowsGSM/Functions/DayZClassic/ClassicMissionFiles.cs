@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Xml.Linq;
+using Newtonsoft.Json.Linq;
 using WindowsGSM.GameServer;
 
 namespace WindowsGSM.Functions.DayZClassic
@@ -112,10 +114,43 @@ namespace WindowsGSM.Functions.DayZClassic
 
         public static string Save(string serverId, bool epoch, string relativePath, string text)
         {
+            string error = Validate(relativePath, text);
+            if (error != null)
+            {
+                return error;
+            }
+
             string path = Resolve(serverId, epoch, relativePath);
-            BackupOnce(serverId, relativePath, path);
+            BackupOnce(serverId, epoch, relativePath, path);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, text ?? string.Empty, new UTF8Encoding(false));
+            return null;
+        }
+
+        private static string Validate(string relativePath, string text)
+        {
+            string name = relativePath ?? string.Empty;
+            try
+            {
+                if (name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                {
+                    XDocument.Parse(text ?? string.Empty, LoadOptions.PreserveWhitespace);
+                }
+                else if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        return "The file was left unchanged because it is not valid JSON. The file is empty.";
+                    }
+
+                    JToken.Parse(text);
+                }
+            }
+            catch (Exception ex)
+            {
+                return "The file was left unchanged because it is not valid " + (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? "JSON" : "XML") + ". " + ex.Message;
+            }
+
             return null;
         }
 
@@ -138,9 +173,10 @@ namespace WindowsGSM.Functions.DayZClassic
             return full;
         }
 
-        private static void BackupOnce(string serverId, string relativePath, string path)
+        private static void BackupOnce(string serverId, bool epoch, string relativePath, string path)
         {
-            string key = serverId + "|classic|" + relativePath;
+            string mission = MissionName(serverId, epoch);
+            string key = serverId + "|classic|" + mission + "|" + relativePath;
             if (BackedUp.Contains(key) || !File.Exists(path))
             {
                 BackedUp.Add(key);
@@ -148,7 +184,7 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             string backupRoot = ServerPath.GetServersCache(serverId, "mission-backup");
-            string backup = Path.Combine(backupRoot, relativePath.Replace('/', '\\'));
+            string backup = Path.Combine(backupRoot, mission, relativePath.Replace('/', '\\'));
             Directory.CreateDirectory(Path.GetDirectoryName(backup));
             File.Copy(path, backup, true);
             BackedUp.Add(key);

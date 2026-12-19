@@ -54,7 +54,8 @@ namespace WindowsGSM.Functions.LocalAi
                 if (LocalAiSettings.RemoteEnabled())
                 {
                     IPAddress remote;
-                    if (IPAddress.TryParse(LocalAiSettings.BindAddress(), out remote) && !IPAddress.IsLoopback(remote))
+                    string bindError = LocalAiSettings.CheckBindAddress(LocalAiSettings.BindAddress());
+                    if (bindError == null && IPAddress.TryParse(LocalAiSettings.BindAddress(), out remote) && !IPAddress.IsLoopback(remote))
                     {
                         StartListener(remote, port);
                     }
@@ -235,7 +236,22 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (name == "write_mission_file")
             {
-                return WriteMissionFile(serverId, arguments.Value<string>("path"), arguments.Value<string>("text"));
+                string confirm = arguments.Value<string>("confirm");
+                if (string.IsNullOrWhiteSpace(confirm)
+                    || !(confirm.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase)
+                        || confirm.Trim().Equals("true", StringComparison.OrdinalIgnoreCase)
+                        || confirm.Trim() == "1"))
+                {
+                    return "Pass confirm=yes to write a file on server " + serverId + ".";
+                }
+
+                string writePath = arguments.Value<string>("path");
+                if (!IsWritableText(writePath))
+                {
+                    return "That file type cannot be written.";
+                }
+
+                return WriteMissionFile(serverId, writePath, arguments.Value<string>("text"));
             }
 
             string extra = LocalAiActions.TryHandle(_window, name, arguments);
@@ -279,6 +295,11 @@ namespace WindowsGSM.Functions.LocalAi
             foreach (string dir in Directory.GetDirectories(root))
             {
                 string id = Path.GetFileName(dir);
+                if (!ServerPath.IsSafeServerId(id))
+                {
+                    continue;
+                }
+
                 string cfg = Path.Combine(dir, "configs", "WindowsGSM.cfg");
                 if (!File.Exists(cfg))
                 {
@@ -409,6 +430,7 @@ namespace WindowsGSM.Functions.LocalAi
 
         private static string ReadMissionFile(string serverId, string path)
         {
+            path = NormalizeToolPath(path);
             string expansion = ResolveExpansionPath(serverId, path);
             if (expansion != null)
             {
@@ -443,7 +465,7 @@ namespace WindowsGSM.Functions.LocalAi
 
         private static string WriteMissionFile(string serverId, string path, string text)
         {
-            string relative = (path ?? string.Empty).Replace('/', '\\');
+            string relative = NormalizeToolPath(path);
             string expansion = ResolveExpansionPath(serverId, relative);
             if (expansion != null)
             {
@@ -494,7 +516,7 @@ namespace WindowsGSM.Functions.LocalAi
 
         private static string ResolveToolPath(string serverId, string path)
         {
-            string relative = (path ?? string.Empty).Replace('/', '\\');
+            string relative = NormalizeToolPath(path);
             var config = new ServerConfig(serverId);
             if (ClassicServer.IsClassic(config.ServerGame) && IsMissionRelative(relative))
             {
@@ -531,6 +553,31 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             return null;
+        }
+
+        private static string NormalizeToolPath(string path)
+        {
+            string relative = (path ?? string.Empty).Replace('/', '\\').TrimStart('\\');
+            if (relative.Equals("WindowsGSM.cfg", StringComparison.OrdinalIgnoreCase))
+            {
+                return "configs\\WindowsGSM.cfg";
+            }
+
+            return relative;
+        }
+
+        private static bool IsWritableText(string path)
+        {
+            string ext = Path.GetExtension(path ?? string.Empty);
+            return ext.Equals(".xml", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".json", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".cfg", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".txt", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".sqf", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".hpp", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".fsm", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".ext", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".cpp", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsMissionRelative(string relative)

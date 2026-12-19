@@ -195,6 +195,23 @@ namespace WindowsGSM.Functions
             AddPort(ports, game);
             AddPort(ports, query);
 
+            if (config.ServerGame == DAYZ.FullName)
+            {
+                if (game > 0)
+                {
+                    AddPort(ports, game + 1);
+                    int rcon = game + 4;
+                    if (rcon == query)
+                    {
+                        rcon = game + 6;
+                    }
+
+                    AddPort(ports, rcon);
+                }
+
+                return ports;
+            }
+
             int extra = ExtraPorts(config.ServerGame);
             if (extra < 1)
             {
@@ -383,6 +400,16 @@ namespace WindowsGSM.Functions
             }
 
             if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 169 && bytes[1] == 254)
             {
                 return true;
             }
