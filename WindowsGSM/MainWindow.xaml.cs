@@ -208,16 +208,8 @@ namespace WindowsGSM
             ShowOpenedPortCount(false);
             _portsReady = true;
             MahAppSwitch_LocalAi.Toggled -= LocalAi_IsCheckedChanged;
-            MahAppSwitch_LocalAi.IsOn = Functions.LocalAi.LocalAiSettings.LocalEnabled();
+            MahAppSwitch_LocalAi.IsOn = Functions.LocalAi.LocalAiSettings.Enabled();
             MahAppSwitch_LocalAi.Toggled += LocalAi_IsCheckedChanged;
-            MahAppSwitch_RemoteAi.Toggled -= RemoteAi_IsCheckedChanged;
-            MahAppSwitch_RemoteAi.IsOn = Functions.LocalAi.LocalAiSettings.RemoteEnabled();
-            MahAppSwitch_RemoteAi.Toggled += RemoteAi_IsCheckedChanged;
-            textBox_RemoteAiBind.Text = Functions.LocalAi.LocalAiSettings.BindAddress();
-            if (string.IsNullOrWhiteSpace(textBox_RemoteAiBind.Text))
-            {
-                textBox_RemoteAiBind.Text = Functions.LocalAi.LocalAiSettings.SuggestedBind();
-            }
 
             _localAiReady = true;
             Functions.LocalAi.LocalAiHost.Attach(this);
@@ -3758,71 +3750,156 @@ namespace WindowsGSM
             ShowLocalAiStatus();
         }
 
-        private void RemoteAi_IsCheckedChanged(object sender, EventArgs e)
-        {
-            if (!_localAiReady)
-            {
-                return;
-            }
-
-            string error = Functions.LocalAi.LocalAiSettings.SetRemote(MahAppSwitch_RemoteAi.IsOn, textBox_RemoteAiBind.Text);
-            if (error != null)
-            {
-                MahAppSwitch_RemoteAi.Toggled -= RemoteAi_IsCheckedChanged;
-                MahAppSwitch_RemoteAi.IsOn = false;
-                MahAppSwitch_RemoteAi.Toggled += RemoteAi_IsCheckedChanged;
-                Functions.LocalAi.LocalAiSettings.SetRemote(false, textBox_RemoteAiBind.Text);
-                System.Windows.MessageBox.Show(error);
-                return;
-            }
-
-            RestartLocalAi();
-            ShowLocalAiStatus();
-        }
-
-        private void Button_RemoteAiSave_Click(object sender, RoutedEventArgs e)
-        {
-            string error = Functions.LocalAi.LocalAiSettings.SetRemote(MahAppSwitch_RemoteAi.IsOn, textBox_RemoteAiBind.Text);
-            if (error != null)
-            {
-                System.Windows.MessageBox.Show(error);
-                return;
-            }
-
-            RestartLocalAi();
-            ShowLocalAiStatus();
-        }
-
         private void Button_CopyLocalAiSetup_Click(object sender, RoutedEventArgs e)
         {
-            System.Windows.Clipboard.SetText(Functions.LocalAi.LocalAiSettings.CursorConfig(false));
-            textBlock_LocalAiStatus.Text = "Local Cursor setup copied. Add it as an MCP server on this PC.";
+            try
+            {
+                CopyAiText(Functions.LocalAi.LocalAiSettings.CursorConfig(false), "Cursor setup copied. Add it as an MCP server on this PC.");
+            }
+            catch (Exception ex)
+            {
+                textBlock_LocalAiStatus.Text = "Cursor setup could not be copied. " + ex.Message;
+            }
         }
 
         private void Button_CopyRemoteAiSetup_Click(object sender, RoutedEventArgs e)
         {
-            string address = (textBox_RemoteAiBind.Text ?? string.Empty).Trim();
-            string error = Functions.LocalAi.LocalAiSettings.CheckBindAddress(address);
-            if (error != null)
+            try
             {
-                System.Windows.MessageBox.Show(error);
-                return;
+                CopyAiText(Functions.LocalAi.LocalAiSettings.CursorConfig(true), "RustDesk Cursor setup copied. Copy WindowsGSM.Mcp.exe to the Cursor PC, put local-ai.token next to it, then set command to that exe path.");
             }
-
-            System.Windows.Clipboard.SetText(Functions.LocalAi.LocalAiSettings.CursorConfig(true, address));
-            textBlock_LocalAiStatus.Text = "Remote Cursor setup copied. Copy WindowsGSM.Mcp.exe to the Cursor PC, put local-ai.token next to it, then set command to that exe path.";
+            catch (Exception ex)
+            {
+                textBlock_LocalAiStatus.Text = "RustDesk Cursor setup could not be copied. " + ex.Message;
+            }
         }
 
         private void Button_CopyAiToken_Click(object sender, RoutedEventArgs e)
         {
             if (!Functions.LocalAi.LocalAiSettings.Enabled())
             {
-                System.Windows.MessageBox.Show("Turn on Allow local AI tools or Allow remote AI tools first.");
+                System.Windows.MessageBox.Show("Turn on Allow AI tools first.");
                 return;
             }
 
-            System.Windows.Clipboard.SetText(Functions.LocalAi.LocalAiSettings.Token());
-            textBlock_LocalAiStatus.Text = "AI token copied. Keep it off chat and public pastes.";
+            try
+            {
+                CopyAiText(Functions.LocalAi.LocalAiSettings.Token(), "AI token copied. Keep it off chat and public pastes.");
+            }
+            catch (Exception ex)
+            {
+                textBlock_LocalAiStatus.Text = "AI token could not be copied. " + ex.Message;
+            }
+        }
+
+        private void CopyAiText(string text, string copiedMessage)
+        {
+            if (TryCopyText(text))
+            {
+                textBlock_LocalAiStatus.Text = copiedMessage;
+                return;
+            }
+
+            textBlock_LocalAiStatus.Text = "The clipboard is busy. Try the copy again.";
+        }
+
+        private static bool TryCopyText(string text)
+        {
+            string value = text ?? string.Empty;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                if (TryCopyTextNative(value))
+                {
+                    return true;
+                }
+
+                System.Threading.Thread.Sleep(25);
+            }
+
+            return false;
+        }
+
+        private const uint CfUnicodeText = 13;
+        private const uint GmemMoveable = 0x0002;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool CloseClipboard();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool EmptyClipboard();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GlobalLock(IntPtr hMem);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GlobalUnlock(IntPtr hMem);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GlobalFree(IntPtr hMem);
+
+        private static bool TryCopyTextNative(string value)
+        {
+            if (!OpenClipboard(IntPtr.Zero))
+            {
+                return false;
+            }
+
+            IntPtr hGlobal = IntPtr.Zero;
+            try
+            {
+                if (!EmptyClipboard())
+                {
+                    return false;
+                }
+
+                byte[] bytes = System.Text.Encoding.Unicode.GetBytes(value + "\0");
+                hGlobal = GlobalAlloc(GmemMoveable, (UIntPtr)bytes.Length);
+                if (hGlobal == IntPtr.Zero)
+                {
+                    return false;
+                }
+
+                IntPtr target = GlobalLock(hGlobal);
+                if (target == IntPtr.Zero)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    Marshal.Copy(bytes, 0, target, bytes.Length);
+                }
+                finally
+                {
+                    GlobalUnlock(hGlobal);
+                }
+
+                if (SetClipboardData(CfUnicodeText, hGlobal) == IntPtr.Zero)
+                {
+                    return false;
+                }
+
+                hGlobal = IntPtr.Zero;
+                return true;
+            }
+            finally
+            {
+                if (hGlobal != IntPtr.Zero)
+                {
+                    GlobalFree(hGlobal);
+                }
+
+                CloseClipboard();
+            }
         }
 
         private void ShowLocalAiStatus()

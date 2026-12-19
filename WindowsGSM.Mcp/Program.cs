@@ -190,7 +190,7 @@ namespace WindowsGSM.Mcp
                 if (!File.Exists(tokenPath))
                 {
                     throw new InvalidOperationException(string.IsNullOrWhiteSpace(_url)
-                        ? "Turn on Allow local AI tools in WindowsGSM Settings first."
+                        ? "Turn on Allow AI tools in WindowsGSM Settings first."
                         : "Put local-ai.token next to WindowsGSM.Mcp.exe, or pass --token-file, or set WGSM_AI_TOKEN.");
                 }
 
@@ -263,7 +263,7 @@ namespace WindowsGSM.Mcp
                     }
                 }
 
-                throw new InvalidOperationException("WindowsGSM is not listening. Open WindowsGSM and turn on Allow local AI tools, or Allow remote AI tools on the VPS.");
+                throw new InvalidOperationException("WindowsGSM is not listening. Open WindowsGSM and turn on Allow AI tools. On another PC, add a RustDesk TCP tunnel to 127.0.0.1 port 18765.");
             }
         }
 
@@ -374,12 +374,12 @@ namespace WindowsGSM.Mcp
             Uri parsed;
             if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out parsed) || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
             {
-                return "Remote AI tools use an http address on a private or tunnel IP, for example http://192.168.1.10:18765/.";
+                return "AI tools use http://127.0.0.1:18765/ through a RustDesk TCP tunnel.";
             }
 
             if (parsed.Scheme == Uri.UriSchemeHttps)
             {
-                return "Remote AI tools stay on the private tunnel. Use http on that tunnel address.";
+                return "AI tools stay on the local tunnel. Use http://127.0.0.1:18765/.";
             }
 
             string host = parsed.Host;
@@ -391,7 +391,7 @@ namespace WindowsGSM.Mcp
             IPAddress ip;
             if (!IPAddress.TryParse(host, out ip))
             {
-                return "Remote AI tools need the private or tunnel IP, not a public name.";
+                return "AI tools need localhost or 127.0.0.1, not a public name.";
             }
 
             if (IPAddress.IsLoopback(ip))
@@ -399,18 +399,7 @@ namespace WindowsGSM.Mcp
                 return null;
             }
 
-            byte[] bytes = ip.GetAddressBytes();
-            if (bytes.Length != 4)
-            {
-                return "Remote AI tools listen on an IPv4 private or tunnel address.";
-            }
-
-            if (bytes[0] == 10 || (bytes[0] == 192 && bytes[1] == 168) || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127))
-            {
-                return null;
-            }
-
-            return "Remote AI tools stay on a private or tunnel address. A public address is refused.";
+            return "AI tools stay on 127.0.0.1. Use a RustDesk TCP tunnel instead of a remote address.";
         }
 
         private static string LoadToken(string[] args)

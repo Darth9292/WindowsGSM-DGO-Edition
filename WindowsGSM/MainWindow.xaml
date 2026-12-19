@@ -102,18 +102,15 @@
                         <TextBlock Margin="20,4,20,0" TextWrapping="Wrap" Opacity="0.8" Text="Ports already open on this PC or forwarded on the VPS. A new server takes a free set from this list before it uses a port that is not listed. One number per line, commas, or a range such as 2302-2306. Leave this empty to keep the usual numbering."/>
                         <Button x:Name="button_OpenedPortsSave" Content="Save ports" Margin="20,8,20,0" Height="26" HorizontalAlignment="Left" Padding="12,0" Click="Button_OpenedPortsSave_Click"/>
                         <TextBlock x:Name="textBlock_OpenedPortsStatus" Margin="20,4,20,15" TextWrapping="Wrap" Opacity="0.8"/>
-                        <mah:ToggleSwitch x:Name="MahAppSwitch_LocalAi" Header="Allow local AI tools" Margin="20,0,0,8" Toggled="LocalAi_IsCheckedChanged"/>
-                        <TextBlock Margin="20,0,20,15" TextWrapping="Wrap" Opacity="0.8" Text="Lets Cursor or another MCP client on this PC talk to this WindowsGSM. The listener stays on 127.0.0.1. The token is configs\local-ai.token. Leave this off unless you are using those tools."/>
-                        <mah:ToggleSwitch x:Name="MahAppSwitch_RemoteAi" Header="Allow remote AI tools" Margin="20,0,0,8" Toggled="RemoteAi_IsCheckedChanged"/>
-                        <TextBox x:Name="textBox_RemoteAiBind" Margin="20,5,20,0" Height="26" VerticalContentAlignment="Center" ToolTip="Private or tunnel address, for example 192.168.1.10"/>
-                        <Button Content="Save remote address" Margin="20,8,20,0" Height="26" HorizontalAlignment="Left" Padding="12,0" Click="Button_RemoteAiSave_Click"/>
-                        <WrapPanel Margin="20,8,20,0">
-                            <Button Content="Copy local Cursor setup" Margin="0,0,8,0" Height="26" Padding="12,0" Click="Button_CopyLocalAiSetup_Click"/>
-                            <Button Content="Copy remote Cursor setup" Margin="0,0,8,0" Height="26" Padding="12,0" Click="Button_CopyRemoteAiSetup_Click"/>
+                        <mah:ToggleSwitch x:Name="MahAppSwitch_LocalAi" Header="Allow AI tools" Margin="20,0,0,8" Toggled="LocalAi_IsCheckedChanged"/>
+                        <TextBlock Margin="20,0,20,8" TextWrapping="Wrap" Opacity="0.8" Text="Lets Cursor or another MCP client talk to this WindowsGSM. The listener stays on 127.0.0.1. The token is configs\local-ai.token. On this PC, copy the Cursor setup. On another PC, use a RustDesk TCP tunnel, then copy the RustDesk Cursor setup. Leave this off unless you are using those tools."/>
+                        <WrapPanel Margin="20,0,20,0">
+                            <Button Content="Copy Cursor setup" Margin="0,0,8,0" Height="26" Padding="12,0" Click="Button_CopyLocalAiSetup_Click"/>
+                            <Button Content="Copy RustDesk Cursor setup" Margin="0,0,8,0" Height="26" Padding="12,0" Click="Button_CopyRemoteAiSetup_Click"/>
                             <Button Content="Copy AI token" Height="26" Padding="12,0" Click="Button_CopyAiToken_Click"/>
                         </WrapPanel>
                         <TextBlock x:Name="textBlock_LocalAiStatus" Margin="20,8,20,0" TextWrapping="Wrap" Opacity="0.8"/>
-                        <TextBlock Margin="20,4,20,15" TextWrapping="Wrap" Opacity="0.8" Text="Lets Cursor on another PC reach this WindowsGSM through the tunnel. The listener binds only to the private address you type. A public address is refused. Copy the token to the Cursor PC, paste the remote Cursor setup, and leave this off unless you are using those tools."/>
+                        <TextBlock Margin="20,4,20,15" TextWrapping="Wrap" Opacity="0.8" Text="RustDesk TCP tunnel: Local port 18765, Remote host 127.0.0.1, Remote port 18765. Copy WindowsGSM.Mcp.exe and the AI token to the Cursor PC, put the token next to that exe, then paste the RustDesk Cursor setup and set command to the copied exe path. Leave port 18765 closed on the VPS firewall."/>
                         <mah:ToggleSwitch x:Name="MahAppSwitch_DonorConnect" Header="Donor Connect (Patreon)" Margin="20,0,0,15" Toggled="DonorConnect_IsCheckedChanged"/>
                         <DockPanel Margin="20,0,20,20">
                             <Label Content="WindowsGSM Theme (Donor Only)" FontSize="13.5" Padding="0" DockPanel.Dock="Top"></Label>

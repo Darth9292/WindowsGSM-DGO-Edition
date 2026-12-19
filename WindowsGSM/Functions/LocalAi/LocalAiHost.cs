@@ -21,13 +21,13 @@ namespace WindowsGSM.Functions.LocalAi
         private static volatile bool _running;
         private static MainWindow _window;
         private static string _status = "AI tools are off.";
-        private static bool _localListening;
-        private static bool _remoteListening;
+        private static bool _listening;
         private const int MaxRequestBytes = 2 * 1024 * 1024;
 
         public static void Attach(MainWindow window)
         {
             _window = window;
+            LocalAiFirewall.Clear();
             if (LocalAiSettings.Enabled())
             {
                 try
@@ -50,25 +50,14 @@ namespace WindowsGSM.Functions.LocalAi
                 }
 
                 int port = LocalAiSettings.Port();
-                _localListening = false;
-                _remoteListening = false;
+                _listening = false;
+                LocalAiFirewall.Clear();
                 try
                 {
-                    if (LocalAiSettings.LocalEnabled())
+                    if (LocalAiSettings.Enabled())
                     {
                         StartListener(IPAddress.Loopback, port);
-                        _localListening = true;
-                    }
-
-                    if (LocalAiSettings.RemoteEnabled())
-                    {
-                        IPAddress remote;
-                        string bindError = LocalAiSettings.CheckBindAddress(LocalAiSettings.BindAddress());
-                        if (bindError == null && IPAddress.TryParse(LocalAiSettings.BindAddress(), out remote))
-                        {
-                            StartListener(remote, port);
-                            _remoteListening = true;
-                        }
+                        _listening = true;
                     }
                 }
                 catch (Exception)
@@ -85,8 +74,7 @@ namespace WindowsGSM.Functions.LocalAi
                     }
 
                     Listeners.Clear();
-                    _localListening = false;
-                    _remoteListening = false;
+                    _listening = false;
                     _running = false;
                     throw;
                 }
@@ -114,8 +102,7 @@ namespace WindowsGSM.Functions.LocalAi
 
                 Listeners.Clear();
                 LocalAiFirewall.Clear();
-                _localListening = false;
-                _remoteListening = false;
+                _listening = false;
                 _status = "AI tools are off.";
             }
         }
@@ -195,7 +182,7 @@ namespace WindowsGSM.Functions.LocalAi
                         if (!ClientAllowed(client))
                         {
                             status = 403;
-                            responseBody = "{\"ok\":false,\"error\":\"Remote AI tools accept a private or tunnel address only.\"}";
+                            responseBody = "{\"ok\":false,\"error\":\"AI tools accept a local connection only. Use a RustDesk TCP tunnel to 127.0.0.1.\"}";
                             WriteHttp(stream, status, responseBody);
                             return;
                         }
@@ -670,46 +657,12 @@ namespace WindowsGSM.Functions.LocalAi
 
         private static string BuildStatus()
         {
-            if (!_running)
+            if (!_running || !_listening)
             {
-                if (LocalAiSettings.RemoteEnabled() && !_remoteListening)
-                {
-                    return "Remote AI tools could not listen on " + LocalAiSettings.BindAddress() + ". That address has to be on this machine.";
-                }
-
                 return "AI tools could not listen.";
             }
 
-            var parts = new List<string>();
-            if (_localListening)
-            {
-                parts.Add("Local AI tools are listening on 127.0.0.1 port " + LocalAiSettings.Port().ToString() + ".");
-            }
-
-            if (LocalAiSettings.RemoteEnabled())
-            {
-                string address = LocalAiSettings.BindAddress();
-                if (_remoteListening)
-                {
-                    bool firewall = LocalAiFirewall.Sync(true, LocalAiSettings.Port());
-                    parts.Add("Remote AI tools are listening on " + address + " port " + LocalAiSettings.Port().ToString() + ".");
-                    parts.Add(firewall
-                        ? "Windows Firewall allows that port from private and tunnel addresses, and blocks it from the public internet."
-                        : "Windows Firewall did not add the remote AI rules, so allow that port on the tunnel and keep it off the public internet yourself.");
-                    parts.Add("Copy WindowsGSM.Mcp.exe and the AI token to the Cursor PC, then paste the remote Cursor setup from Settings.");
-                }
-                else
-                {
-                    LocalAiFirewall.Clear();
-                    parts.Add("Remote AI tools could not listen on " + address + ". That address has to be on this machine.");
-                }
-            }
-            else
-            {
-                LocalAiFirewall.Clear();
-            }
-
-            return string.Join(" ", parts.ToArray());
+            return "AI tools are listening on 127.0.0.1 port " + LocalAiSettings.Port().ToString() + ". For another PC, add a RustDesk TCP tunnel to that port.";
         }
 
         private static bool ClientAllowed(TcpClient client)

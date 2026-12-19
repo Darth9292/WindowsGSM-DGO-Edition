@@ -529,19 +529,20 @@ Run `players` first. The player number is only good until that person reconnects
 
 ## Local AI tools
 
-WindowsGSM can expose an MCP listener so Cursor or another MCP client can manage servers. Both switches stay off until they are turned on. Settings shows whether the listener is up.
+WindowsGSM can expose an MCP listener so Cursor or another MCP client can manage servers. The switch stays off until it is turned on. Settings shows whether the listener is up.
 
-**Allow local AI tools** listens on `127.0.0.1` only, port 18765, and writes a token to `configs\local-ai.token`. Software Updates and the patcher put `WindowsGSM.Mcp.exe` in the same folder as `WindowsGSM.exe`. Press **Copy local Cursor setup** and add that MCP server in Cursor. Set `WGSM_PATH` to the WindowsGSM folder if the exe is launched from somewhere else.
+**Allow AI tools** listens on `127.0.0.1` only, port 18765, and writes a token to `configs\local-ai.token`. Software Updates and the patcher put `WindowsGSM.Mcp.exe` in the same folder as `WindowsGSM.exe`. Press **Copy Cursor setup** and add that MCP server in Cursor. Set `WGSM_PATH` to the WindowsGSM folder if the exe is launched from somewhere else.
 
-**Allow remote AI tools** binds only to the private or tunnel address typed in Settings, for example `192.168.1.10`. A public address and `127.0.0.1` are refused. Settings fills a private address already on that machine when the box is empty. Windows Firewall then allows port 18765 from private and tunnel addresses, and blocks that port from the public internet. The listener also refuses a client that is not on a private, tunnel, or loopback address.
+The same listener is the remote path. RustDesk TCP tunneling forwards a local port on the Cursor PC to `127.0.0.1:18765` on the WindowsGSM machine. Port 18765 stays closed on the VPS firewall. The listener refuses a client that is not on loopback.
 
-Remote setup:
+RustDesk setup:
 
-1. On the WindowsGSM machine, type the private or tunnel address, turn on **Allow remote AI tools**, and leave WindowsGSM open.
-2. Copy `WindowsGSM.Mcp.exe` from that WindowsGSM folder to the Cursor PC.
-3. Press **Copy AI token** and save that token as `local-ai.token` next to the copied exe. Keep the token off chat and public pastes.
-4. Press **Copy remote Cursor setup** and add that MCP server in Cursor. Set `command` to the full path of the copied `WindowsGSM.Mcp.exe`. `--token-file` and `WGSM_AI_TOKEN` still work if the token lives somewhere else.
-5. `WindowsGSM.Mcp.exe` refuses a public URL, a public name, and https. The tunnel is the encryption. The token is still required on every call. The listener accepts POST only, and it drops a request larger than 2 MB.
+1. On the WindowsGSM machine, turn on **Allow AI tools** and leave WindowsGSM open.
+2. In the RustDesk session, add a TCP tunnel: Local port `18765`, Remote host `127.0.0.1`, Remote port `18765`. If local 18765 is already taken on the Cursor PC, use another local port and put that port in `--url`.
+3. Copy `WindowsGSM.Mcp.exe` from that WindowsGSM folder to the Cursor PC.
+4. Press **Copy AI token** and save that token as `local-ai.token` next to the copied exe. Keep the token off chat and public pastes.
+5. Press **Copy RustDesk Cursor setup** and add that MCP server in Cursor. Set `command` to the full path of the copied `WindowsGSM.Mcp.exe`. `--token-file` and `WGSM_AI_TOKEN` still work if the token lives somewhere else.
+6. `WindowsGSM.Mcp.exe` refuses a public URL, a private LAN address, a public name, and https. The RustDesk session is the encryption. The token is still required on every call. The listener accepts POST only, and it drops a request larger than 2 MB.
 
 File tools: `list_servers`, `server_status`, `run_start_check`, `read_log`, `list_mission_files`, `read_mission_file`, `write_mission_file`. A mission path such as `db\types.xml` is under the current mission. `serverfiles\serverDZ.cfg` and `configs\WindowsGSM.cfg` are the other allowed files. Expansion Market files use `ExpansionMod\Market\...`. File tools stay inside that server's `serverfiles`, `configs`, and profiles. Admin password files, hive login files, join-password files, and the AI token cannot be read or written. `WindowsGSM.cfg` and BattlEye `BEServer.cfg` can be read with secrets hidden, and they cannot be written. Hive login is `read_hive`, with the password hidden.
 
