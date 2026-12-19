@@ -23,7 +23,7 @@ namespace WindowsGSM.GameServer
     {
         private const string ServerUrl = "https://drive.usercontent.google.com/download?id=1jDn86sfTwcRae4NZgHK76k_CaY1jOUP2&export=download&confirm=t";
         private const string ClientUrl = "https://drive.usercontent.google.com/download?id=19iCJevU008g311vsxJNR0PjYmkSv36YK&export=download&confirm=t";
-        private const string DgoBase = "https://raw.githubusercontent.com/Darth9292/DayZ-Epoch-DGO-Edition/Release_1.0.7.2/PACKEDMOD/";
+        private const string DgoBase = "https://raw.githubusercontent.com/Darth9292/DayZ-Epoch-DGO-Edition/Release_1.0.7.3/PACKEDMOD/";
         private const string SevenUrl = "https://www.7-zip.org/a/7zr.exe";
         private const string ArchivePassword = "123456";
         private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -232,7 +232,7 @@ namespace WindowsGSM.GameServer
                 return;
             }
 
-            notes.Add("DGO Epoch replaced dayz_code.pbo, dayz_server.pbo, and mod.cpp from the DayZ-Epoch-DGO-Edition 1.0.7.2 repository.");
+            notes.Add("DGO Epoch replaced dayz_code.pbo, dayz_server.pbo, and mod.cpp from the DayZ-Epoch-DGO-Edition 1.0.7.3 repository.");
             result.Notice = string.Join(" ", notes.ToArray());
         }
 
@@ -261,7 +261,7 @@ namespace WindowsGSM.GameServer
             }
 
             long serverBytes = InstalledBytes(serverMod, "dayz_server.pbo");
-            Progress(serverId, "The Epoch mod in @DayZ_Epoch and @DayZ_Epoch_Server is the DGO Edition 1.0.7.2 pack. dayz_server.pbo is " + serverBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
+            Progress(serverId, "The Epoch mod in @DayZ_Epoch and @DayZ_Epoch_Server is the DGO Edition 1.0.7.3 pack. dayz_server.pbo is " + serverBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
             return null;
         }
 
