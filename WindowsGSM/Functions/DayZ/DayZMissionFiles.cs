@@ -223,6 +223,11 @@ namespace WindowsGSM.Functions.DayZ
         private static string KindOf(string relative)
         {
             string name = Path.GetFileName(relative) ?? string.Empty;
+            if (name.EndsWith("spawnabletypes.xml", StringComparison.OrdinalIgnoreCase))
+            {
+                return "spawnable";
+            }
+
             if (name.Equals("types.xml", StringComparison.OrdinalIgnoreCase) || name.EndsWith("_types.xml", StringComparison.OrdinalIgnoreCase))
             {
                 return "types";

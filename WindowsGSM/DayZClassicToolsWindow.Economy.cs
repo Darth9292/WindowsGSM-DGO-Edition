@@ -65,7 +65,7 @@ namespace WindowsGSM
 
             StatusText.Text = _epoch
                 ? "Copied Epoch trader and loot configs into the mission. The signed PBO was left unchanged. Restart the server after edits."
-                : "Copied DayZ Mod loot scripts into the mission. Restart the server after edits.";
+                : "Copied DayZ Mod loot scripts and loot tables into the mission. Restart the server after edits.";
             LoadClassicEconomy();
         }
 
@@ -109,7 +109,12 @@ namespace WindowsGSM
             {
                 if (!EpochMissionCopy.Ready(_serverId))
                 {
-                    EpochMissionCopy.Prepare(_serverId);
+                    _epochPrices = new List<EpochPriceRow>();
+                    _epochTraders = new List<EpochTraderRow>();
+                    EpochTraderGrid.ItemsSource = _epochTraders;
+                    FilterEpochPrices();
+                    StatusText.Text = "Copy pack files first so the trader list is in the mission.";
+                    return;
                 }
 
                 _epochPrices = EpochTraderFile.LoadPrices(_serverId);
@@ -197,7 +202,10 @@ namespace WindowsGSM
                 {
                     if (!EpochMissionCopy.Ready(_serverId))
                     {
-                        EpochMissionCopy.Prepare(_serverId);
+                        _epochLoot = new List<EpochLootRow>();
+                        FilterEpochLoot();
+                        StatusText.Text = "Copy pack files first so the loot tables are in the mission.";
+                        return;
                     }
 
                     _epochLoot = EpochTraderFile.LoadLoot(_serverId);
@@ -205,9 +213,12 @@ namespace WindowsGSM
                 }
                 else
                 {
-                    DayZModLootFiles.Prepare(_serverId);
                     _modSettings = DayZModLootFiles.LoadSettings(_serverId);
                     DayZModSettingGrid.ItemsSource = _modSettings;
+                    if (!DayZModLootFiles.Ready(_serverId))
+                    {
+                        StatusText.Text = "Copy pack files first so the loot tables are in the mission.";
+                    }
                 }
             }
             catch (Exception ex)

@@ -90,11 +90,21 @@ namespace WindowsGSM.Functions
 
             ApplyBind(config);
             ApplyGame(config);
-            SetFirewall(config, true);
+            bool blocked = SetFirewall(config, true);
             string address = config.ServerIP ?? "127.0.0.1";
             if (address == "127.0.0.1")
             {
+                if (!blocked)
+                {
+                    return "Listening on this PC only. Windows Firewall did not add the LAN only block, so the internet may still reach these ports.";
+                }
+
                 return "Listening on this PC only. No local network address was found, so other computers cannot join until one is available.";
+            }
+
+            if (!blocked)
+            {
+                return "Listening on " + address + ". Windows Firewall did not add the LAN only block, so the internet may still reach these ports.";
             }
 
             return "Listening on " + address + ". Other computers on this network can join. The internet cannot.";
@@ -166,15 +176,15 @@ namespace WindowsGSM.Functions
             lines.Add(written);
         }
 
-        private static void SetFirewall(ServerConfig config, bool lanOnly)
+        private static bool SetFirewall(ServerConfig config, bool lanOnly)
         {
             if (!lanOnly)
             {
                 ClearFirewall(config.ServerID);
-                return;
+                return true;
             }
 
-            WindowsFirewall.SetLanRules(config.ServerID, PortsFor(config));
+            return WindowsFirewall.SetLanRules(config.ServerID, PortsFor(config));
         }
 
         private static List<int> PortsFor(ServerConfig config)

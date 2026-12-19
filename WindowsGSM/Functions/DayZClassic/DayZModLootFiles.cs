@@ -23,6 +23,16 @@ namespace WindowsGSM.Functions.DayZClassic
             "system\\scheduler\\sched_lootpiles.sqf"
         };
 
+        private static readonly string[] BuildingScripts = new string[]
+        {
+            "compile\\player_spawnCheck.sqf",
+            "compile\\building_spawnLoot.sqf",
+            "compile\\building_spawnZombies.sqf",
+            "compile\\zombie_generate.sqf"
+        };
+
+        private const string MissionLootConfig = "(if (isClass (missionConfigFile >> \"CfgLoot\")) then { missionConfigFile } else { configFile }) >> \"CfgLoot\"";
+
         public static string Prepare(string serverId)
         {
             ClassicMissionFiles.EnsureUnpacked(serverId, false);
@@ -78,12 +88,39 @@ namespace WindowsGSM.Functions.DayZClassic
                     CopyIfMissing(codePbo, name, Path.Combine(lootDest, relative));
                 }
 
+                ExtractTree(codePbo, dest, "Configs\\CfgLoot");
+                foreach (string script in BuildingScripts)
+                {
+                    CopyIfMissing(codePbo, FindPboName(codePbo, script), Path.Combine(dest, "compile", Path.GetFileName(script)));
+                }
+
                 RetargetLootPaths(lootDest);
+                RetargetLootConfig(dest);
+            }
+
+            string descriptionError = PatchDescription(serverId, mission);
+            if (descriptionError != null)
+            {
+                return descriptionError;
             }
 
             PatchInit(serverId, mission);
             PatchMonitorPbo(serverId, serverPbo);
             return null;
+        }
+
+        public static bool Ready(string serverId)
+        {
+            try
+            {
+                string mission = ClassicMissionFiles.MissionRoot(serverId, false);
+                return File.Exists(Path.Combine(mission, "dgo_loot", "CfgLoot", "CfgLoot.hpp"))
+                    && File.Exists(Path.Combine(mission, "dgo_loot", "loot", "compile.sqf"));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         public static List<DayZModSettingRow> LoadSettings(string serverId)
@@ -202,18 +239,52 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             string text = File.ReadAllText(path);
-            if (text.IndexOf("dgo_loot", StringComparison.OrdinalIgnoreCase) >= 0)
+            string updated = text;
+            string compiles = "call compile preprocessFileLineNumbers \"\\z\\addons\\dayz_code\\init\\compiles.sqf\";";
+            string lootHook = compiles + Environment.NewLine
+                + "if (fileExists \"dgo_loot\\loot\\compile.sqf\") then { call compile preprocessFileLineNumbers \"dgo_loot\\loot\\compile.sqf\"; };";
+            if (updated.IndexOf("dgo_loot\\loot\\compile.sqf", StringComparison.OrdinalIgnoreCase) < 0)
             {
-                return;
+                updated = updated.Replace(compiles, lootHook);
             }
 
-            string lootHook = "call compile preprocessFileLineNumbers \"\\z\\addons\\dayz_code\\init\\compiles.sqf\";" + Environment.NewLine
-                + "if (fileExists \"dgo_loot\\loot\\compile.sqf\") then { call compile preprocessFileLineNumbers \"dgo_loot\\loot\\compile.sqf\"; };";
-            string updated = text.Replace("call compile preprocessFileLineNumbers \"\\z\\addons\\dayz_code\\init\\compiles.sqf\";", lootHook);
+            if (updated.IndexOf("dgo_loot\\compile\\building_spawnLoot.sqf", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                updated = updated + Environment.NewLine
+                    + "if (fileExists \"dgo_loot\\compile\\building_spawnLoot.sqf\") then {" + Environment.NewLine
+                    + "	player_spawnCheck = compile preprocessFileLineNumbers \"dgo_loot\\compile\\player_spawnCheck.sqf\";" + Environment.NewLine
+                    + "	building_spawnLoot = compile preprocessFileLineNumbers \"dgo_loot\\compile\\building_spawnLoot.sqf\";" + Environment.NewLine
+                    + "	building_spawnZombies = compile preprocessFileLineNumbers \"dgo_loot\\compile\\building_spawnZombies.sqf\";" + Environment.NewLine
+                    + "	zombie_generate = compile preprocessFileLineNumbers \"dgo_loot\\compile\\zombie_generate.sqf\";" + Environment.NewLine
+                    + "};" + Environment.NewLine;
+            }
+
             updated = updated.Replace(
                 "execVM \"\\z\\addons\\dayz_server\\system\\server_monitor.sqf\";",
                 "if (fileExists \"dgo_loot\\server_monitor.sqf\") then { execVM \"dgo_loot\\server_monitor.sqf\"; } else { execVM \"\\z\\addons\\dayz_server\\system\\server_monitor.sqf\"; };");
-            ClassicMissionFiles.Save(serverId, false, "init.sqf", updated);
+            if (!string.Equals(text, updated, StringComparison.Ordinal))
+            {
+                ClassicMissionFiles.Save(serverId, false, "init.sqf", updated);
+            }
+        }
+
+        private static string PatchDescription(string serverId, string mission)
+        {
+            string path = Path.Combine(mission, "description.ext");
+            if (!File.Exists(path))
+            {
+                return "description.ext is missing.";
+            }
+
+            string text = File.ReadAllText(path);
+            if (text.IndexOf("dgo_loot\\CfgLoot\\CfgLoot.hpp", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return null;
+            }
+
+            string updated = text.TrimEnd() + Environment.NewLine + "#include \"dgo_loot\\CfgLoot\\CfgLoot.hpp\"" + Environment.NewLine;
+            ClassicMissionFiles.Save(serverId, false, "description.ext", updated);
+            return null;
         }
 
         private static void PatchMonitorPbo(string serverId, string serverPbo)
@@ -236,6 +307,64 @@ namespace WindowsGSM.Functions.DayZClassic
                 if (!string.Equals(text, updated, StringComparison.Ordinal))
                 {
                     File.WriteAllText(file, updated, new UTF8Encoding(false));
+                }
+            }
+        }
+
+        private static void RetargetLootConfig(string dest)
+        {
+            if (!Directory.Exists(dest))
+            {
+                return;
+            }
+
+            foreach (string file in Directory.GetFiles(dest, "*.sqf", SearchOption.AllDirectories))
+            {
+                string text = File.ReadAllText(file);
+                if (text.IndexOf(MissionLootConfig, StringComparison.Ordinal) >= 0)
+                {
+                    continue;
+                }
+
+                string updated = text.Replace("configFile >> \"CfgLoot\"", MissionLootConfig);
+                updated = updated.Replace("configfile >> \"CfgLoot\"", MissionLootConfig);
+                if (!string.Equals(text, updated, StringComparison.Ordinal))
+                {
+                    File.WriteAllText(file, updated, new UTF8Encoding(false));
+                }
+            }
+        }
+
+        private static void ExtractTree(string pbo, string dest, string prefix)
+        {
+            string folder = Path.Combine(dest, Path.GetFileName(prefix));
+            Directory.CreateDirectory(folder);
+            foreach (string name in ClassicPbo.List(pbo))
+            {
+                string normalized = name.Replace('/', '\\');
+                int at = normalized.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+                if (at < 0)
+                {
+                    continue;
+                }
+
+                string relative = normalized.Substring(at + prefix.Length).TrimStart('\\');
+                if (relative.Length == 0)
+                {
+                    continue;
+                }
+
+                string target = Path.Combine(folder, relative);
+                if (File.Exists(target))
+                {
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                byte[] data = ClassicPbo.ReadFile(pbo, name);
+                if (data != null)
+                {
+                    File.WriteAllBytes(target, data);
                 }
             }
         }

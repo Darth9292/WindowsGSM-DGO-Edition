@@ -49,7 +49,7 @@ namespace WindowsGSM.Functions.DayZ
                     continue;
                 }
 
-                if (!string.Equals(file.Kind, "types", StringComparison.OrdinalIgnoreCase) && !file.RelativePath.EndsWith("types.xml", StringComparison.OrdinalIgnoreCase))
+                if (!IsTypesFile(file))
                 {
                     continue;
                 }
@@ -86,6 +86,12 @@ namespace WindowsGSM.Functions.DayZ
                 return "Nothing was loaded.";
             }
 
+            string name = Path.GetFileName(loaded.RelativePath ?? string.Empty) ?? string.Empty;
+            if (name.IndexOf("spawnabletypes", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "That file is not a types file.";
+            }
+
             DayZTypesDocument fresh = Load(loaded.Path, loaded.RelativePath);
             foreach (DayZTypeRow row in loaded.Rows)
             {
@@ -120,6 +126,49 @@ namespace WindowsGSM.Functions.DayZ
 
             string text = WriteXml(fresh.Document);
             return DayZMissionFiles.Save(serverId, loaded.RelativePath, text);
+        }
+
+        private static bool IsTypesFile(DayZMissionFile file)
+        {
+            if (file == null)
+            {
+                return false;
+            }
+
+            if (IsSpawnableFile(file))
+            {
+                return false;
+            }
+
+            return IsTypesPath(file.RelativePath, file.Kind);
+        }
+
+        private static bool IsSpawnableFile(DayZMissionFile file)
+        {
+            string kind = file.Kind ?? string.Empty;
+            if (kind.IndexOf("spawnable", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            string name = Path.GetFileName(file.RelativePath) ?? string.Empty;
+            return name.IndexOf("spawnabletypes", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool IsTypesPath(string relativePath, string kind)
+        {
+            string name = Path.GetFileName(relativePath ?? string.Empty) ?? string.Empty;
+            if (name.IndexOf("spawnabletypes", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+
+            if (string.Equals(kind, "types", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return name.Equals("types.xml", StringComparison.OrdinalIgnoreCase) || name.EndsWith("_types.xml", StringComparison.OrdinalIgnoreCase);
         }
 
         public static DayZTypeRow Find(IEnumerable<DayZTypesDocument> documents, string name)

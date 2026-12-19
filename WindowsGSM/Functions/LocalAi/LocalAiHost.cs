@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using System.Windows;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using WindowsGSM.Functions.DayZ;
@@ -198,6 +199,15 @@ namespace WindowsGSM.Functions.LocalAi
                 return "Pass serverId.";
             }
 
+            string missing = RequireExistingServer(serverId);
+            if (missing != null)
+            {
+                return missing;
+            }
+
+            serverId = serverId.Trim();
+            arguments["serverId"] = serverId;
+
             if (name == "server_status")
             {
                 return ServerStatus(serverId);
@@ -235,6 +245,26 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             return "Unknown tool.";
+        }
+
+        private static string RequireExistingServer(string serverId)
+        {
+            if (!ServerPath.IsSafeServerId(serverId))
+            {
+                return "That server is gone.";
+            }
+
+            if (_window == null)
+            {
+                return "WindowsGSM is not open.";
+            }
+
+            bool exists = false;
+            _window.Dispatcher.Invoke(delegate
+            {
+                exists = _window.IsServerExist(serverId.Trim());
+            });
+            return exists ? null : "That server is gone.";
         }
 
         private static string ListServers()

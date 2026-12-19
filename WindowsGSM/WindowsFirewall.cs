@@ -8,6 +8,7 @@ namespace WindowsGSM
     class WindowsFirewall
     {
         private const int AllProfiles = (int)NET_FW_PROFILE_TYPE2_.NET_FW_PROFILE2_ALL;
+        private const string InternetAddresses = "0.0.0.0-9.255.255.255,11.0.0.0-126.255.255.255,128.0.0.0-169.253.255.255,169.255.0.0-172.15.255.255,172.32.0.0-192.167.255.255,192.169.0.0-255.255.255.255";
 
         private readonly string Name;
         private readonly string Path;
@@ -207,12 +208,12 @@ namespace WindowsGSM
             return name;
         }
 
-        public static void SetLanRules(string serverId, List<int> ports)
+        public static bool SetLanRules(string serverId, List<int> ports)
         {
             RemoveLanRules(serverId);
             if (string.IsNullOrWhiteSpace(serverId) || ports == null || ports.Count == 0)
             {
-                return;
+                return true;
             }
 
             var text = new List<string>();
@@ -226,12 +227,13 @@ namespace WindowsGSM
 
             if (text.Count == 0)
             {
-                return;
+                return true;
             }
 
             string portsText = string.Join(",", text.ToArray());
-            AddLanRule(serverId, " UDP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_UDP, portsText);
-            AddLanRule(serverId, " TCP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_TCP, portsText);
+            bool udp = AddLanRule(serverId, " UDP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_UDP, portsText);
+            bool tcp = AddLanRule(serverId, " TCP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_TCP, portsText);
+            return udp && tcp;
         }
 
         public static void RemoveLanRules(string serverId)
@@ -241,14 +243,20 @@ namespace WindowsGSM
                 return;
             }
 
-            string name = LanRuleName(serverId);
+            string udp = LanRuleName(serverId) + " UDP";
+            string tcp = LanRuleName(serverId) + " TCP";
             try
             {
                 INetFwPolicy2 policy = Policy();
                 var names = new List<string>();
                 foreach (INetFwRule rule in policy.Rules)
                 {
-                    if (!string.IsNullOrWhiteSpace(rule.Name) && rule.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+                    if (string.IsNullOrWhiteSpace(rule.Name))
+                    {
+                        continue;
+                    }
+
+                    if (rule.Name.Equals(udp, StringComparison.OrdinalIgnoreCase) || rule.Name.Equals(tcp, StringComparison.OrdinalIgnoreCase))
                     {
                         names.Add(rule.Name);
                     }
@@ -270,7 +278,7 @@ namespace WindowsGSM
             }
         }
 
-        private static void AddLanRule(string serverId, string suffix, int protocol, string portsText)
+        private static bool AddLanRule(string serverId, string suffix, int protocol, string portsText)
         {
             try
             {
@@ -283,12 +291,14 @@ namespace WindowsGSM
                 created.Profiles = AllProfiles;
                 created.Protocol = protocol;
                 created.LocalPorts = portsText;
-                created.RemoteAddresses = "Internet";
+                created.RemoteAddresses = InternetAddresses;
                 created.InterfaceTypes = "All";
                 Policy().Rules.Add(created);
+                return true;
             }
             catch
             {
+                return false;
             }
         }
 

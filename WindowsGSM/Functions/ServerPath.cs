@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 
 namespace WindowsGSM.Functions
 {
@@ -107,7 +108,46 @@ namespace WindowsGSM.Functions
         /// <returns></returns>
         public static string GetServers(string serverId, string path1 = "", string path2 = "")
         {
-            return Path.Combine(MainWindow.WGSM_PATH, FolderName.Servers, serverId, path1, path2);
+            return Path.Combine(MainWindow.WGSM_PATH, FolderName.Servers, SafeServerId(serverId), path1, path2);
+        }
+
+        public static bool IsSafeServerId(string serverId)
+        {
+            if (string.IsNullOrWhiteSpace(serverId))
+            {
+                return false;
+            }
+
+            string id = serverId.Trim();
+            if (id == "." || id == ".." || id.IndexOf("..", StringComparison.Ordinal) >= 0)
+            {
+                return false;
+            }
+
+            if (id.IndexOfAny(new char[] { '\\', '/', ':' }) >= 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < id.Length; i++)
+            {
+                if (!char.IsDigit(id[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static string SafeServerId(string serverId)
+        {
+            if (!IsSafeServerId(serverId))
+            {
+                throw new InvalidOperationException("That server id is not valid.");
+            }
+
+            return serverId.Trim();
         }
 
         /// <summary>

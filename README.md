@@ -331,7 +331,7 @@ The first start downloads the official DayZ Mod 1.9.0 hive and Chernarus mission
 * **Hive** edits the hive login.
 * **Mods** is the DayZ Launcher list, with version, size, and whether the pack has a signature key. A checked pack is written to `configs\dayzmod-mods.txt` and downloaded on the next start, or immediately with Download checked. `@hive` and `@dayz` stay first. A pack with no key is saved and left off the mod line while signature checks are on. The switch to load those packs turns signature checks off for that server. The launcher list has no server mission, so Chernarus stays the mission until that map's mission is in `MPMissions`.
 * **Files** unpacks a packed mission and opens the mission text in the raw editor.
-* **Copy pack files** copies loot spawn scripts and loot tables into the mission under `dgo_loot` and retargets `init.sqf`, `server_monitor.sqf`, and the loot-pile scheduler so later loot edits stay in the mission. The packed `dayz_server` and `dayz_code` files stay in place.
+* **Copy pack files** copies loot spawn scripts and `CfgLoot` tables into the mission under `dgo_loot` and retargets `description.ext`, `init.sqf`, `server_monitor.sqf`, and the loot-pile scheduler so later loot edits stay in the mission. Opening DayZ Mod Tools does not copy those files. The packed `dayz_server` and `dayz_code` files stay in place.
 * **Loot** edits `config.sqf` loot and preset settings after those copies exist.
 * **RCon** lists players, kick, ban, tell, and shutdown. The same commands work from the server command box.
 
@@ -350,7 +350,7 @@ The admin password is written once to `configs\epoch-admin.txt`. BattlEye RCon u
 * **Mods** uses the same DayZ Launcher list as DayZ Mod. The official Epoch client stays loaded, and a checked pack is added after it. Panthera is the Epoch island on that list.
 * Missions are copied into that server's `MPMissions` folder, next to `arma2oaserver.exe`. A mission the server pack left in the download cache, or one folder too deep, is moved there. If it is still missing, it is downloaded from the EpochModTeam GitHub into that same folder. Checking one known map selects that map's mission. Checking more than one leaves Chernarus selected until the mission is changed in Settings.
 * **Files** unpacks a packed mission and opens the mission text.
-* **Copy pack files** copies trader prices, trader lists, and loot from `dayz_code.pbo` into `dgo_override` and points `description.ext` and `init.sqf` at those copies. The signed PBO and its key stay unchanged.
+* **Copy pack files** copies trader prices, trader lists, and loot from `dayz_code.pbo` into `dgo_override` and points `description.ext` and `init.sqf` at those copies. Opening DayZ Epoch Tools does not copy those files. The signed PBO and its key stay unchanged.
 * **Traders** edits buy and sell prices and trader category lists from those mission copies.
 * **Loot** edits loot chance and item rows from those mission copies.
 * **RCon** lists players, kick, ban, tell, and shutdown. The same commands work from the server command box.
@@ -534,7 +534,7 @@ WindowsGSM can expose an MCP listener so Cursor or another MCP client can manage
 
 **Allow local AI tools** listens on `127.0.0.1` only, port 18765, and writes a token to `configs\local-ai.token`. Software Updates and the patcher put `WindowsGSM.Mcp.exe` in the same folder as `WindowsGSM.exe`. In Cursor, add an MCP server whose command is that exe. Set `WGSM_PATH` to the WindowsGSM folder if the exe is launched from somewhere else.
 
-**Allow remote AI tools** binds only to the private or tunnel address typed in Settings, for example `10.10.10.2`. A public address is refused. Copy `configs\local-ai.token` from that machine to the Cursor PC. Launch `WindowsGSM.Mcp.exe` with `--url http://10.10.10.2:18765/` and `--token-file` pointing at the copied token, or set `WGSM_AI_URL` and `WGSM_AI_TOKEN`. The firewall on the server machine has to allow that port on the tunnel.
+**Allow remote AI tools** binds only to the private or tunnel address typed in Settings, for example `192.168.1.10`. A public address is refused. Copy `configs\local-ai.token` from that machine to the Cursor PC. Launch `WindowsGSM.Mcp.exe` with `--url http://192.168.1.10:18765/` and `--token-file` pointing at the copied token, or set `WGSM_AI_URL` and `WGSM_AI_TOKEN`. The firewall on the server machine has to allow that port on the tunnel.
 
 File tools: `list_servers`, `server_status`, `run_start_check`, `read_log`, `list_mission_files`, `read_mission_file`, `write_mission_file`. A mission path such as `db\types.xml` is under the current mission. `serverfiles\serverDZ.cfg` and `configs\WindowsGSM.cfg` are the other allowed files. Expansion Market files use `ExpansionMod\Market\...`. File tools stay inside that server's `serverfiles`, `configs`, and profiles.
 

@@ -117,7 +117,7 @@ namespace WindowsGSM.Functions.LocalAi
             IPAddress ip;
             if (string.IsNullOrWhiteSpace(address) || !IPAddress.TryParse(address, out ip))
             {
-                return "Type a private tunnel address such as 10.10.10.2.";
+                return "Type a private tunnel address such as 192.168.1.10.";
             }
 
             if (IPAddress.IsLoopback(ip))
