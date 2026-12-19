@@ -1,0 +1,146 @@
+<mah:MetroWindow x:Class="WindowsGSM.CatalogModWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+        Title="Mod Manager"
+        Height="740"
+        Width="1100"
+        MinHeight="640"
+        MinWidth="880"
+        TitleCharacterCasing="Normal"
+        WindowStartupLocation="CenterOwner"
+        GlowBrush="{DynamicResource MahApps.Brushes.Accent}">
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock x:Name="HeaderText" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock x:Name="SubText" Margin="0,2,0,6" Opacity="0.75"/>
+            <TextBlock x:Name="HintText" TextWrapping="Wrap" Opacity="0.9"/>
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap"/>
+            <ProgressBar x:Name="BusyBar" Height="8" Margin="0,6,0,0" Visibility="Collapsed"/>
+        </DockPanel>
+
+        <TabControl x:Name="Tabs">
+            <TabItem Header="Search">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button x:Name="SearchButton" DockPanel.Dock="Right" Content="Search" Width="90" Margin="8,0,0,0" Click="Search_Click"/>
+                        <TextBox x:Name="SearchBox" Height="26" VerticalContentAlignment="Center" KeyDown="SearchBox_KeyDown" ToolTip="Name, id, or a catalog link"/>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button x:Name="AddIdButton" DockPanel.Dock="Right" Content="Add id" Width="90" Margin="8,0,0,0" Click="AddId_Click"/>
+                        <TextBox x:Name="IdBox" Height="26" VerticalContentAlignment="Center" ToolTip="Paste a mod id when you already have it"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Content="Check all" Width="90" Margin="0,0,8,8" Click="CheckAllSearch_Click"/>
+                        <Button Content="Uncheck" Width="90" Margin="0,0,8,8" Click="UncheckSearch_Click"/>
+                        <Button x:Name="InstallButton" Content="Install checked" Width="120" Margin="0,0,8,8" Click="Install_Click"/>
+                        <Button x:Name="InstallZipButton" Content="Install zip" Width="100" Margin="0,0,8,8" Click="InstallZip_Click" Visibility="Collapsed"/>
+                        <Button x:Name="PreviousButton" Content="Previous" Width="90" Margin="0,0,8,8" Click="Previous_Click" IsEnabled="False"/>
+                        <Button x:Name="NextButton" Content="Next" Width="90" Margin="0,0,8,8" Click="Next_Click"/>
+                        <CheckBox x:Name="IncludeClientBox" Content="Show client-only" VerticalAlignment="Center" Margin="0,0,8,8" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PageText" Text="Page 1" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="SearchGrid"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              CanUserDeleteRows="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              SelectionMode="Single"
+                              IsReadOnly="False"
+                              MouseDoubleClick="SearchGrid_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Pick" Width="60">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Mod" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="180" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Author" Binding="{Binding Author}" Width="140" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Side" Binding="{Binding Side}" Width="80" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="90" IsReadOnly="True"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Installed">
+                <DockPanel Margin="0,8,0,0">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Content="Check all" Width="90" Margin="0,0,8,8" Click="CheckAllInstalled_Click"/>
+                        <Button Content="Uncheck" Width="90" Margin="0,0,8,8" Click="UncheckInstalled_Click"/>
+                        <Button Content="Enable checked" Width="120" Margin="0,0,8,8" Click="Enable_Click"/>
+                        <Button Content="Disable checked" Width="120" Margin="0,0,8,8" Click="Disable_Click"/>
+                        <Button Content="Uninstall checked" Width="130" Margin="0,0,8,8" Click="Uninstall_Click"/>
+                        <Button Content="Refresh" Width="90" Margin="0,0,8,8" Click="RefreshInstalled_Click"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="InstalledGrid"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              CanUserDeleteRows="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              SelectionMode="Single"
+                              IsReadOnly="False"
+                              MouseDoubleClick="InstalledGrid_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Pick" Width="60">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Mod" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="180" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="90" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="On" Binding="{Binding EnabledLabel}" Width="60" IsReadOnly="True"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="API keys">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,12,8,0">
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="These keys stay on this computer. WindowsGSM uses the key you paste to search that catalog. They are not written to server logs or bug reports. Leave a box empty to keep the key already saved."/>
+                        <TextBlock Text="mod.io API key" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,2,0,4" Text="Used to search Mordhau, Eco, and Abiotic Factor. Create one in your mod.io account."/>
+                        <PasswordBox x:Name="ModIoKeyBox" Height="26" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="ModIoKeyState" Opacity="0.75" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="CurseForge API key" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,2,0,4" Text="Used to search ARK: Survival Ascended. Create one in CurseForge for Studios."/>
+                        <PasswordBox x:Name="CurseKeyBox" Height="26" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="CurseKeyState" Opacity="0.75" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="Nexus Mods API key" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,2,0,4" Text="Used to search 7 Days to Die. Create one in your Nexus Mods account settings. Automatic download needs Nexus Premium."/>
+                        <PasswordBox x:Name="NexusKeyBox" Height="26" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="NexusKeyState" Opacity="0.75" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="Abiotic Factor mod.io token" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,2,0,4" Text="Optional personal token. The dedicated server uses it to keep downloaded mods and pull dependencies. This is separate from the search key."/>
+                        <PasswordBox x:Name="AbioticTokenBox" Height="26" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="AbioticTokenState" Opacity="0.75" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="Eco mod.io token" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,2,0,4" Text="Optional. Written to ModKit.eco as ModIoAccessToken when you save it."/>
+                        <PasswordBox x:Name="EcoTokenBox" Height="26" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="EcoTokenState" Opacity="0.75" Margin="0,0,0,12"/>
+
+                        <WrapPanel>
+                            <Button Content="Save keys" Width="110" Margin="0,0,8,8" Click="SaveKeys_Click"/>
+                            <Button Content="Clear keys" Width="110" Margin="0,0,8,8" Click="ClearKeys_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</mah:MetroWindow>

@@ -22,6 +22,7 @@ namespace WindowsGSM
         private readonly List<FieldEditor> _editors = new List<FieldEditor>();
         private readonly ObservableCollection<MissionRow> _missions = new ObservableCollection<MissionRow>();
         private readonly ObservableCollection<NoPlayerRow> _players = new ObservableCollection<NoPlayerRow>();
+        private readonly ObservableCollection<StaffRow> _staff = new ObservableCollection<StaffRow>();
         private JObject _config;
 
         public string ServerId { get { return _serverId; } }
@@ -33,6 +34,7 @@ namespace WindowsGSM
             Title = "Nuclear Option Tools - " + serverName;
             MissionGrid.ItemsSource = _missions;
             PlayerGrid.ItemsSource = _players;
+            StaffGrid.ItemsSource = _staff;
             LoadAll();
         }
 
@@ -63,6 +65,9 @@ namespace WindowsGSM
             BuildSettings();
             LoadMissions();
             LoadBans();
+            LoadImmune();
+            LoadStaff();
+            LogBox.Text = NuclearOptionConfig.LatestLog(_serverId);
         }
 
         private void BuildSettings()
@@ -81,16 +86,21 @@ namespace WindowsGSM
             AddBool("ModdedServer", "Modded server", "Shows the server as modded in the list. Turns on by itself when a server or unlabeled NOMM mod is installed.");
             AddBool("Hidden", "Hidden", "Hides the server from the public list. Stock is visible.");
             AddBool("DisableErrorKick", "Keep players who hit an error", "Stock is off, so the server kicks a player whose client errors. On keeps them.");
+            AddBool("IdleBypass", "Stay loaded when empty", "Stock is off. On keeps the mission loaded and skips idle mode when nobody is connected.");
 
             AddGroup("Timing");
             AddText("NoPlayerStopTime", "Stop when empty (seconds)", "How long an empty server waits before it stops the mission. Stock is 30.", true, "number");
             AddText("PostMissionDelay", "Pause between missions (seconds)", "Stock is 30.", true, "number");
-            AddChoice("RotationType", "Mission order", "How the mission list advances. Stock is Sequence.", new[]
+            AddChoice("RotationType", "Mission order", "How the mission list advances. Stock is Sequence. Older servers store a number. Newer servers also accept the name.", new[]
             {
                 new Choice("0", "Sequence"),
                 new Choice("1", "Pure random"),
                 new Choice("2", "Random queue")
             });
+
+            AddGroup("Tacview");
+            AddBool("EnableTacviewRecording", "Record Tacview", "Stock is off. On records each mission.");
+            AddText("TacviewExportPath", "Tacview folder", "Leave blank to use the Tacview default folder.", true);
 
             AddGroup("Vote kick");
             AddBool("VoteKick.Enabled", "Vote kick", "Stock is on. A passed vote blocks that player until the next mission.");
@@ -209,6 +219,11 @@ namespace WindowsGSM
                 return PortValue("QueryPort", "7778");
             }
 
+            if (path == "RotationType")
+            {
+                return NuclearOptionConfig.RotationChoice(NuclearOptionConfig.Read(_config, path));
+            }
+
             string value = NuclearOptionConfig.Read(_config, path);
             if (string.IsNullOrEmpty(value))
             {
@@ -291,7 +306,7 @@ namespace WindowsGSM
             NuclearOptionConfig.ResetGameplay(_config);
             NuclearOptionConfig.Save(_serverId, _config);
             LoadAll();
-            StatusText.Text = "Gameplay settings are back to stock. The name, ports, slots, mission list, and ban file were kept.";
+            StatusText.Text = "Gameplay settings are back to stock. The name, ports, slots, mission list, ban file, immune list, and staff file were kept.";
         }
 
         private void SaveSettings_Click(object sender, RoutedEventArgs e)
@@ -460,56 +475,99 @@ namespace WindowsGSM
 
         private void LoadBans()
         {
-            string path = NuclearOptionConfig.BanFile(_serverId);
-            BanBox.Text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+            BanBox.Text = NuclearOptionConfig.ReadIdFile(NuclearOptionConfig.BanFile(_serverId));
         }
 
         private void SaveBans_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                string path = NuclearOptionConfig.BanFile(_serverId);
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                var lines = new List<string>();
-                foreach (string line in (BanBox.Text ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                {
-                    string id = line.Trim();
-                    if (id.Length > 0 && !id.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        lines.Add(id);
-                    }
-                }
-
-                File.WriteAllText(path, string.Join(Environment.NewLine, lines) + (lines.Count > 0 ? Environment.NewLine : string.Empty));
-                JArray paths = _config["BanListPaths"] as JArray;
-                if (paths == null)
-                {
-                    paths = new JArray();
-                    _config["BanListPaths"] = paths;
-                }
-
-                bool listed = false;
-                foreach (JToken token in paths)
-                {
-                    if (string.Equals(token.ToString(), "ban_list.txt", StringComparison.OrdinalIgnoreCase))
-                    {
-                        listed = true;
-                        break;
-                    }
-                }
-
-                if (!listed)
-                {
-                    paths.Add("ban_list.txt");
-                    NuclearOptionConfig.Save(_serverId, _config);
-                }
-
-                StatusText.Text = "Ban file saved with " + lines.Count.ToString(CultureInfo.InvariantCulture) + " Steam IDs.";
+                int count = NuclearOptionConfig.WriteIdFile(NuclearOptionConfig.BanFile(_serverId), BanBox.Text);
+                NuclearOptionConfig.EnsureListed(_config, "BanListPaths", "ban_list.txt");
+                NuclearOptionConfig.Save(_serverId, _config);
+                StatusText.Text = "Ban file saved with " + count.ToString(CultureInfo.InvariantCulture) + " lines. A running server drops a removed id after Reload bans.";
             }
             catch (Exception ex)
             {
                 StatusText.Text = "Could not save the ban file. " + ex.Message;
             }
+        }
+
+        private void LoadImmune()
+        {
+            ImmuneBox.Text = NuclearOptionConfig.ReadIdFile(NuclearOptionConfig.ImmuneFile(_serverId));
+        }
+
+        private void SaveImmune_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                int count = NuclearOptionConfig.WriteIdFile(NuclearOptionConfig.ImmuneFile(_serverId), ImmuneBox.Text);
+                NuclearOptionConfig.EnsureListed(_config, "ErrorKickImmuneListPaths", "error_kick_immune_list.txt");
+                NuclearOptionConfig.Save(_serverId, _config);
+                StatusText.Text = "Immune list saved with " + count.ToString(CultureInfo.InvariantCulture) + " lines.";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Could not save the immune list. " + ex.Message;
+            }
+        }
+
+        private async void ReloadImmune_Click(object sender, RoutedEventArgs e)
+        {
+            RemoteReply reply = await NuclearOptionRemote.ReloadImmuneAsync(_serverId);
+            CommandOutput.Text = reply == null ? "No reply." : reply.Summary;
+            StatusText.Text = reply != null && reply.Ok ? "Immune list reloaded." : "Immune reload did not finish.";
+        }
+
+        private void LoadStaff()
+        {
+            _staff.Clear();
+            foreach (StaffRow row in NuclearOptionConfig.LoadStaff(_serverId))
+            {
+                _staff.Add(row);
+            }
+        }
+
+        private void AddStaff_Click(object sender, RoutedEventArgs e)
+        {
+            _staff.Add(new StaffRow { SteamId = string.Empty, Permission = "Moderator", Tag = string.Empty });
+        }
+
+        private void RemoveStaff_Click(object sender, RoutedEventArgs e)
+        {
+            StaffRow row = StaffGrid.SelectedItem as StaffRow;
+            if (row != null)
+            {
+                _staff.Remove(row);
+            }
+        }
+
+        private void SaveStaff_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                NuclearOptionConfig.SaveStaff(_serverId, _staff);
+                NuclearOptionConfig.EnsureListed(_config, "StaffListPaths", "staff_list.json");
+                NuclearOptionConfig.Save(_serverId, _config);
+                LoadStaff();
+                StatusText.Text = "Staff file saved. A running server uses it after Reload staff, or reload-config.";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Could not save the staff file. " + ex.Message;
+            }
+        }
+
+        private async void ReloadStaff_Click(object sender, RoutedEventArgs e)
+        {
+            await Send("stafflist-reload");
+        }
+
+        private void ReloadLog_Click(object sender, RoutedEventArgs e)
+        {
+            LogBox.Text = NuclearOptionConfig.LatestLog(_serverId);
+            StatusText.Text = "Log loaded.";
         }
 
         private async void Players_Click(object sender, RoutedEventArgs e)
@@ -523,19 +581,14 @@ namespace WindowsGSM
 
             try
             {
-                JObject body = JObject.Parse(reply.Body);
-                JArray players = body["Players"] as JArray;
-                if (players == null)
-                {
-                    return;
-                }
-
-                foreach (JToken token in players)
+                foreach (NuclearPlayer player in NuclearOptionRemote.ParsePlayers(reply.Body))
                 {
                     _players.Add(new NoPlayerRow
                     {
-                        SteamId = (string)token["steamId"] ?? string.Empty,
-                        Faction = (string)token["faction"] ?? string.Empty
+                        SteamId = player.SteamId,
+                        Faction = player.Faction,
+                        PlayerIndex = player.PlayerIndex,
+                        ServerTag = player.ServerTag
                     });
                 }
             }
@@ -557,7 +610,71 @@ namespace WindowsGSM
 
         private async void ReloadBans_Click(object sender, RoutedEventArgs e)
         {
-            await Send("banlist-reload");
+            CommandOutput.Text = "Reloading bans...";
+            try
+            {
+                RemoteReply reply = await NuclearOptionRemote.ReloadBansAsync(_serverId);
+                CommandOutput.Text = reply == null ? "No reply." : reply.Summary;
+            }
+            catch (Exception ex)
+            {
+                CommandOutput.Text = ex.Message;
+            }
+        }
+
+        private async void MissionTime_Click(object sender, RoutedEventArgs e)
+        {
+            await Send("get-mission-time");
+        }
+
+        private async void ServerId_Click(object sender, RoutedEventArgs e)
+        {
+            await Send("get-server-id");
+        }
+
+        private async void Unkick_Click(object sender, RoutedEventArgs e)
+        {
+            string id = SelectedSteamId();
+            if (id.Length == 0)
+            {
+                CommandOutput.Text = "Select a player or type a Steam ID.";
+                return;
+            }
+
+            await Send("unkick-player", id);
+        }
+
+        private async void ClearKicks_Click(object sender, RoutedEventArgs e)
+        {
+            await Send("clear-kicked-players");
+        }
+
+        private async void SetTime_Click(object sender, RoutedEventArgs e)
+        {
+            string seconds = (TimeBox.Text ?? string.Empty).Trim();
+            double value;
+            if (!double.TryParse(seconds, NumberStyles.Float, CultureInfo.InvariantCulture, out value) || value < 0)
+            {
+                CommandOutput.Text = "Time left has to be a number of seconds.";
+                return;
+            }
+
+            await Send("set-time-remaining", value.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private async void TacviewStatus_Click(object sender, RoutedEventArgs e)
+        {
+            await Send("get-tacview-status");
+        }
+
+        private async void StartTacview_Click(object sender, RoutedEventArgs e)
+        {
+            await Send("start-tacview");
+        }
+
+        private async void StopTacview_Click(object sender, RoutedEventArgs e)
+        {
+            await Send("stop-tacview");
         }
 
         private async void Say_Click(object sender, RoutedEventArgs e)
@@ -677,114 +794,7 @@ namespace WindowsGSM
 
         private void StartCheck_Click(object sender, RoutedEventArgs e)
         {
-            var lines = new List<string>();
-            string root = ServerPath.GetServersServerFiles(_serverId);
-            string exe = Path.Combine(root, "NuclearOptionServer.exe");
-            lines.Add(File.Exists(exe) ? "Server executable is in place." : "NuclearOptionServer.exe is missing. Install or update the server.");
-
-            JObject config = null;
-            try
-            {
-                config = NuclearOptionConfig.Load(_serverId);
-            }
-            catch (Exception ex)
-            {
-                lines.Add("DedicatedServerConfig.json could not be read. " + ex.Message);
-            }
-
-            if (config == null)
-            {
-                lines.Add("DedicatedServerConfig.json is missing. Open Settings and save, or start the server once, so the stock file is written.");
-                CheckBox.Text = string.Join(Environment.NewLine, lines);
-                return;
-            }
-
-            int game = ReadTokenPort(config, "Port");
-            int query = ReadTokenPort(config, "QueryPort");
-            bool gameOverride = TokenOverride(config, "Port");
-            bool queryOverride = TokenOverride(config, "QueryPort");
-            lines.Add(gameOverride ? "Game port override is on (" + game + ")." : "Game port override is off, so the server ignores the port and uses 7777.");
-            lines.Add(queryOverride ? "Query port override is on (" + query + ")." : "Query port override is off, so the server ignores the query port and uses 7778.");
-            if (game == query)
-            {
-                lines.Add("The game port and the query port are the same. The query port should be the game port plus 1.");
-            }
-            else if (query != game + 1)
-            {
-                lines.Add("The query port is not the game port plus 1. Players can still join, and the server browser uses the query port you set.");
-            }
-
-            int remote = game + 2;
-            foreach (string other in CollidingServers(game, query, remote))
-            {
-                lines.Add(other);
-            }
-
-            JArray rotation = config["MissionRotation"] as JArray;
-            if (rotation == null || rotation.Count == 0)
-            {
-                lines.Add("The mission list is empty. Add Escalation or another mission before starting.");
-            }
-            else
-            {
-                string missionFolder = NuclearOptionConfig.Read(config, "MissionDirectory");
-                foreach (JToken token in rotation)
-                {
-                    JObject key = token["Key"] as JObject;
-                    if (key == null)
-                    {
-                        lines.Add("A mission row has no group and name.");
-                        continue;
-                    }
-
-                    string group = (string)key["Group"] ?? string.Empty;
-                    string name = (string)key["Name"] ?? string.Empty;
-                    if (group == "User")
-                    {
-                        string folder = Path.Combine(missionFolder, name, name + ".json");
-                        lines.Add(File.Exists(folder)
-                            ? "User mission " + name + " is in the mission folder."
-                            : "User mission " + name + " was not found at " + folder + ".");
-                    }
-
-                    if (group == "Workshop" && !name.All(char.IsDigit))
-                    {
-                        lines.Add("Workshop mission \"" + name + "\" should be the published file id, digits only.");
-                    }
-                }
-            }
-
-            int slots;
-            int.TryParse(NuclearOptionConfig.Read(config, "MaxPlayers"), NumberStyles.Integer, CultureInfo.InvariantCulture, out slots);
-            if (slots > 16)
-            {
-                lines.Add("Player slots are " + slots + ". The in-game list warns that more than 16 can hurt performance.");
-            }
-
-            bool plugins = Directory.Exists(Path.Combine(root, "BepInEx", "plugins"))
-                && Directory.EnumerateFiles(Path.Combine(root, "BepInEx", "plugins"), "*.dll", SearchOption.AllDirectories).Any();
-            bool modded = string.Equals(NuclearOptionConfig.Read(config, "ModdedServer"), "true", StringComparison.OrdinalIgnoreCase);
-            if (plugins && !modded)
-            {
-                lines.Add("BepInEx plugins are installed and Modded server is off. Turn it on if those plugins change gameplay.");
-            }
-            else if (plugins)
-            {
-                lines.Add("BepInEx plugins are installed and Modded server is on.");
-            }
-            else
-            {
-                lines.Add("No BepInEx gameplay plugins were found. Steam Workshop plane skins are installed by players, not by this server.");
-            }
-
-            if (NommClient.Installed(_serverId).Count > 0 && !File.Exists(Path.Combine(root, "winhttp.dll")))
-            {
-                lines.Add("NOMM mods are recorded, and the BepInEx loader (winhttp.dll) is missing. Install the mod again from the Mod Manager.");
-            }
-
-            string ban = NuclearOptionConfig.BanFile(_serverId);
-            lines.Add(File.Exists(ban) ? "Ban file is in place." : "ban_list.txt will be created when you save the Bans tab.");
-            CheckBox.Text = string.Join(Environment.NewLine, lines);
+            CheckBox.Text = string.Join(Environment.NewLine, NuclearOptionPreflight.Check(_serverId));
             StatusText.Text = "Start check finished.";
         }
 
@@ -1001,7 +1011,9 @@ namespace WindowsGSM
 
     sealed class NoPlayerRow
     {
+        public string PlayerIndex { get; set; }
         public string SteamId { get; set; }
         public string Faction { get; set; }
+        public string ServerTag { get; set; }
     }
 }

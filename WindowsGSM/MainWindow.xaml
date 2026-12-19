@@ -8,11 +8,11 @@
         xmlns:lvc="clr-namespace:LiveCharts.Wpf;assembly=LiveCharts.Wpf"
         mc:Ignorable="d"
         Title="WindowsGSM DGO Edition" 
-        Height="650" 
+        Height="680" 
         Width="1000" 
         Icon="Images\WindowsGSM-Icon-Border.ico"
         ResizeMode="CanResizeWithGrip"
-        MinHeight="650"
+        MinHeight="680"
         MinWidth="1000"
         Closing="Window_Closing"
         GlowBrush="{DynamicResource MahApps.Brushes.Accent}"
@@ -102,6 +102,12 @@
                         <TextBlock Margin="20,4,20,0" TextWrapping="Wrap" Opacity="0.8" Text="Ports already open on this PC or forwarded on the VPS. A new server takes a free set from this list before it uses a port that is not listed. One number per line, commas, or a range such as 2302-2306. Leave this empty to keep the usual numbering."/>
                         <Button x:Name="button_OpenedPortsSave" Content="Save ports" Margin="20,8,20,0" Height="26" HorizontalAlignment="Left" Padding="12,0" Click="Button_OpenedPortsSave_Click"/>
                         <TextBlock x:Name="textBlock_OpenedPortsStatus" Margin="20,4,20,15" TextWrapping="Wrap" Opacity="0.8"/>
+                        <mah:ToggleSwitch x:Name="MahAppSwitch_LocalAi" Header="Allow local AI tools" Margin="20,0,0,8" Toggled="LocalAi_IsCheckedChanged"/>
+                        <TextBlock Margin="20,0,20,15" TextWrapping="Wrap" Opacity="0.8" Text="Lets Cursor or another MCP client on this PC talk to this WindowsGSM. The listener stays on 127.0.0.1. The token is configs\local-ai.token. Leave this off unless you are using those tools."/>
+                        <mah:ToggleSwitch x:Name="MahAppSwitch_RemoteAi" Header="Allow remote AI tools" Margin="20,0,0,8" Toggled="RemoteAi_IsCheckedChanged"/>
+                        <TextBox x:Name="textBox_RemoteAiBind" Margin="20,5,20,0" Height="26" VerticalContentAlignment="Center" ToolTip="Private or tunnel address, for example 10.10.10.2"/>
+                        <Button Content="Save remote address" Margin="20,8,20,0" Height="26" HorizontalAlignment="Left" Padding="12,0" Click="Button_RemoteAiSave_Click"/>
+                        <TextBlock Margin="20,4,20,15" TextWrapping="Wrap" Opacity="0.8" Text="Lets Cursor on another PC reach this WindowsGSM through the tunnel. The listener binds only to the private address you type. A public address is refused. Copy configs\local-ai.token to the Cursor PC and point WindowsGSM.Mcp.exe at this address. Leave this off unless you are using those tools."/>
                         <mah:ToggleSwitch x:Name="MahAppSwitch_DonorConnect" Header="Donor Connect (Patreon)" Margin="20,0,0,15" Toggled="DonorConnect_IsCheckedChanged"/>
                         <DockPanel Margin="20,0,20,20">
                             <Label Content="WindowsGSM Theme (Donor Only)" FontSize="13.5" Padding="0" DockPanel.Dock="Top"></Label>
@@ -162,6 +168,10 @@
                                     <Label Content="Server IP Address"></Label>
                                     <TextBox x:Name="textbox_EC_ServerIP" Height="23" Width="120" TextWrapping="Wrap" Text="" FontFamily="Consolas" VerticalAlignment="Top"/>
                                 </StackPanel>
+                                <StackPanel Margin="12,0,0,0">
+                                    <Label Content="LAN only"></Label>
+                                    <mah:ToggleSwitch x:Name="switch_EC_LanOnly" Width="44" Height="30" HorizontalAlignment="Left"/>
+                                </StackPanel>
                                 <StackPanel Margin="5,0,0,0">
                                     <Label Content="Server Port"></Label>
                                     <mah:NumericUpDown x:Name="numericUpDown_EC_ServerPort" Minimum="1" Maximum="65535" FontFamily="Consolas" Interval="1" Height="5" Width="120"/>
@@ -175,6 +185,7 @@
                                     <mah:NumericUpDown x:Name="numericUpDown_EC_ServerMaxplayer" Minimum="1" Maximum="100000" FontFamily="Consolas" Interval="1" Height="5" Width="120"/>
                                 </StackPanel>
                             </StackPanel>
+                            <TextBlock Text="LAN only keeps this server on this PC and the local network. Other computers here can join. The internet cannot. Leave it off for a public server." TextWrapping="Wrap" Width="500" Margin="0,0,0,10" Opacity="0.85"/>
                             <StackPanel Margin="0,0,0,10">
                                 <Label Content="Server Start Map"></Label>
                                 <TextBox x:Name="textbox_EC_ServerMap" Height="23" Width="500" FontFamily="Consolas" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
@@ -245,6 +256,8 @@
                             <TextBox x:Name="textbox_InstallServerName" Height="23" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
                         </DockPanel>
 
+                        <CheckBox x:Name="checkBox_InstallLanOnly" Content="LAN only. Other computers on this network can join. The internet cannot." DockPanel.Dock="Top" Margin="0,0,0,15"/>
+
                         <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top">
                             <Button x:Name="button_InstallSetAccount" Content="Steam Login" DockPanel.Dock="Left" Width="120" Margin="0,0,5,0" Click="Button_SetAccount_Click"/>
                             <Button x:Name="button_Install" Content="Install" VerticalAlignment="Top" Click="Button_Install_Click"/>
@@ -294,6 +307,8 @@
                         <DockPanel Margin="0,0,0,15" DockPanel.Dock="Top">
                             <TextBox x:Name="textbox_ImportServerName" Height="23" TextWrapping="Wrap" Text="" VerticalAlignment="Top"/>
                         </DockPanel>
+
+                        <CheckBox x:Name="checkBox_ImportLanOnly" Content="LAN only. Other computers on this network can join. The internet cannot." DockPanel.Dock="Top" Margin="0,0,0,15"/>
 
                         <Label Content="Old Server Directory:" DockPanel.Dock="Top"/>
                         <DockPanel Margin="0,0,0,0" DockPanel.Dock="Top">
@@ -785,9 +800,13 @@
                         <Button x:Name="button_discordset" Cursor="Hand" Content="Set Message" HorizontalAlignment="Left" Margin="192,70,0,0" VerticalAlignment="Top" Width="95" Height="26" Click="Button_DiscordSetMessage_Click"/>
                         <Button x:Name="button_discordtest" Cursor="Hand" Content="Test Alert" HorizontalAlignment="Left" Margin="382,70,0,0" VerticalAlignment="Top" Width="85" Height="26" Click="Button_DiscordWebhookTest_Click" IsEnabled="False"/>
                         <Button x:Name="button_discordsettings" Content="Settings" HorizontalAlignment="Left" Margin="292,70,0,0" VerticalAlignment="Top" Width="85" Height="26" Click="Button_DiscordAlertSettings_Click"/>
-                        <Label x:Name="label_wgsmlog" Content="Log:" HorizontalAlignment="Left" Margin="24,154,0,0" VerticalAlignment="Top"/>
+                        <Label Content="LAN only" HorizontalAlignment="Left" Margin="5,154,0,0" VerticalAlignment="Top"/>
+                        <mah:ToggleSwitch x:Name="switch_lanonly" Margin="100,152,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Toggled="Button_LanOnly_Click" Width="44" Height="30"/>
+                        <Label Content="This network only. Restart to apply." HorizontalAlignment="Left" Margin="150,154,0,0" VerticalAlignment="Top" Opacity="0.85"/>
+
+                        <Label x:Name="label_wgsmlog" Content="Log:" HorizontalAlignment="Left" Margin="24,182,0,0" VerticalAlignment="Top"/>
                         <Button x:Name="button_clearwgsmlog" Cursor="Hand" Content="CLEAR" Margin="10,0,0,10" Height="18" Click="Button_ClearWGSMLog_Click" HorizontalAlignment="Left" Width="45" VerticalAlignment="Bottom"/>
-                        <TextBox x:Name="textBox_wgsmlog" Margin="10,157,10,10" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" IsReadOnly="True"/>
+                        <TextBox x:Name="textBox_wgsmlog" Margin="10,185,10,10" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" IsReadOnly="True"/>
                     </Grid>
 
                     <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch">

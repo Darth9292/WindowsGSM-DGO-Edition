@@ -92,6 +92,12 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(extra);
             }
 
+            string workshopArgs = Functions.Workshop.WorkshopLoader.LaunchArgs(_serverData.ServerID, FullName);
+            if (!string.IsNullOrWhiteSpace(workshopArgs) && extra.IndexOf("-workshopdir=", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                args.Append(' ').Append(workshopArgs);
+            }
+
             Notice = "Game UDP " + port + ". The next port, " + (port + 1) + ", is reserved. World rates stay at the stock values in PalWorldSettings.ini. The admin password is in configs\\palworld-admin.txt. The player count in the server list stays blank because Palworld does not answer a Steam query.";
             try
             {

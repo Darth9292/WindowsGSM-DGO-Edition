@@ -69,7 +69,8 @@ namespace WindowsGSM.GameServer
             var args = new StringBuilder();
             args.Append(Dedicated.Quote(url.ToString()));
 
-            string param = (_serverData.ServerParam ?? string.Empty).Trim();
+            string originalParam = (_serverData.ServerParam ?? string.Empty).Trim();
+            string param = Functions.ModCatalog.CatalogLoader.WithoutManagedLaunchFlags(_serverData.ServerID, FullName, originalParam).Trim();
             if (param.StartsWith("?", StringComparison.Ordinal))
             {
                 url.Append(param);
@@ -88,7 +89,13 @@ namespace WindowsGSM.GameServer
                 args.Append(' ').Append(param);
             }
 
-            Notice = "Game UDP " + port + " and " + (port + 1) + ", query UDP " + query + ". The Island is the stock map. Difficulty stays at the values the server writes on first start. CurseForge mods go in Additional as -mods=id,id.";
+            string catalogArgs = Functions.ModCatalog.CatalogLoader.LaunchArgs(_serverData.ServerID, FullName, originalParam);
+            if (!string.IsNullOrWhiteSpace(catalogArgs))
+            {
+                args.Append(catalogArgs);
+            }
+
+            Notice = "Game UDP " + port + " and " + (port + 1) + ", query UDP " + query + ". The Island is the stock map. Difficulty stays at the values the server writes on first start. Mods chosen in Mod Manager are added as -mods= on start.";
             try
             {
                 return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), ServerPath.GetServersServerFiles(_serverData.ServerID), false, false);

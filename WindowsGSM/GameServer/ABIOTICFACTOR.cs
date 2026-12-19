@@ -69,12 +69,19 @@ namespace WindowsGSM.GameServer
             args.Append(" -MaxServerPlayers=").Append(slots.ToString());
             args.Append(" -SteamServerName=").Append(Dedicated.Quote(name));
             args.Append(" -AdminPassword=").Append(Dedicated.ReadSecret(secretPath));
-            if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
+            string launchParam = Functions.ModCatalog.CatalogLoader.WithoutManagedLaunchFlags(_serverData.ServerID, FullName, _serverData.ServerParam);
+            if (!string.IsNullOrWhiteSpace(launchParam))
             {
-                args.Append(' ').Append(_serverData.ServerParam.Trim());
+                args.Append(' ').Append(launchParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ". Open both. The admin password is in configs\\abiotic-admin.txt. A join password is optional: add -ServerPassword=yourpassword in Additional. The sandbox file stays at the game's stock values after the first start.";
+            string catalogArgs = Functions.ModCatalog.CatalogLoader.LaunchArgs(_serverData.ServerID, FullName, _serverData.ServerParam);
+            if (!string.IsNullOrWhiteSpace(catalogArgs))
+            {
+                args.Append(catalogArgs);
+            }
+
+            Notice = "Game UDP " + port + ", query UDP " + query + ". Open both. The admin password is in configs\\abiotic-admin.txt. A join password is optional: add -ServerPassword=yourpassword in Additional. Mods chosen in Mod Manager are added on start. The sandbox file stays at the game's stock values after the first start.";
             try
             {
                 return Dedicated.Launch(_serverData.ServerID, exe, args.ToString(), ServerPath.GetServersServerFiles(_serverData.ServerID), false, false);

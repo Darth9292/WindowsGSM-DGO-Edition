@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
         Title="DayZ Tools"
-        Height="780"
-        Width="980"
+        Height="820"
+        Width="1100"
         MinHeight="640"
         MinWidth="760"
         TitleCharacterCasing="Normal"
@@ -28,6 +28,226 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="SettingsStack"/>
                     </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Files">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="These are the current mission's economy files, including extra types files registered in cfgeconomycore.xml. Open one to edit the text directly. A save keeps the previous copy in cache\mission-backup. Restart the server after a change."/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Open selected" Width="120" Margin="8,0,0,0" Click="OpenMissionFile_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload list" Width="100" Click="ReloadMissionFiles_Click"/>
+                        <TextBlock x:Name="MissionPathText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <DataGrid x:Name="MissionFileGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" HeadersVisibility="Column" MouseDoubleClick="MissionFileGrid_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="File" Binding="{Binding RelativePath}" Width="2*"/>
+                            <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="90"/>
+                            <DataGridTextColumn Header="On disk" Binding="{Binding Exists}" Width="70"/>
+                            <DataGridTextColumn Header="Bytes" Binding="{Binding Bytes}" Width="90"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Types">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="Each row is one loot type. Search by name, category, usage, or tier. Check rows to change nominal, min, or lifetime together. A warning shows when nominal is below min, or when a type has no usage. Restart the server after saving."/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save types" Width="100" Margin="8,0,0,0" Click="SaveTypes_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Margin="8,0,0,0" Click="ReloadTypes_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Apply to checked" Width="130" Margin="8,0,0,0" Click="ApplyTypes_Click"/>
+                        <TextBox x:Name="TypesSearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="TypesSearchBox_TextChanged" ToolTip="Filter types"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="Nominal" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox x:Name="TypesNominalBox" Width="70" Height="26" Margin="0,0,12,0" VerticalContentAlignment="Center"/>
+                        <TextBlock Text="Min" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox x:Name="TypesMinBox" Width="70" Height="26" Margin="0,0,12,0" VerticalContentAlignment="Center"/>
+                        <TextBlock Text="Lifetime" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox x:Name="TypesLifetimeBox" Width="80" Height="26" VerticalContentAlignment="Center"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="TypesGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="" Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Width="36"/>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="File" Binding="{Binding File}" Width="140" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Nominal" Binding="{Binding Nominal, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridTextColumn Header="Min" Binding="{Binding Min, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                            <DataGridTextColumn Header="Lifetime" Binding="{Binding Lifetime, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridTextColumn Header="Restock" Binding="{Binding Restock, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridTextColumn Header="Quant min" Binding="{Binding QuantMin, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
+                            <DataGridTextColumn Header="Quant max" Binding="{Binding QuantMax, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
+                            <DataGridTextColumn Header="Category" Binding="{Binding Category, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                            <DataGridTextColumn Header="Usage" Binding="{Binding Usage, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="110"/>
+                            <DataGridTextColumn Header="Flags" Binding="{Binding Flags, UpdateSourceTrigger=PropertyChanged}" Width="220"/>
+                            <DataGridTextColumn Header="Warning" Binding="{Binding Warning}" Width="120" IsReadOnly="True"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Events">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save events" Width="110" Margin="8,0,0,0" Click="SaveEvents_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Click="ReloadEvents_Click"/>
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="Dynamic events such as vehicles, infected, animals, and heli crashes. Children stay as they are. Use Files to edit a child list."/>
+                    </DockPanel>
+                    <DataGrid x:Name="EventsGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Event" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Nominal" Binding="{Binding Nominal, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridTextColumn Header="Min" Binding="{Binding Min, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                            <DataGridTextColumn Header="Max" Binding="{Binding Max, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                            <DataGridTextColumn Header="Lifetime" Binding="{Binding Lifetime, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridTextColumn Header="Restock" Binding="{Binding Restock, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridTextColumn Header="Active" Binding="{Binding Active, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                            <DataGridTextColumn Header="Children" Binding="{Binding Children}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Economy">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save economy" Width="120" Margin="8,0,0,0" Click="SaveEconomy_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Margin="8,0,0,0" Click="ReloadEconomy_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Register types file" Width="140" Margin="8,0,0,0" Click="RegisterTypes_Click"/>
+                        <TextBox x:Name="TypesFolderBox" Width="120" Height="26" Margin="0,0,8,0" VerticalContentAlignment="Center" ToolTip="Folder under the mission, for example mymod_ce"/>
+                        <TextBox x:Name="TypesFileBox" Width="140" Height="26" VerticalContentAlignment="Center" ToolTip="File name, for example mymod_types.xml"/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="140"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="180"/>
+                        </Grid.RowDefinitions>
+                        <DataGrid x:Name="EconomyGrid" Grid.Row="0" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="CE part" Binding="{Binding Name}" Width="140" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Flags" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid x:Name="GlobalsGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Global" Binding="{Binding Name}" Width="220" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="60" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Value" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid x:Name="CoreGrid" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="90" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Value" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="160"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Spawnables">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save spawnables" Width="130" Margin="8,0,0,0" Click="SaveSpawnables_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Click="ReloadSpawnables_Click"/>
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="Spawnable types set cargo, attachments, and hoarder. Preset chance can be edited here. Open Files for a cargo list the grid does not show."/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="180"/>
+                        </Grid.RowDefinitions>
+                        <DataGrid x:Name="SpawnableGrid" Grid.Row="0" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Type" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Hoarder" Binding="{Binding Hoarder, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTextColumn Header="Damage" Binding="{Binding Damage, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
+                                <DataGridTextColumn Header="Cargo" Binding="{Binding Cargo}" Width="*" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Attachments" Binding="{Binding Attachments}" Width="*" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid x:Name="PresetGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="100" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Preset" Binding="{Binding Name}" Width="160" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Chance" Binding="{Binding Chance, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTextColumn Header="Items" Binding="{Binding Items}" Width="*" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Gameplay">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save gameplay" Width="120" Margin="8,0,0,0" Click="SaveGameplay_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Margin="8,0,0,0" Click="ReloadGameplay_Click"/>
+                        <TextBox x:Name="GameplaySearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="GameplaySearchBox_TextChanged" ToolTip="Filter cfggameplay.json"/>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="cfggameplay.json is used when Settings has Use cfggameplay.json set to 1. Restart the server after saving."/>
+                    <DataGrid x:Name="GameplayGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Setting" Binding="{Binding Path}" Width="2*" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Expansion">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="Expansion Market prices live in the profile ExpansionMod\Market folder. Trader lists are ExpansionMod\Traders. Trader zones and MarketSettings.json are in the mission expansion folder. Restart the server after saving."/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save Expansion" Width="130" Margin="8,0,0,0" Click="SaveExpansion_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Margin="8,0,0,0" Click="ReloadExpansion_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Open selected file" Width="140" Margin="8,0,0,0" Click="OpenExpansionFile_Click"/>
+                        <TextBox x:Name="ExpansionSearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="ExpansionSearchBox_TextChanged" ToolTip="Filter market items"/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="140"/>
+                            <RowDefinition Height="120"/>
+                            <RowDefinition Height="120"/>
+                        </Grid.RowDefinitions>
+                        <DataGrid x:Name="MarketGrid" Grid.Row="0" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="File" Binding="{Binding File}" Width="140" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Class" Binding="{Binding ClassName}" Width="140" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Min price" Binding="{Binding MinPrice, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                                <DataGridTextColumn Header="Max price" Binding="{Binding MaxPrice, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                                <DataGridTextColumn Header="Sell %" Binding="{Binding SellPercent, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTextColumn Header="Min stock" Binding="{Binding MinStock, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
+                                <DataGridTextColumn Header="Max stock" Binding="{Binding MaxStock, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid x:Name="ExpansionTraderGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Trader file" Binding="{Binding File}" Width="160" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Name" Binding="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" Width="180"/>
+                                <DataGridTextColumn Header="Categories" Binding="{Binding Categories, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Currencies" Binding="{Binding Currencies, UpdateSourceTrigger=PropertyChanged}" Width="160"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid x:Name="ZoneGrid" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Zone file" Binding="{Binding File}" Width="160" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Radius" Binding="{Binding Radius, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTextColumn Header="Buy %" Binding="{Binding BuyPercent, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTextColumn Header="Sell %" Binding="{Binding SellPercent, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid x:Name="ExpansionFileGrid" Grid.Row="3" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" HeadersVisibility="Column" MouseDoubleClick="ExpansionFileGrid_MouseDoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="File" Binding="{Binding RelativePath}" Width="*"/>
+                                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="90"/>
+                                <DataGridTextColumn Header="On disk" Binding="{Binding Exists}" Width="70"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
                 </DockPanel>
             </TabItem>
             <TabItem Header="Start check">

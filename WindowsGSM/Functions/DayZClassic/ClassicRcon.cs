@@ -331,6 +331,7 @@ namespace WindowsGSM.Functions.DayZClassic
             try
             {
                 var data = new WindowsGSM.Functions.ServerConfig(serverId);
+                WindowsGSM.Functions.LanOnly.ApplyBind(data);
                 ip = data.ServerIP == null ? string.Empty : data.ServerIP.Trim().Trim('"');
             }
             catch (Exception)

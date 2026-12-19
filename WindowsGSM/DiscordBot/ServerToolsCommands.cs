@@ -8,6 +8,7 @@ using Discord.WebSocket;
 using WindowsGSM.Functions.Arma3;
 using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.DayZClassic;
+using WindowsGSM.Functions.NuclearOption;
 using WindowsGSM.Functions.Workshop;
 using WindowsGSM.GameServer;
 using WindowsGSM.GameServer.Query;
@@ -105,6 +106,19 @@ namespace WindowsGSM.DiscordBot
             {
                 RconCommandResult result = await ClassicRcon.CommandAsync(server.Id, server.Game, "players");
                 await Send(message, server.Name, "RCon list. The number is what kick and ban use.\n" + result.Text);
+                return;
+            }
+
+            if (server.Game == NUCLEAROPTION.FullName)
+            {
+                RconCommandResult result = await NuclearOptionCommands.CommandAsync(server.Id, "players");
+                string list = result.Sent ? NuclearOptionCommands.FormatPlayers(BodyOf(result.Text)) : result.Text;
+                if (string.IsNullOrWhiteSpace(list))
+                {
+                    list = string.IsNullOrWhiteSpace(result.Text) ? "No players." : result.Text;
+                }
+
+                await Send(message, server.Name, "Remote list. The number or the Steam ID is what kick and ban use.\n" + list);
                 return;
             }
 
@@ -242,9 +256,15 @@ namespace WindowsGSM.DiscordBot
                 return;
             }
 
+            if (server.Game == NUCLEAROPTION.FullName)
+            {
+                await Send(message, server.Name, string.Join("\n", NuclearOptionPreflight.Check(server.Id)));
+                return;
+            }
+
             if (server.Game != DAYZ.FullName)
             {
-                await Send(message, server.Name, "The start check is for DayZ or Arma 3.");
+                await Send(message, server.Name, "The start check is for DayZ, Arma 3, or Nuclear Option.");
                 return;
             }
 
@@ -270,6 +290,13 @@ namespace WindowsGSM.DiscordBot
 
         private static async Task Bans(SocketMessage message, ServerSnapshot server)
         {
+            if (server.Game == NUCLEAROPTION.FullName)
+            {
+                string nuclearBans = NuclearOptionConfig.ReadIdFile(NuclearOptionConfig.BanFile(server.Id)).Trim();
+                await Send(message, server.Name, nuclearBans.Length == 0 ? "No bans in ban_list.txt." : nuclearBans);
+                return;
+            }
+
             if (server.Game != DAYZ.FullName)
             {
                 await Send(message, server.Name, "ban.txt here is the DayZ ban list.");
@@ -300,6 +327,12 @@ namespace WindowsGSM.DiscordBot
 
         private static async Task Ban(SocketMessage message, ServerSnapshot server, string payload)
         {
+            if (server.Game == NUCLEAROPTION.FullName)
+            {
+                await NuclearBan(message, server, payload);
+                return;
+            }
+
             if (server.Game != DAYZ.FullName)
             {
                 await Send(message, server.Name, "This ban list is for DayZ.");
@@ -321,6 +354,12 @@ namespace WindowsGSM.DiscordBot
 
         private static async Task Unban(SocketMessage message, ServerSnapshot server, string payload)
         {
+            if (server.Game == NUCLEAROPTION.FullName)
+            {
+                await NuclearUnban(message, server, payload);
+                return;
+            }
+
             if (server.Game != DAYZ.FullName)
             {
                 await Send(message, server.Name, "This ban list is for DayZ.");
@@ -376,6 +415,18 @@ namespace WindowsGSM.DiscordBot
             string number;
             string reason;
             SplitOnce(payload, out number, out reason);
+            if (server.Game == NUCLEAROPTION.FullName)
+            {
+                if (number.Length == 0)
+                {
+                    await Send(message, server.Name, "Usage: kick <server id> <player# or steam id>.");
+                    return;
+                }
+
+                await Direct(message, server, "kick " + number);
+                return;
+            }
+
             int slot;
             if (!int.TryParse(number, out slot) || slot < 0)
             {
@@ -473,6 +524,18 @@ namespace WindowsGSM.DiscordBot
             string target;
             string text;
             SplitOnce(payload, out target, out text);
+            if (server.Game == NUCLEAROPTION.FullName)
+            {
+                if (text.Length == 0)
+                {
+                    await Send(message, server.Name, "Usage: sayto <server id> <-1 or player#> <message>. Nuclear Option chat goes to everyone.");
+                    return;
+                }
+
+                await Direct(message, server, "say " + text);
+                return;
+            }
+
             int slot;
             bool everyone = target == "-1";
             bool one = int.TryParse(target, out slot) && slot >= 0;
@@ -503,6 +566,10 @@ namespace WindowsGSM.DiscordBot
             {
                 result = await ClassicRcon.CommandAsync(server.Id, server.Game, command);
             }
+            else if (server.Game == NUCLEAROPTION.FullName)
+            {
+                result = await NuclearOptionCommands.CommandAsync(server.Id, command);
+            }
             else
             {
                 result = await DayZChatRelay.CommandAsync(server.Id, command);
@@ -513,9 +580,9 @@ namespace WindowsGSM.DiscordBot
 
         private static async Task<bool> Ready(SocketMessage message, ServerSnapshot server)
         {
-            if (server.Game != DAYZ.FullName && !ClassicServer.IsClassic(server.Game))
+            if (server.Game != DAYZ.FullName && !ClassicServer.IsClassic(server.Game) && server.Game != NUCLEAROPTION.FullName)
             {
-                await Send(message, server.Name, "RCon controls are for DayZ, DayZ Mod, and DayZ Epoch.");
+                await Send(message, server.Name, "RCon controls are for DayZ, DayZ Mod, DayZ Epoch, and Nuclear Option.");
                 return false;
             }
 
@@ -526,6 +593,87 @@ namespace WindowsGSM.DiscordBot
             }
 
             return true;
+        }
+
+        private static async Task NuclearBan(SocketMessage message, ServerSnapshot server, string payload)
+        {
+            string steamId;
+            string reason;
+            SplitOnce(payload, out steamId, out reason);
+            if (steamId.Length == 0)
+            {
+                await Send(message, server.Name, "Usage: ban <server id> <steam64 or player#> [reason].");
+                return;
+            }
+
+            if (!server.Started)
+            {
+                string id = steamId;
+                string line = reason.Length == 0 ? id : id + " // " + reason;
+                string path = NuclearOptionConfig.BanFile(server.Id);
+                string current = NuclearOptionConfig.ReadIdFile(path);
+                if (current.IndexOf(id, StringComparison.Ordinal) < 0)
+                {
+                    NuclearOptionConfig.WriteIdFile(path, current + line + Environment.NewLine);
+                }
+
+                await Send(message, server.Name, "Banned " + id + " in ban_list.txt. It applies the next time the server starts.");
+                return;
+            }
+
+            await Direct(message, server, reason.Length == 0 ? "ban " + steamId : "ban " + steamId + " " + reason);
+        }
+
+        private static async Task NuclearUnban(SocketMessage message, ServerSnapshot server, string payload)
+        {
+            string steamId = (payload ?? string.Empty).Trim();
+            if (steamId.Length == 0)
+            {
+                await Send(message, server.Name, "Usage: unban <server id> <steam64>.");
+                return;
+            }
+
+            if (!server.Started)
+            {
+                string path = NuclearOptionConfig.BanFile(server.Id);
+                var kept = new System.Text.StringBuilder();
+                bool found = false;
+                foreach (string raw in NuclearOptionConfig.ReadIdFile(path).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string line = raw.Trim();
+                    string id = line.Split(new[] { ' ' }, 2)[0];
+                    if (id == steamId)
+                    {
+                        found = true;
+                        continue;
+                    }
+
+                    kept.AppendLine(line);
+                }
+
+                if (!found)
+                {
+                    await Send(message, server.Name, "No ban for " + steamId + ".");
+                    return;
+                }
+
+                NuclearOptionConfig.WriteIdFile(path, kept.ToString());
+                await Send(message, server.Name, "Removed " + steamId + " from ban_list.txt.");
+                return;
+            }
+
+            await Direct(message, server, "unban " + steamId);
+        }
+
+        private static string BodyOf(string summary)
+        {
+            if (string.IsNullOrWhiteSpace(summary))
+            {
+                return string.Empty;
+            }
+
+            int split = summary.IndexOf('\n');
+            return split < 0 ? string.Empty : summary.Substring(split + 1).Trim();
         }
 
         private static void SplitOnce(string payload, out string head, out string rest)

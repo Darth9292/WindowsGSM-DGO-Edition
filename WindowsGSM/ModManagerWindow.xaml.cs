@@ -55,9 +55,12 @@ namespace WindowsGSM
             Title = "Mod Manager - " + serverName;
             HeaderText.Text = serverName;
             SubText.Text = gameName + "   ·   Workshop " + _game.WorkshopAppId;
-            HintText.Text = _game.UsesDayZLayout
-                ? "Select a mod to read it, then install the ones you check. Enabled mods load on the next server start. Client + Server mods use -mod, and Server Only mods use -serverMod. Drag installed mods so frameworks stay above the mods that need them. Preview a collection before installing it. My mods lists items published by the SteamCMD account, including unlisted ones. Add key saves a .bikey when the mod does not include one. Workshop downloads use the account saved in Tools, Steam Login. That account needs to own the game."
-                : "Select a mod to read it, then install the ones you check. Preview a collection before installing it, and save the list as a profile. My mods lists items published by the SteamCMD account, including unlisted ones. Launch options for this game are not changed from here.";
+            HintText.Text = "Select a mod to read it, then install the ones you check. Preview a collection before installing it, and save the list as a profile. My mods lists items published by the SteamCMD account, including unlisted ones. "
+                + (_game.Hint ?? "Enabled mods load on the next server start.");
+            if (_game.UsesDayZLayout)
+            {
+                HintText.Text += " Drag installed mods so frameworks stay above the mods that need them. Add key saves a .bikey when the mod does not include one. Workshop downloads use the account saved in Tools, Steam Login. That account needs to own the game.";
+            }
             if (!_serverStopped)
             {
                 HintText.Text += " The server is running, so restart it before a mod change takes effect.";

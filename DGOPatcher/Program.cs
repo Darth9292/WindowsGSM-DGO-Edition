@@ -19,7 +19,8 @@ namespace DGOPatcher
         {
             "WindowsGSM.exe",
             "WindowsGSM.exe.config",
-            "DGOPatcher.exe"
+            "DGOPatcher.exe",
+            "WindowsGSM.Mcp.exe"
         };
 
         [STAThread]

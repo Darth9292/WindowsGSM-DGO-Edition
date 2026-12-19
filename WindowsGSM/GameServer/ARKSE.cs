@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -53,6 +54,11 @@ namespace WindowsGSM.GameServer
             param += string.IsNullOrWhiteSpace(_serverData.ServerMaxPlayer) ? string.Empty : $"?MaxPlayers={_serverData.ServerMaxPlayer}";
             param += string.IsNullOrWhiteSpace(_serverData.ServerQueryPort) ? string.Empty : $"?QueryPort={_serverData.ServerQueryPort}";
             param += $"{_serverData.ServerParam} -server -log";
+            string workshopArgs = Functions.Workshop.WorkshopLoader.LaunchArgs(_serverData.ServerID, FullName);
+            if (!string.IsNullOrWhiteSpace(workshopArgs) && param.IndexOf(workshopArgs, StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                param += " " + workshopArgs;
+            }
 
             Process p = new Process
             {

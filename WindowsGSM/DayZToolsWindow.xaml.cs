@@ -38,6 +38,8 @@ namespace WindowsGSM
             LoadSchedule();
             LoadChat();
             LoadRcon();
+            LoadEconomyUi();
+            ReloadExpansion();
             CrashBox.Text = DayZCrashSummary.Summarize(serverId);
         }
 
@@ -537,7 +539,7 @@ namespace WindowsGSM
         private async void RefreshPlayers_Click(object sender, RoutedEventArgs e)
         {
             var config = new ServerConfig(_serverId);
-            string ip = config.ServerIP;
+            string ip = LanOnly.ShownAddress(config);
             if (string.IsNullOrWhiteSpace(ip) || ip == "0.0.0.0")
             {
                 ip = "127.0.0.1";

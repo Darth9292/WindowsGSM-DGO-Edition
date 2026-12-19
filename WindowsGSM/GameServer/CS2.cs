@@ -59,7 +59,6 @@ namespace WindowsGSM.GameServer
             var args = new StringBuilder();
             args.Append("-dedicated -console");
             args.Append(" +hostname ").Append(Dedicated.Quote(name));
-            args.Append(" +map ").Append(map);
             args.Append(" -port ").Append(port.ToString());
             args.Append(" -maxplayers ").Append(slots.ToString());
             args.Append(" +servercfgfile server.cfg");
@@ -71,6 +70,16 @@ namespace WindowsGSM.GameServer
             if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
             {
                 args.Append(' ').Append(_serverData.ServerParam.Trim());
+            }
+
+            string workshopArgs = Functions.Workshop.WorkshopLoader.LaunchArgs(_serverData.ServerID, FullName);
+            if (!string.IsNullOrWhiteSpace(workshopArgs) && (_serverData.ServerParam ?? string.Empty).IndexOf("host_workshop_map", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                args.Append(' ').Append(workshopArgs);
+            }
+            else
+            {
+                args.Append(" +map ").Append(map);
             }
 
             Notice = "UDP " + port + ". The server list on the internet needs a Game Server Login Token for app 730 in the GSLT box. Casual is the stock mode (game_type 0, game_mode 0).";
@@ -135,27 +144,63 @@ namespace WindowsGSM.GameServer
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "Counter-Strike 2 Server" : _serverData.ServerName.Replace("\"", string.Empty);
             string hostname = "hostname \"" + name + "\"";
+            bool lanOnly = LanOnly.Enabled(_serverData);
             if (!File.Exists(path))
             {
-                File.WriteAllText(path, hostname + Environment.NewLine + "sv_lan 0" + Environment.NewLine + "sv_hibernate_when_empty 1" + Environment.NewLine, new UTF8Encoding(false));
+                File.WriteAllText(path, hostname + Environment.NewLine + (lanOnly ? "sv_lan 1" : "sv_lan 0") + Environment.NewLine + "sv_hibernate_when_empty 1" + Environment.NewLine, new UTF8Encoding(false));
+                if (lanOnly)
+                {
+                    File.AppendAllText(path, "// WindowsGSM LAN only" + Environment.NewLine, new UTF8Encoding(false));
+                }
+
                 return;
             }
 
             var lines = new System.Collections.Generic.List<string>(File.ReadAllLines(path));
             bool found = false;
+            bool foundLan = false;
+            bool marked = false;
             for (int i = 0; i < lines.Count; i++)
             {
                 if (lines[i].TrimStart().StartsWith("hostname", StringComparison.OrdinalIgnoreCase))
                 {
                     lines[i] = hostname;
                     found = true;
-                    break;
+                }
+                else if (lines[i].IndexOf("WindowsGSM LAN only", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    marked = true;
+                }
+            }
+
+            bool writeLan = lanOnly || marked;
+            string lan = lanOnly ? "sv_lan 1" : "sv_lan 0";
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                if (lines[i].TrimStart().StartsWith("sv_lan", StringComparison.OrdinalIgnoreCase) && writeLan)
+                {
+                    lines[i] = lan;
+                    foundLan = true;
+                }
+                else if (!lanOnly && lines[i].IndexOf("WindowsGSM LAN only", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    lines.RemoveAt(i);
                 }
             }
 
             if (!found)
             {
                 lines.Insert(0, hostname);
+            }
+
+            if (writeLan && !foundLan)
+            {
+                lines.Add(lan);
+            }
+
+            if (lanOnly && !marked)
+            {
+                lines.Add("// WindowsGSM LAN only");
             }
 
             File.WriteAllLines(path, lines, new UTF8Encoding(false));

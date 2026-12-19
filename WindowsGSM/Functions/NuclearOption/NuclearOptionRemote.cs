@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using WindowsGSM.Functions;
 
 namespace WindowsGSM.Functions.NuclearOption
 {
@@ -24,6 +26,101 @@ namespace WindowsGSM.Functions.NuclearOption
             }
 
             return port + 2;
+        }
+
+        public static async Task<RemoteReply> SendForServer(string serverId, string name, params string[] arguments)
+        {
+            var meta = new ServerConfig(serverId);
+            return await SendAsync(PortFor(meta.ServerPort), name, arguments);
+        }
+
+        public static async Task<RemoteReply> ReloadBansAsync(string serverId)
+        {
+            RemoteReply clear = await SendForServer(serverId, "banlist-clear");
+            if (clear != null && !clear.Ok && clear.Status != 4004)
+            {
+                return clear;
+            }
+
+            RemoteReply reload = await SendForServer(serverId, "banlist-reload");
+            if (clear != null && clear.Status == 4004)
+            {
+                reload.Summary = "This server only adds new ban ids on reload. Restart it to drop a removed id." + Environment.NewLine + reload.Summary;
+            }
+
+            return reload;
+        }
+
+        public static async Task<RemoteReply> ReloadImmuneAsync(string serverId)
+        {
+            RemoteReply clear = await SendForServer(serverId, "immunelist-clear");
+            if (clear != null && !clear.Ok && clear.Status != 4004)
+            {
+                return clear;
+            }
+
+            return await SendForServer(serverId, "banlist-reload");
+        }
+
+        public static List<NuclearPlayer> ParsePlayers(string body)
+        {
+            var list = new List<NuclearPlayer>();
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return list;
+            }
+
+            JObject doc = JObject.Parse(body);
+            JArray players = doc["Players"] as JArray;
+            if (players == null)
+            {
+                return list;
+            }
+
+            foreach (JToken token in players)
+            {
+                list.Add(new NuclearPlayer
+                {
+                    SteamId = token["steamId"] == null ? string.Empty : token["steamId"].ToString(),
+                    Faction = token["faction"] == null ? string.Empty : token["faction"].ToString(),
+                    PlayerIndex = token["playerIndex"] == null ? string.Empty : token["playerIndex"].ToString(),
+                    ServerTag = token["serverTag"] == null ? string.Empty : token["serverTag"].ToString()
+                });
+            }
+
+            return list;
+        }
+
+        public static async Task<string> ResolveSteamId(string serverId, string token)
+        {
+            string value = (token ?? string.Empty).Trim();
+            if (value.Length >= 16)
+            {
+                return value;
+            }
+
+            int index;
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out index) || index < 1)
+            {
+                return value;
+            }
+
+            RemoteReply reply = await SendForServer(serverId, "get-player-list");
+            if (reply == null || !reply.Ok)
+            {
+                return value;
+            }
+
+            foreach (NuclearPlayer player in ParsePlayers(reply.Body))
+            {
+                int playerIndex;
+                if (int.TryParse(player.PlayerIndex, NumberStyles.Integer, CultureInfo.InvariantCulture, out playerIndex) && playerIndex == index)
+                {
+                    return player.SteamId;
+                }
+            }
+
+            return value;
         }
 
         public static async Task<RemoteReply> SendAsync(int port, string name, params string[] arguments)
@@ -127,6 +224,14 @@ namespace WindowsGSM.Functions.NuclearOption
 
             return meaning + Environment.NewLine + body;
         }
+    }
+
+    sealed class NuclearPlayer
+    {
+        public string SteamId { get; set; }
+        public string Faction { get; set; }
+        public string PlayerIndex { get; set; }
+        public string ServerTag { get; set; }
     }
 
     sealed class RemoteReply

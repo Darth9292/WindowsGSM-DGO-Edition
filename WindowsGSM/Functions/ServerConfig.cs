@@ -39,6 +39,7 @@ namespace WindowsGSM.Functions
             public const string CPUPriority = "cpupriority";
             public const string CPUAffinity = "cpuaffinity";
             public const string AutoScroll = "autoscroll";
+            public const string LanOnly = "lanonly";
         }
 
         public string ServerID;
@@ -71,6 +72,7 @@ namespace WindowsGSM.Functions
         public string CPUPriority;
         public string CPUAffinity;
         public bool AutoScroll;
+        public bool LanOnly;
         public string PortNote;
 
         public ServerConfig(string serverid)
@@ -144,6 +146,7 @@ namespace WindowsGSM.Functions
                             case SettingName.CPUPriority: CPUPriority = keyvalue[1]; break;
                             case SettingName.CPUAffinity: CPUAffinity = keyvalue[1]; break;
                             case SettingName.AutoScroll: AutoScroll = keyvalue[1] == "1"; break;
+                            case SettingName.LanOnly: LanOnly = keyvalue[1] == "1"; break;
                         }
                     }
                 }
@@ -204,7 +207,7 @@ namespace WindowsGSM.Functions
             ServerMaxPlayer = gameServer.Maxplayers;
             ServerGSLT = string.Empty;
             ServerParam = gameServer.Additional;
-            EmbedConsole = serverGame == GameServer.DAYZ.FullName || ClassicGame(serverGame);
+            EmbedConsole = serverGame == GameServer.DAYZ.FullName || ClassicGame(serverGame) || serverGame == GameServer.NUCLEAROPTION.FullName;
             EmbedConsoleSet = true;
 
             AutoRestart = false;
@@ -225,6 +228,7 @@ namespace WindowsGSM.Functions
             CPUPriority = "2";
             CPUAffinity = string.Concat(System.Linq.Enumerable.Repeat("1", Environment.ProcessorCount));
             AutoScroll = true;
+            LanOnly = false;
         }
 
         public bool CreateWindowsGSMConfig()
@@ -267,6 +271,7 @@ namespace WindowsGSM.Functions
                     textwriter.WriteLine($"{SettingName.EmbedConsole}=\"{(EmbedConsole ? "1" : "0")}\"");
                     textwriter.WriteLine($"{SettingName.EmbedConsoleSet}=\"1\"");
                     textwriter.WriteLine($"{SettingName.AutoScroll}=\"{(AutoScroll ? "1" : "0")}\"");
+                    textwriter.WriteLine($"{SettingName.LanOnly}=\"{(LanOnly ? "1" : "0")}\"");
                     textwriter.WriteLine(string.Empty);
                     textwriter.WriteLine($"{SettingName.AutoStartAlert}=\"1\"");
                     textwriter.WriteLine($"{SettingName.AutoRestartAlert}=\"1\"");

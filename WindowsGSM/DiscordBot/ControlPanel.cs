@@ -11,6 +11,7 @@ using Discord.WebSocket;
 using WindowsGSM.Functions;
 using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.DayZClassic;
+using WindowsGSM.Functions.NuclearOption;
 using WindowsGSM.Functions.Workshop;
 using WindowsGSM.GameServer;
 using WindowsGSM.GameServer.Query;
@@ -291,14 +292,27 @@ namespace WindowsGSM.DiscordBot
             }
             else if (form == "ban")
             {
-                int minutes;
-                if (!int.TryParse(a.Trim(), out minutes) || minutes < 0 || minutes > 525600)
+                ServerSnapshot banServer = null;
+                await OnUi(window =>
                 {
-                    note = "Minutes has to be a number from 0 to 525600. 0 stays until you remove it.";
+                    banServer = window.GetServerSnapshot(serverId);
+                    return Task.FromResult(0);
+                });
+                if (banServer != null && banServer.Game == NUCLEAROPTION.FullName)
+                {
+                    note = await RconLine(serverId, modal.User, b.Length == 0 ? "ban " + extra : "ban " + extra + " " + b);
                 }
                 else
                 {
-                    note = await RconLine(serverId, modal.User, "ban " + extra + " " + minutes.ToString(CultureInfo.InvariantCulture) + (b.Length == 0 ? string.Empty : " " + b));
+                    int minutes;
+                    if (!int.TryParse(a.Trim(), out minutes) || minutes < 0 || minutes > 525600)
+                    {
+                        note = "Minutes has to be a number from 0 to 525600. 0 stays until you remove it.";
+                    }
+                    else
+                    {
+                        note = await RconLine(serverId, modal.User, "ban " + extra + " " + minutes.ToString(CultureInfo.InvariantCulture) + (b.Length == 0 ? string.Empty : " " + b));
+                    }
                 }
 
                 state.Kind = "players";
@@ -306,9 +320,22 @@ namespace WindowsGSM.DiscordBot
             }
             else if (form == "tell")
             {
-                note = a.Trim().Length == 0
-                    ? "Type a message."
-                    : await RconLine(serverId, modal.User, "say " + extra + " " + a.Trim());
+                if (a.Trim().Length == 0)
+                {
+                    note = "Type a message.";
+                }
+                else
+                {
+                    ServerSnapshot tellServer = null;
+                    await OnUi(window =>
+                    {
+                        tellServer = window.GetServerSnapshot(serverId);
+                        return Task.FromResult(0);
+                    });
+                    note = tellServer != null && tellServer.Game == NUCLEAROPTION.FullName
+                        ? await RconLine(serverId, modal.User, "say " + a.Trim())
+                        : await RconLine(serverId, modal.User, "say " + extra + " " + a.Trim());
+                }
                 state.Kind = extra == "-1" ? "rcon" : "players";
                 state.Selection = extra == "-1" ? null : extra;
             }
@@ -324,11 +351,38 @@ namespace WindowsGSM.DiscordBot
             }
             else if (form == "txt")
             {
-                note = await OnUi(window =>
+                note = await OnUi(async window =>
                 {
+                    ServerSnapshot snap = window.GetServerSnapshot(serverId);
+                    if (snap != null && snap.Game == NUCLEAROPTION.FullName)
+                    {
+                        Log(window, modal.User, "ban_list", serverId);
+                        string id = a.Trim();
+                        if (id.Length == 0)
+                        {
+                            return "Type a Steam ID.";
+                        }
+
+                        if (snap.Started)
+                        {
+                            RconCommandResult result = await NuclearOptionCommands.CommandAsync(serverId, b.Trim().Length == 0 ? "ban " + id : "ban " + id + " " + b.Trim());
+                            return result.Text;
+                        }
+
+                        string path = NuclearOptionConfig.BanFile(serverId);
+                        string current = NuclearOptionConfig.ReadIdFile(path);
+                        string line = b.Trim().Length == 0 ? id : id + " // " + b.Trim();
+                        if (current.IndexOf(id, StringComparison.Ordinal) < 0)
+                        {
+                            NuclearOptionConfig.WriteIdFile(path, current + line + Environment.NewLine);
+                        }
+
+                        return "Banned " + id + " in ban_list.txt. It applies the next time the server starts.";
+                    }
+
                     Log(window, modal.User, "ban.txt", serverId);
                     string error = DayZBanList.Add(serverId, a.Trim(), b.Trim());
-                    return Task.FromResult(error ?? ("Banned " + a.Trim() + " in ban.txt. It applies the next time they connect."));
+                    return error ?? ("Banned " + a.Trim() + " in ban.txt. It applies the next time they connect.");
                 });
                 state.Kind = "bans";
             }
@@ -413,7 +467,28 @@ namespace WindowsGSM.DiscordBot
                     bool ok = action == "stop"
                         ? await window.StopServerById(serverId, user.Id.ToString(), user.Username)
                         : await window.RestartServerById(serverId, user.Id.ToString(), user.Username);
-                    return ok ? (action == "stop" ? "Stopped. DayZ was asked to save first." : "Restarted.") : "That did not finish.";
+                    if (!ok)
+                    {
+                        return "That did not finish.";
+                    }
+
+                    if (action != "stop")
+                    {
+                        return "Restarted.";
+                    }
+
+                    ServerSnapshot stopped = window.GetServerSnapshot(serverId);
+                    if (stopped != null && stopped.Game == DAYZ.FullName)
+                    {
+                        return "Stopped. DayZ was asked to save first.";
+                    }
+
+                    if (stopped != null && ClassicServer.IsClassic(stopped.Game))
+                    {
+                        return "Stopped. The server was asked to shut down first.";
+                    }
+
+                    return "Stopped.";
                 });
             }
 
@@ -459,8 +534,11 @@ namespace WindowsGSM.DiscordBot
                 return await OnUi(async window =>
                 {
                     Log(window, user, "shutdown", serverId);
-                    await window.StopDayZFromTools(serverId);
-                    return "Shutting down so characters can save.";
+                    ServerSnapshot snap = window.GetServerSnapshot(serverId);
+                    await window.StopFromTools(serverId);
+                    return snap != null && snap.Game == NUCLEAROPTION.FullName
+                        ? "Stopping the server. Nuclear Option has no remote shutdown."
+                        : "Shutting down so characters can save.";
                 });
             }
 
@@ -490,11 +568,45 @@ namespace WindowsGSM.DiscordBot
                 state.Kind = "bans";
                 state.ServerId = serverId;
                 state.Selection = null;
-                return await OnUi(window =>
+                return await OnUi(async window =>
                 {
                     Log(window, user, "unban", serverId);
+                    ServerSnapshot snap = window.GetServerSnapshot(serverId);
+                    if (snap != null && snap.Game == NUCLEAROPTION.FullName)
+                    {
+                        if (snap.Started)
+                        {
+                            RconCommandResult result = await NuclearOptionCommands.CommandAsync(serverId, "unban " + extra);
+                            return result.Text;
+                        }
+
+                        string path = NuclearOptionConfig.BanFile(serverId);
+                        var kept = new StringBuilder();
+                        bool found = false;
+                        foreach (string raw in NuclearOptionConfig.ReadIdFile(path).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string line = raw.Trim();
+                            string id = line.Split(new[] { ' ' }, 2)[0];
+                            if (id == extra)
+                            {
+                                found = true;
+                                continue;
+                            }
+
+                            kept.AppendLine(line);
+                        }
+
+                        if (!found)
+                        {
+                            return "No ban for " + extra + ".";
+                        }
+
+                        NuclearOptionConfig.WriteIdFile(path, kept.ToString());
+                        return "Removed " + extra + " from ban_list.txt.";
+                    }
+
                     bool removed = DayZBanList.Remove(serverId, extra);
-                    return Task.FromResult(removed ? "Removed " + extra + " from ban.txt." : "No ban for " + extra + ".");
+                    return removed ? "Removed " + extra + " from ban.txt." : "No ban for " + extra + ".";
                 });
             }
 
@@ -743,7 +855,8 @@ namespace WindowsGSM.DiscordBot
         private PanelView ServerView(PanelState state, ServerSnapshot snap)
         {
             bool dayz = snap.Game == DAYZ.FullName;
-            bool rconGame = dayz || ClassicServer.IsClassic(snap.Game);
+            bool nuclear = snap.Game == NUCLEAROPTION.FullName;
+            bool rconGame = dayz || ClassicServer.IsClassic(snap.Game) || nuclear;
             bool workshop = WorkshopCatalog.TryGet(snap.Game, out _);
             var body = new StringBuilder();
             body.Append(snap.Name).Append(" is ").Append(snap.Status).Append(".\n");
@@ -761,9 +874,9 @@ namespace WindowsGSM.DiscordBot
             components.WithButton(Button("Mods", Id("wgsm", "view", "mods", snap.Id, "0"), ButtonStyle.Primary, !workshop), 1);
             components.WithButton(Button("Check mods", Id("wgsm", "act", "modcheck", snap.Id), ButtonStyle.Secondary, !workshop), 1);
             components.WithButton(Button("Update mods", Id("wgsm", "ask", "modupdate", snap.Id), ButtonStyle.Secondary, !workshop || !snap.Stopped), 1);
-            components.WithButton(Button("Start check", Id("wgsm", "act", "preflight", snap.Id), ButtonStyle.Secondary, !dayz), 2);
+            components.WithButton(Button("Start check", Id("wgsm", "act", "preflight", snap.Id), ButtonStyle.Secondary, !dayz && !nuclear), 2);
             components.WithButton(Button("Last crash", Id("wgsm", "act", "crash", snap.Id), ButtonStyle.Secondary, !dayz), 2);
-            components.WithButton(Button("Ban.txt", Id("wgsm", "view", "bans", snap.Id, "0"), ButtonStyle.Secondary, !dayz), 2);
+            components.WithButton(Button("Ban.txt", Id("wgsm", "view", "bans", snap.Id, "0"), ButtonStyle.Secondary, !dayz && !nuclear), 2);
             components.WithButton(Button("Profiles", Id("wgsm", "view", "profiles", snap.Id, "0"), ButtonStyle.Secondary, !workshop), 2);
             components.WithButton(Button("RCon", Id("wgsm", "view", "rcon", snap.Id, "0"), ButtonStyle.Danger, !rconGame), 2);
             components.WithButton(Button("Refresh", Id("wgsm", "srv", snap.Id), ButtonStyle.Secondary, false), 3);
@@ -799,7 +912,8 @@ namespace WindowsGSM.DiscordBot
             }
 
             bool classic = ClassicServer.IsClassic(snap.Game);
-            bool rcon = classic ? snap.Started : snap.Game == DAYZ.FullName && DayZChatRelay.IsLoggedIn(snap.Id);
+            bool nuclear = snap.Game == NUCLEAROPTION.FullName;
+            bool rcon = classic || nuclear ? snap.Started : snap.Game == DAYZ.FullName && DayZChatRelay.IsLoggedIn(snap.Id);
             if (snap.Started && snap.Game == DAYZ.FullName && !rcon)
             {
                 body.Append("\n\nKick and ban use the BattlEye numbers. RCon is not connected yet.");
@@ -844,7 +958,12 @@ namespace WindowsGSM.DiscordBot
         private PanelView RconView(PanelState state, ServerSnapshot snap)
         {
             bool classic = ClassicServer.IsClassic(snap.Game);
-            string body = classic
+            bool nuclear = snap.Game == NUCLEAROPTION.FullName;
+            string body = nuclear
+                ? (snap.Started
+                    ? "Remote commands use TCP on the game port plus 2. Kick and ban use the player number or the Steam ID. Chat goes to everyone. Stop ends the process."
+                    : snap.Name + " is " + snap.Status + ".")
+                : classic
                 ? (snap.Started
                     ? "RCon uses the game port. Player numbers change when someone reconnects, so refresh the player list before a kick or a ban."
                     : snap.Name + " is " + snap.Status + ".")
@@ -854,14 +973,14 @@ namespace WindowsGSM.DiscordBot
                         ? "RCon is not connected yet. Start the server from WindowsGSM and give BattlEye a moment."
                         : snap.Name + " is " + snap.Status + ".";
             var embed = Box(snap.Name + " RCon", body, state.Note);
-            bool ready = snap.Started && (snap.Game == DAYZ.FullName || classic);
+            bool ready = snap.Started && (snap.Game == DAYZ.FullName || classic || nuclear);
             var components = new ComponentBuilder();
-            components.WithButton(Button("Lock", Id("wgsm", "act", "lock", snap.Id), ButtonStyle.Secondary, !ready), 0);
-            components.WithButton(Button("Unlock", Id("wgsm", "act", "unlock", snap.Id), ButtonStyle.Secondary, !ready), 0);
+            components.WithButton(Button("Lock", Id("wgsm", "act", "lock", snap.Id), ButtonStyle.Secondary, !ready || nuclear), 0);
+            components.WithButton(Button("Unlock", Id("wgsm", "act", "unlock", snap.Id), ButtonStyle.Secondary, !ready || nuclear), 0);
             components.WithButton(Button("Shutdown", Id("wgsm", "ask", "shutdown", snap.Id), ButtonStyle.Danger, !ready), 0);
             components.WithButton(Button("Say", Id("wgsm", "form", "tell", snap.Id, "-1"), ButtonStyle.Primary, !ready), 0);
             components.WithButton(Button("Command", Id("wgsm", "form", "cmd", snap.Id), ButtonStyle.Primary, !ready), 0);
-            components.WithButton(Button("Max ping", Id("wgsm", "form", "ping", snap.Id), ButtonStyle.Secondary, !ready || classic), 1);
+            components.WithButton(Button("Max ping", Id("wgsm", "form", "ping", snap.Id), ButtonStyle.Secondary, !ready || classic || nuclear), 1);
             components.WithButton(Button("Players", Id("wgsm", "view", "players", snap.Id, "0"), ButtonStyle.Primary, !snap.Started), 1);
             components.WithButton(Button("BattlEye bans", Id("wgsm", "view", "bebans", snap.Id, "0"), ButtonStyle.Secondary, !ready), 1);
             components.WithButton(Button("Refresh", Id("wgsm", "view", "rcon", snap.Id, "0"), ButtonStyle.Secondary, false), 1);
@@ -957,14 +1076,35 @@ namespace WindowsGSM.DiscordBot
         private PanelView BansView(PanelState state, ServerSnapshot snap)
         {
             List<DayZBan> bans = snap.Game == DAYZ.FullName ? DayZBanList.Load(snap.Id) : new List<DayZBan>();
+            if (snap.Game == NUCLEAROPTION.FullName)
+            {
+                foreach (string raw in NuclearOptionConfig.ReadIdFile(NuclearOptionConfig.BanFile(snap.Id)).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string line = raw.Trim();
+                    if (line.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    string[] parts = line.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+                    bans.Add(new DayZBan
+                    {
+                        SteamId = parts[0],
+                        Reason = parts.Length > 1 ? parts[1].TrimStart('/', ' ') : string.Empty
+                    });
+                }
+            }
+
             var body = new StringBuilder();
-            if (snap.Game != DAYZ.FullName)
+            if (snap.Game != DAYZ.FullName && snap.Game != NUCLEAROPTION.FullName)
             {
                 body.Append("ban.txt here is the DayZ ban list.");
             }
             else if (bans.Count == 0)
             {
-                body.Append("No bans in ban.txt. These apply the next time that player connects. A live ban is on RCon.");
+                body.Append(snap.Game == NUCLEAROPTION.FullName
+                    ? "No bans in ban_list.txt."
+                    : "No bans in ban.txt. These apply the next time that player connects. A live ban is on RCon.");
             }
             else
             {
@@ -1014,7 +1154,7 @@ namespace WindowsGSM.DiscordBot
 
             bool picked = !string.IsNullOrEmpty(state.Selection);
             components.WithButton(Button("Remove", Id("wgsm", "act", "unban", snap.Id, state.Selection ?? "0"), ButtonStyle.Danger, !picked), row);
-            components.WithButton(Button("Add ban", Id("wgsm", "form", "txt", snap.Id), ButtonStyle.Primary, snap.Game != DAYZ.FullName), row);
+            components.WithButton(Button("Add ban", Id("wgsm", "form", "txt", snap.Id), ButtonStyle.Primary, snap.Game != DAYZ.FullName && snap.Game != NUCLEAROPTION.FullName), row);
             components.WithButton(Button("BattlEye bans", Id("wgsm", "view", "bebans", snap.Id, "0"), ButtonStyle.Secondary, snap.Game != DAYZ.FullName && !ClassicServer.IsClassic(snap.Game)), row);
             components.WithButton(Button("Refresh", Id("wgsm", "view", "bans", snap.Id, "0"), ButtonStyle.Secondary, false), row);
             components.WithButton(Button("Back", Id("wgsm", "srv", snap.Id), ButtonStyle.Secondary, false), row);
@@ -1144,8 +1284,24 @@ namespace WindowsGSM.DiscordBot
             else if (form == "ban")
             {
                 modal.WithTitle("Ban player " + extra);
-                modal.AddTextInput(InputBuilder(Input("a", "Minutes", true, "1440, 0 is permanent", 6)), 0);
-                modal.AddTextInput(InputBuilder(Input("b", "Reason", false, "optional", 80)), 1);
+                bool nuclear = false;
+                try
+                {
+                    nuclear = new ServerConfig(serverId).ServerGame == NUCLEAROPTION.FullName;
+                }
+                catch
+                {
+                }
+
+                if (nuclear)
+                {
+                    modal.AddTextInput(InputBuilder(Input("b", "Reason", false, "optional. Nuclear Option bans stay until they are removed", 80)), 0);
+                }
+                else
+                {
+                    modal.AddTextInput(InputBuilder(Input("a", "Minutes", true, "1440, 0 is permanent", 6)), 0);
+                    modal.AddTextInput(InputBuilder(Input("b", "Reason", false, "optional", 80)), 1);
+                }
             }
             else if (form == "tell")
             {
@@ -1212,9 +1368,14 @@ namespace WindowsGSM.DiscordBot
 
                 if (action == "preflight")
                 {
+                    if (snap.Game == NUCLEAROPTION.FullName)
+                    {
+                        return string.Join("\n", NuclearOptionPreflight.Check(serverId));
+                    }
+
                     if (snap.Game != DAYZ.FullName)
                     {
-                        return "The start check is for DayZ.";
+                        return "The start check is for DayZ or Nuclear Option.";
                     }
 
                     var lines = new StringBuilder();
@@ -1297,9 +1458,9 @@ namespace WindowsGSM.DiscordBot
             return await OnUi(async window =>
             {
                 ServerSnapshot snap = window.GetServerSnapshot(serverId);
-                if (snap == null || (snap.Game != DAYZ.FullName && !ClassicServer.IsClassic(snap.Game)))
+                if (snap == null || (snap.Game != DAYZ.FullName && !ClassicServer.IsClassic(snap.Game) && snap.Game != NUCLEAROPTION.FullName))
                 {
-                    return "RCon controls are for DayZ, DayZ Mod, and DayZ Epoch.";
+                    return "RCon controls are for DayZ, DayZ Mod, DayZ Epoch, and Nuclear Option.";
                 }
 
                 if (!snap.Started)
@@ -1307,17 +1468,21 @@ namespace WindowsGSM.DiscordBot
                     return snap.Name + " is " + snap.Status + ".";
                 }
 
-                if (DayZRcon.IsShutdown(command))
+                if (DayZRcon.IsShutdown(command) || (snap.Game == NUCLEAROPTION.FullName && NuclearOptionCommands.IsShutdown(command)))
                 {
                     Log(window, user, "shutdown", serverId);
                     await window.StopFromTools(serverId);
-                    return "Shutting down so characters can save.";
+                    return snap.Game == NUCLEAROPTION.FullName
+                        ? "Stopping the server. Nuclear Option has no remote shutdown."
+                        : "Shutting down so characters can save.";
                 }
 
                 Log(window, user, "rcon", serverId);
                 RconCommandResult result = ClassicServer.IsClassic(snap.Game)
                     ? await ClassicRcon.CommandAsync(serverId, snap.Game, command)
-                    : await DayZChatRelay.CommandAsync(serverId, command);
+                    : snap.Game == NUCLEAROPTION.FullName
+                        ? await NuclearOptionCommands.CommandAsync(serverId, command)
+                        : await DayZChatRelay.CommandAsync(serverId, command);
                 return result.Text;
             });
         }
@@ -1327,6 +1492,28 @@ namespace WindowsGSM.DiscordBot
             var list = new List<PlayerPick>();
             if (!snap.Started)
             {
+                return list;
+            }
+
+            if (snap.Game == NUCLEAROPTION.FullName)
+            {
+                RconCommandResult result = await NuclearOptionCommands.CommandAsync(snap.Id, "players");
+                foreach (NuclearPlayer player in NuclearOptionRemote.ParsePlayers(BodyOf(result.Text)))
+                {
+                    string slot = string.IsNullOrWhiteSpace(player.PlayerIndex) || player.PlayerIndex == "0" ? player.SteamId : player.PlayerIndex;
+                    list.Add(new PlayerPick
+                    {
+                        Slot = slot,
+                        Label = slot + " " + player.SteamId,
+                        Line = slot + ". " + player.SteamId + (string.IsNullOrWhiteSpace(player.Faction) ? string.Empty : " — " + player.Faction)
+                    });
+                }
+
+                if (list.Count == 0 && !string.IsNullOrWhiteSpace(result.Text))
+                {
+                    list.Add(new PlayerPick { Line = result.Text });
+                }
+
                 return list;
             }
 
@@ -1573,6 +1760,17 @@ namespace WindowsGSM.DiscordBot
             catch
             {
             }
+        }
+
+        private static string BodyOf(string summary)
+        {
+            if (string.IsNullOrWhiteSpace(summary))
+            {
+                return string.Empty;
+            }
+
+            int split = summary.IndexOf('\n');
+            return split < 0 ? string.Empty : summary.Substring(split + 1).Trim();
         }
 
         private static string MenuNote(string text)

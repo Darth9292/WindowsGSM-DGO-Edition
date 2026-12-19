@@ -338,6 +338,7 @@
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Core" />
     <Reference Include="System.Xaml">
@@ -379,6 +380,8 @@
     <Compile Include="Functions\Workshop\SteamWorkshopClient.cs" />
     <Compile Include="Functions\Workshop\WorkshopThumbnails.cs" />
     <Compile Include="Functions\Workshop\WorkshopCatalog.cs" />
+    <Compile Include="Functions\Workshop\WorkshopLoader.cs" />
+    <Compile Include="Functions\Workshop\ArkWorkshop.cs" />
     <Compile Include="Functions\Workshop\WorkshopInstaller.cs" />
     <Compile Include="Functions\Workshop\ManualKeys.cs" />
     <Compile Include="Functions\Workshop\WorkshopModStore.cs" />
@@ -396,9 +399,28 @@
     <Compile Include="Functions\DayZ\DayZSettingCatalog.cs" />
     <Compile Include="Functions\DayZ\DayZSharedSettings.cs" />
     <Compile Include="Functions\DayZ\ServerToolsOptions.cs" />
+    <Compile Include="Functions\DayZ\DayZMissionFiles.cs" />
+    <Compile Include="Functions\DayZ\DayZTypesFile.cs" />
+    <Compile Include="Functions\DayZ\DayZEventsFile.cs" />
+    <Compile Include="Functions\DayZ\DayZSpawnableFile.cs" />
+    <Compile Include="Functions\DayZ\DayZGameplayFile.cs" />
+    <Compile Include="Functions\DayZ\DayZExpansionFiles.cs" />
+    <Compile Include="Functions\LocalAi\LocalAiSettings.cs" />
+    <Compile Include="Functions\LocalAi\LocalAiRedact.cs" />
+    <Compile Include="Functions\LocalAi\LocalAiHost.cs" />
+    <Compile Include="Functions\LocalAi\LocalAiActions.cs" />
     <Compile Include="Functions\NuclearOption\NuclearOptionConfig.cs" />
     <Compile Include="Functions\NuclearOption\NuclearOptionRemote.cs" />
+    <Compile Include="Functions\NuclearOption\NuclearOptionCommands.cs" />
+    <Compile Include="Functions\NuclearOption\NuclearOptionPreflight.cs" />
     <Compile Include="Functions\NuclearOption\NommClient.cs" />
+    <Compile Include="Functions\ModCatalog\ModCatalog.cs" />
+    <Compile Include="Functions\ModCatalog\ModApiKeys.cs" />
+    <Compile Include="Functions\ModCatalog\CatalogHttp.cs" />
+    <Compile Include="Functions\ModCatalog\CatalogStore.cs" />
+    <Compile Include="Functions\ModCatalog\CatalogClients.cs" />
+    <Compile Include="Functions\ModCatalog\CatalogInstaller.cs" />
+    <Compile Include="Functions\ModCatalog\CatalogLoader.cs" />
     <Compile Include="ModManagerNomm.cs" />
     <Compile Include="DiscordBot\ServerToolsCommands.cs" />
     <Compile Include="Functions\ServerCache.cs" />
@@ -477,6 +499,11 @@
     <Compile Include="Functions\DayZClassic\ClassicRcon.cs" />
     <Compile Include="Functions\DayZClassic\ClassicConsole.cs" />
     <Compile Include="Functions\DayZClassic\EpochBug.cs" />
+    <Compile Include="Functions\DayZClassic\ClassicPbo.cs" />
+    <Compile Include="Functions\DayZClassic\ClassicMissionFiles.cs" />
+    <Compile Include="Functions\DayZClassic\EpochMissionCopy.cs" />
+    <Compile Include="Functions\DayZClassic\EpochTraderFile.cs" />
+    <Compile Include="Functions\DayZClassic\DayZModLootFiles.cs" />
     <Compile Include="GameServer\OLOW.cs" />
     <Compile Include="GameServer\SE.cs" />
     <Compile Include="GameServer\Engine\GoldSource.cs" />
@@ -502,7 +529,15 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="CatalogModWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="DayZToolsWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="DayZRawEditorWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -532,6 +567,7 @@
     <Compile Include="GameServer\MCPE.cs" />
     <Compile Include="GameServer\RUST.cs" />
     <Compile Include="Functions\ServerConfig.cs" />
+    <Compile Include="Functions\LanOnly.cs" />
     <Compile Include="Functions\ServerStagger.cs" />
     <Compile Include="Functions\OpenedPorts.cs" />
     <Compile Include="Images\Row.cs" />
@@ -553,8 +589,24 @@
       <DependentUpon>ModManagerWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="CatalogModWindow.xaml.cs">
+      <DependentUpon>CatalogModWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="DayZToolsWindow.xaml.cs">
       <DependentUpon>DayZToolsWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DayZToolsWindow.Economy.cs">
+      <DependentUpon>DayZToolsWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DayZToolsWindow.Expansion.cs">
+      <DependentUpon>DayZToolsWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DayZRawEditorWindow.xaml.cs">
+      <DependentUpon>DayZRawEditorWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Arma3ToolsWindow.xaml.cs">
@@ -566,6 +618,10 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="DayZClassicToolsWindow.xaml.cs">
+      <DependentUpon>DayZClassicToolsWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DayZClassicToolsWindow.Economy.cs">
       <DependentUpon>DayZClassicToolsWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>

@@ -71,6 +71,81 @@
                     </DataGrid>
                 </DockPanel>
             </TabItem>
+            <TabItem Header="Files">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock x:Name="ClassicMissionPathText" DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="A packed mission is unpacked into a folder first. Epoch trader prices, trader lists, and loot are copied into dgo_override so the signed dayz_code.pbo stays intact. DayZ Mod loot scripts are copied into dgo_loot. Open a file to edit the text. Restart the server after a change."/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Open selected" Width="120" Margin="8,0,0,0" Click="OpenClassicFile_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Copy pack files" Width="130" Margin="8,0,0,0" Click="PrepareClassicFiles_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload list" Width="100" Click="ReloadClassicFiles_Click"/>
+                    </DockPanel>
+                    <DataGrid x:Name="ClassicFileGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" HeadersVisibility="Column" MouseDoubleClick="ClassicFileGrid_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="File" Binding="{Binding RelativePath}" Width="2*"/>
+                            <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="90"/>
+                            <DataGridTextColumn Header="Bytes" Binding="{Binding Bytes}" Width="90"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem x:Name="EpochTraderTab" Header="Traders">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save prices" Width="110" Margin="8,0,0,0" Click="SaveEpochPrices_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Margin="8,0,0,0" Click="ReloadEpoch_Click"/>
+                        <TextBox x:Name="EpochPriceSearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="EpochPriceSearchBox_TextChanged" ToolTip="Filter trader items"/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="160"/>
+                        </Grid.RowDefinitions>
+                        <DataGrid x:Name="EpochPriceGrid" Grid.Row="0" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="110" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Item" Binding="{Binding Item}" Width="160" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Buy qty" Binding="{Binding BuyQty, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTextColumn Header="Buy item" Binding="{Binding BuyItem, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+                                <DataGridTextColumn Header="Sell qty" Binding="{Binding SellQty, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTextColumn Header="Sell item" Binding="{Binding SellItem, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid x:Name="EpochTraderGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" HeadersVisibility="Column" MouseDoubleClick="EpochTraderGrid_MouseDoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Trader" Binding="{Binding Trader}" Width="160"/>
+                                <DataGridTextColumn Header="Categories" Binding="{Binding Categories}" Width="*"/>
+                                <DataGridTextColumn Header="Side" Binding="{Binding Side}" Width="90"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Loot">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Save loot" Width="100" Margin="8,0,0,0" Click="SaveClassicLoot_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Reload" Width="80" Click="ReloadClassicLoot_Click"/>
+                        <TextBox x:Name="ClassicLootSearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="ClassicLootSearchBox_TextChanged" ToolTip="Filter loot"/>
+                    </DockPanel>
+                    <DataGrid x:Name="EpochLootGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="File" Binding="{Binding File}" Width="180" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Group" Binding="{Binding Group}" Width="120" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="110" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Chance" Binding="{Binding Chance, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridTextColumn Header="Item" Binding="{Binding Item}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <DataGrid x:Name="DayZModSettingGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Visibility="Collapsed">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Setting" Binding="{Binding Name}" Width="220" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
             <TabItem Header="Start check">
                 <DockPanel Margin="0,8,0,0">
                     <Button DockPanel.Dock="Top" Content="Run start check" Width="140" HorizontalAlignment="Left" Margin="0,0,0,8" Click="RunCheck_Click"/>

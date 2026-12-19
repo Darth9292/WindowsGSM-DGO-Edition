@@ -13,7 +13,7 @@
         GlowBrush="{DynamicResource MahApps.Brushes.Accent}">
     <DockPanel Margin="12">
         <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"/>
-        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="A new server is the stock dedicated-server file. The name, player slots, and ports come from the install form, and each server keeps its own file. A gameplay value you have changed is shown in the accent color. Reset to stock puts those gameplay settings back and keeps the name, ports, slots, mission list, and ban file."/>
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="A new server is the stock dedicated-server file. The name, player slots, and ports come from the install form, and each server keeps its own file. A gameplay value you have changed is shown in the accent color. Reset to stock puts those gameplay settings back and keeps the name, ports, slots, mission list, ban file, immune list, and staff file."/>
         <TabControl>
             <TabItem Header="Settings">
                 <DockPanel Margin="0,8,0,0">
@@ -30,7 +30,7 @@
             </TabItem>
             <TabItem Header="Missions">
                 <DockPanel Margin="0,8,0,0">
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="BuiltIn missions ship with the server, including Escalation and Terminal Control. Workshop uses the published file id as the name, and only when that workshop item is a mission. A plane skin will not load. User missions live in this server's missions folder, and the folder name has to match the mission name, with name/name.json inside it. Max seconds is how long the mission is allowed to run. 7200 is two hours, which is the stock length."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="BuiltIn missions ship with the server, including Escalation, Terminal Control, and Cold Front. Workshop uses the published file id as the name, and only when that workshop item is a mission. A plane skin will not load. User missions live in this server's missions folder, and the folder name has to match the mission name, with name/name.json inside it. Max seconds is how long the mission is allowed to run. 7200 is two hours, which is the stock length."/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Button Content="Add" Width="90" Margin="0,0,8,0" Click="AddMission_Click"/>
                         <Button Content="Remove" Width="90" Margin="0,0,8,0" Click="RemoveMission_Click"/>
@@ -64,18 +64,53 @@
             </TabItem>
             <TabItem Header="Bans">
                 <DockPanel Margin="0,8,0,0">
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="One Steam ID per line. The file is ban_list.txt next to the server. Saving writes that file. A running server picks the file up after you press Reload bans on the Commands tab, or the next time it starts."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="One Steam ID per line. A reason can follow after //. The file is ban_list.txt next to the server. Saving writes that file. Reload bans on a running server clears the loaded list and reads the file again, so a removed id is dropped."/>
                     <Button DockPanel.Dock="Top" Content="Save ban list" Width="120" HorizontalAlignment="Left" Margin="0,0,0,8" Click="SaveBans_Click"/>
                     <TextBox x:Name="BanBox" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
                 </DockPanel>
             </TabItem>
+            <TabItem Header="Immune">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="Steam IDs that are never kicked for a client error. One id per line, with an optional reason after //. The file is error_kick_immune_list.txt. Reload immune on a running server clears the loaded list and reads the file again."/>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Content="Save immune list" Width="130" Margin="0,0,8,0" Click="SaveImmune_Click"/>
+                        <Button Content="Reload immune" Width="120" Click="ReloadImmune_Click"/>
+                    </WrapPanel>
+                    <TextBox x:Name="ImmuneBox" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Staff">
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="Staff get a permission level and a chat tag without a mod. Permission is Player, Moderator, Admin, or a number from 0 to 254. Host cannot be given out. A tag can use rich text, such as a color. Saving writes staff_list.json. A running server picks it up after Reload staff, or reload-config."/>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Content="Add" Width="90" Margin="0,0,8,0" Click="AddStaff_Click"/>
+                        <Button Content="Remove" Width="90" Margin="0,0,8,0" Click="RemoveStaff_Click"/>
+                        <Button Content="Save staff" Width="110" Margin="0,0,8,0" Click="SaveStaff_Click"/>
+                        <Button Content="Reload staff" Width="110" Click="ReloadStaff_Click"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="StaffGrid"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Steam ID" Width="220" Binding="{Binding SteamId, UpdateSourceTrigger=PropertyChanged}"/>
+                            <DataGridTextColumn Header="Permission" Width="140" Binding="{Binding Permission, UpdateSourceTrigger=PropertyChanged}"/>
+                            <DataGridTextColumn Header="Tag" Width="*" Binding="{Binding Tag, UpdateSourceTrigger=PropertyChanged}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
             <TabItem Header="Commands">
                 <DockPanel Margin="0,8,0,0">
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="These talk to the running server on TCP, at the game port plus 2, on this machine. The player list has Steam IDs and factions. The dedicated server does not send display names."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="These talk to the running server on TCP, at the game port plus 2, on this machine. The player list has the in-game number, Steam ID, faction, and staff tag. The dedicated server does not send display names. There is no remote shutdown. Stop ends the process."/>
                     <TextBox x:Name="CommandOutput" DockPanel.Dock="Bottom" Height="140" Margin="0,8,0,0" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Button Content="Players" Width="90" Margin="0,0,8,8" Click="Players_Click"/>
                         <Button Content="Mission" Width="90" Margin="0,0,8,8" Click="Mission_Click"/>
+                        <Button Content="Mission time" Width="110" Margin="0,0,8,8" Click="MissionTime_Click"/>
+                        <Button Content="Server id" Width="90" Margin="0,0,8,8" Click="ServerId_Click"/>
                         <Button Content="Reload config" Width="110" Margin="0,0,8,8" Click="ReloadConfig_Click"/>
                         <Button Content="Reload bans" Width="110" Margin="0,0,8,8" Click="ReloadBans_Click"/>
                     </WrapPanel>
@@ -102,9 +137,25 @@
                         <Button Grid.Column="4" Content="Unban" Width="70" Margin="8,0,0,0" Click="Unban_Click"/>
                     </Grid>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <Button Content="Set next mission from the selected row" Margin="0,0,8,0" Click="SetNextMission_Click"/>
-                        <Button Content="Clear next mission" Click="ClearNextMission_Click"/>
+                        <Button Content="Unkick" Width="80" Margin="0,0,8,8" Click="Unkick_Click"/>
+                        <Button Content="Clear kicks" Width="100" Margin="0,0,8,8" Click="ClearKicks_Click"/>
+                        <Button Content="Set next mission from the selected row" Margin="0,0,8,8" Click="SetNextMission_Click"/>
+                        <Button Content="Clear next mission" Margin="0,0,8,8" Click="ClearNextMission_Click"/>
                     </WrapPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TimeBox" Height="26" VerticalContentAlignment="Center" ToolTip="Seconds left on the current mission"/>
+                        <Button Grid.Column="1" Content="Set time left" Width="110" Margin="8,0,0,0" Click="SetTime_Click"/>
+                        <Button Grid.Column="2" Content="Tacview status" Width="110" Margin="8,0,0,0" Click="TacviewStatus_Click"/>
+                        <Button Grid.Column="3" Content="Start Tacview" Width="110" Margin="8,0,0,0" Click="StartTacview_Click"/>
+                        <Button Grid.Column="4" Content="Stop Tacview" Width="110" Margin="8,0,0,0" Click="StopTacview_Click"/>
+                    </Grid>
                     <DataGrid x:Name="PlayerGrid"
                               AutoGenerateColumns="False"
                               CanUserAddRows="False"
@@ -114,8 +165,10 @@
                               SelectionMode="Single"
                               SelectionChanged="PlayerGrid_SelectionChanged">
                         <DataGrid.Columns>
+                            <DataGridTextColumn Header="#" Binding="{Binding PlayerIndex}" Width="40"/>
                             <DataGridTextColumn Header="Steam ID" Binding="{Binding SteamId}" Width="220"/>
                             <DataGridTextColumn Header="Faction" Binding="{Binding Faction}" Width="*"/>
+                            <DataGridTextColumn Header="Tag" Binding="{Binding ServerTag}" Width="140"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
@@ -124,6 +177,12 @@
                 <DockPanel Margin="0,8,0,0">
                     <Button DockPanel.Dock="Top" Content="Run check" Width="110" HorizontalAlignment="Left" Margin="0,0,0,8" Click="StartCheck_Click"/>
                     <TextBox x:Name="CheckBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Latest log">
+                <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Top" Content="Reload log" Width="110" HorizontalAlignment="Left" Margin="0,0,0,8" Click="ReloadLog_Click"/>
+                    <TextBox x:Name="LogBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
                 </DockPanel>
             </TabItem>
         </TabControl>

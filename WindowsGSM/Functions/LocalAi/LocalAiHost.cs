@@ -1,0 +1,640 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using WindowsGSM.Functions.DayZ;
+using WindowsGSM.Functions.DayZClassic;
+using WindowsGSM.GameServer;
+
+namespace WindowsGSM.Functions.LocalAi
+{
+    public static class LocalAiHost
+    {
+        private static readonly object Gate = new object();
+        private static readonly List<TcpListener> Listeners = new List<TcpListener>();
+        private static volatile bool _running;
+        private static MainWindow _window;
+
+        public static void Attach(MainWindow window)
+        {
+            _window = window;
+            if (LocalAiSettings.Enabled())
+            {
+                try
+                {
+                    Start();
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        public static void Start()
+        {
+            lock (Gate)
+            {
+                if (_running)
+                {
+                    return;
+                }
+
+                int port = LocalAiSettings.Port();
+                if (LocalAiSettings.LocalEnabled() || !LocalAiSettings.RemoteEnabled())
+                {
+                    StartListener(IPAddress.Loopback, port);
+                }
+
+                if (LocalAiSettings.RemoteEnabled())
+                {
+                    IPAddress remote;
+                    if (IPAddress.TryParse(LocalAiSettings.BindAddress(), out remote) && !IPAddress.IsLoopback(remote))
+                    {
+                        StartListener(remote, port);
+                    }
+                    else if (!LocalAiSettings.LocalEnabled())
+                    {
+                        StartListener(IPAddress.Loopback, port);
+                    }
+                }
+
+                _running = Listeners.Count > 0;
+            }
+        }
+
+        public static void Stop()
+        {
+            lock (Gate)
+            {
+                _running = false;
+                foreach (TcpListener listener in Listeners)
+                {
+                    try
+                    {
+                        listener.Stop();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                Listeners.Clear();
+            }
+        }
+
+        public static string Handle(string name, JObject arguments)
+        {
+            try
+            {
+                string result = Dispatch(name, arguments ?? new JObject());
+                return LocalAiRedact.Apply(result);
+            }
+            catch (Exception ex)
+            {
+                return LocalAiRedact.Apply(ex.Message);
+            }
+        }
+
+        private static void StartListener(IPAddress address, int port)
+        {
+            var listener = new TcpListener(address, port);
+            listener.Start();
+            Listeners.Add(listener);
+            var thread = new Thread(Listen);
+            thread.IsBackground = true;
+            thread.Start(listener);
+        }
+
+        private static void Listen(object state)
+        {
+            TcpListener listener = (TcpListener)state;
+            while (_running)
+            {
+                TcpClient client = null;
+                try
+                {
+                    client = listener.AcceptTcpClient();
+                    ThreadPool.QueueUserWorkItem(Serve, client);
+                }
+                catch (Exception)
+                {
+                    if (client != null)
+                    {
+                        client.Close();
+                    }
+
+                    if (!_running)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        private static void Serve(object state)
+        {
+            TcpClient client = (TcpClient)state;
+            try
+            {
+                using (client)
+                using (NetworkStream stream = client.GetStream())
+                {
+                    string request = ReadHttp(stream);
+                    string body = BodyOf(request);
+                    string responseBody;
+                    int status = 200;
+                    try
+                    {
+                        JObject payload = string.IsNullOrWhiteSpace(body) ? new JObject() : JObject.Parse(body);
+                        string token = payload.Value<string>("token") ?? string.Empty;
+                        if (!string.Equals(token, LocalAiSettings.Token(), StringComparison.Ordinal))
+                        {
+                            status = 401;
+                            responseBody = "{\"ok\":false,\"error\":\"The local AI token was refused.\"}";
+                        }
+                        else
+                        {
+                            string name = payload.Value<string>("name") ?? string.Empty;
+                            JObject arguments = payload["arguments"] as JObject ?? new JObject();
+                            string text = Handle(name, arguments);
+                            var reply = new JObject();
+                            reply["ok"] = true;
+                            reply["text"] = text;
+                            responseBody = reply.ToString(Formatting.None);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        status = 400;
+                        var reply = new JObject();
+                        reply["ok"] = false;
+                        reply["error"] = LocalAiRedact.Apply(ex.Message);
+                        responseBody = reply.ToString(Formatting.None);
+                    }
+
+                    WriteHttp(stream, status, responseBody);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static string Dispatch(string name, JObject arguments)
+        {
+            if (name == "list_servers")
+            {
+                return ListServers();
+            }
+
+            string serverId = arguments.Value<string>("serverId") ?? arguments.Value<string>("server_id");
+            if (string.IsNullOrWhiteSpace(serverId))
+            {
+                return "Pass serverId.";
+            }
+
+            if (name == "server_status")
+            {
+                return ServerStatus(serverId);
+            }
+
+            if (name == "run_start_check")
+            {
+                return StartCheck(serverId);
+            }
+
+            if (name == "read_log")
+            {
+                return ReadLog(serverId);
+            }
+
+            if (name == "list_mission_files")
+            {
+                return ListMissionFiles(serverId);
+            }
+
+            if (name == "read_mission_file")
+            {
+                return ReadMissionFile(serverId, arguments.Value<string>("path"));
+            }
+
+            if (name == "write_mission_file")
+            {
+                return WriteMissionFile(serverId, arguments.Value<string>("path"), arguments.Value<string>("text"));
+            }
+
+            string extra = LocalAiActions.TryHandle(_window, name, arguments);
+            if (extra != null)
+            {
+                return extra;
+            }
+
+            return "Unknown tool.";
+        }
+
+        private static string ListServers()
+        {
+            var rows = new JArray();
+            string root = ServerPath.Get(ServerPath.FolderName.Servers);
+            if (!Directory.Exists(root))
+            {
+                return rows.ToString(Formatting.None);
+            }
+
+            foreach (string dir in Directory.GetDirectories(root))
+            {
+                string id = Path.GetFileName(dir);
+                string cfg = Path.Combine(dir, "configs", "WindowsGSM.cfg");
+                if (!File.Exists(cfg))
+                {
+                    continue;
+                }
+
+                var config = new ServerConfig(id);
+                var row = new JObject();
+                row["id"] = id;
+                row["name"] = config.ServerName;
+                row["game"] = config.ServerGame;
+                row["status"] = StatusText(id);
+                rows.Add(row);
+            }
+
+            return rows.ToString(Formatting.None);
+        }
+
+        private static string ServerStatus(string serverId)
+        {
+            var config = new ServerConfig(serverId);
+            var row = new JObject();
+            row["id"] = serverId;
+            row["name"] = config.ServerName;
+            row["game"] = config.ServerGame;
+            row["status"] = StatusText(serverId);
+            row["port"] = config.ServerPort;
+            row["queryPort"] = config.ServerQueryPort;
+            row["map"] = config.ServerMap;
+            if (config.ServerGame == DAYZ.FullName)
+            {
+                row["mission"] = DayZMissionFiles.MissionName(serverId);
+            }
+            else if (ClassicServer.IsClassic(config.ServerGame))
+            {
+                row["mission"] = ClassicMissionFiles.MissionName(serverId, ClassicServer.IsEpoch(config.ServerGame));
+            }
+
+            return row.ToString(Formatting.None);
+        }
+
+        private static string StartCheck(string serverId)
+        {
+            var config = new ServerConfig(serverId);
+            if (ClassicServer.IsClassic(config.ServerGame))
+            {
+                return string.Join(Environment.NewLine, ClassicServer.Check(serverId, config.ServerGame));
+            }
+
+            if (config.ServerGame != DAYZ.FullName)
+            {
+                return "Start check through this tool is for DayZ, DayZ Mod, or DayZ Epoch.";
+            }
+
+            IEnumerable<string> others = null;
+            if (_window != null)
+            {
+                others = _window.OtherGamePorts(serverId);
+            }
+
+            var lines = new List<string>();
+            foreach (DayZCheck check in DayZPreflight.Check(serverId, others))
+            {
+                lines.Add((check.Problem ? "Problem: " : "Note: ") + check.Text);
+            }
+
+            return string.Join(Environment.NewLine, lines.ToArray());
+        }
+
+        private static string ReadLog(string serverId)
+        {
+            var config = new ServerConfig(serverId);
+            if (config.ServerGame == DAYZ.FullName)
+            {
+                return DayZCrashSummary.Summarize(serverId);
+            }
+
+            if (ClassicServer.IsClassic(config.ServerGame))
+            {
+                return ClassicServer.LatestLog(serverId, config.ServerGame);
+            }
+
+            return "No DayZ crash summary for this game. Status is " + StatusText(serverId) + ".";
+        }
+
+        private static string ListMissionFiles(string serverId)
+        {
+            var rows = new JArray();
+            var config = new ServerConfig(serverId);
+            if (ClassicServer.IsClassic(config.ServerGame))
+            {
+                bool epoch = ClassicServer.IsEpoch(config.ServerGame);
+                foreach (ClassicMissionFile file in ClassicMissionFiles.List(serverId, epoch))
+                {
+                    var row = new JObject();
+                    row["path"] = file.RelativePath;
+                    row["kind"] = file.Kind;
+                    row["exists"] = file.Exists;
+                    row["bytes"] = file.Bytes;
+                    rows.Add(row);
+                }
+
+                return rows.ToString(Formatting.None);
+            }
+
+            foreach (DayZMissionFile file in DayZMissionFiles.List(serverId))
+            {
+                var row = new JObject();
+                row["path"] = file.RelativePath;
+                row["kind"] = file.Kind;
+                row["exists"] = file.Exists;
+                row["bytes"] = file.Bytes;
+                rows.Add(row);
+            }
+
+            foreach (DayZExpansionFile file in DayZExpansionFiles.List(serverId))
+            {
+                var row = new JObject();
+                row["path"] = file.RelativePath;
+                row["kind"] = file.Kind;
+                row["exists"] = file.Exists;
+                row["bytes"] = file.Bytes;
+                rows.Add(row);
+            }
+
+            return rows.ToString(Formatting.None);
+        }
+
+        private static string ReadMissionFile(string serverId, string path)
+        {
+            string expansion = ResolveExpansionPath(serverId, path);
+            if (expansion != null)
+            {
+                if (!File.Exists(expansion))
+                {
+                    return "That file is not on disk.";
+                }
+
+                string expansionText = File.ReadAllText(expansion);
+                if (expansionText.Length > 400000)
+                {
+                    return expansionText.Substring(0, 400000) + Environment.NewLine + "[truncated]";
+                }
+
+                return expansionText;
+            }
+
+            string full = ResolveToolPath(serverId, path);
+            if (!File.Exists(full))
+            {
+                return "That file is not on disk.";
+            }
+
+            string text = File.ReadAllText(full);
+            if (text.Length > 400000)
+            {
+                return text.Substring(0, 400000) + Environment.NewLine + "[truncated]";
+            }
+
+            return text;
+        }
+
+        private static string WriteMissionFile(string serverId, string path, string text)
+        {
+            string relative = (path ?? string.Empty).Replace('/', '\\');
+            string expansion = ResolveExpansionPath(serverId, relative);
+            if (expansion != null)
+            {
+                var file = new DayZExpansionFile();
+                file.FullPath = expansion;
+                file.RelativePath = relative;
+                string expansionError = DayZExpansionFiles.SaveRaw(serverId, file, text ?? string.Empty);
+                return expansionError ?? "Saved. Restart the server so DayZ loads the change.";
+            }
+
+            var config = new ServerConfig(serverId);
+            if (ClassicServer.IsClassic(config.ServerGame) && IsMissionRelative(relative))
+            {
+                string classicError = ClassicMissionFiles.Save(serverId, ClassicServer.IsEpoch(config.ServerGame), relative, text ?? string.Empty);
+                return classicError ?? "Saved. Restart the server so the mission loads the change.";
+            }
+
+            if (IsMissionRelative(relative))
+            {
+                string error = DayZMissionFiles.Save(serverId, relative, text ?? string.Empty);
+                return error ?? "Saved. Restart the server so DayZ loads the change.";
+            }
+
+            string full = DayZMissionFiles.ResolveServerPath(serverId, relative);
+            if (!DayZMissionFiles.IsAllowedServerFile(serverId, full))
+            {
+                return "That path is outside this server.";
+            }
+
+            string check = DayZMissionFiles.Validate(relative, text ?? string.Empty);
+            if (check != null)
+            {
+                return check;
+            }
+
+            if (File.Exists(full))
+            {
+                string backupRoot = ServerPath.GetServersCache(serverId, "mission-backup");
+                string backup = Path.Combine(backupRoot, relative.Replace('/', '\\'));
+                Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                File.Copy(full, backup, true);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(full));
+            File.WriteAllText(full, text ?? string.Empty, new UTF8Encoding(false));
+            return "Saved.";
+        }
+
+        private static string ResolveToolPath(string serverId, string path)
+        {
+            string relative = (path ?? string.Empty).Replace('/', '\\');
+            var config = new ServerConfig(serverId);
+            if (ClassicServer.IsClassic(config.ServerGame) && IsMissionRelative(relative))
+            {
+                return ClassicMissionFiles.Resolve(serverId, ClassicServer.IsEpoch(config.ServerGame), relative);
+            }
+
+            if (IsMissionRelative(relative))
+            {
+                return DayZMissionFiles.ResolveMissionPath(serverId, relative);
+            }
+
+            return DayZMissionFiles.ResolveServerPath(serverId, relative);
+        }
+
+        private static string ResolveExpansionPath(string serverId, string path)
+        {
+            string relative = (path ?? string.Empty).Replace('/', '\\');
+            if (relative.StartsWith("ExpansionMod\\", StringComparison.OrdinalIgnoreCase))
+            {
+                if (relative.IndexOf("..", StringComparison.Ordinal) >= 0)
+                {
+                    throw new InvalidOperationException("That path is outside this server.");
+                }
+
+                string root = Path.GetFullPath(DayZExpansionFiles.ProfilesRoot(serverId));
+                string full = Path.GetFullPath(Path.Combine(root, relative));
+                string prefix = root.TrimEnd('\\') + "\\";
+                if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("That path is outside this server.");
+                }
+
+                return full;
+            }
+
+            return null;
+        }
+
+        private static bool IsMissionRelative(string relative)
+        {
+            if (string.IsNullOrWhiteSpace(relative))
+            {
+                return false;
+            }
+
+            if (relative.StartsWith("mpmissions\\", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("configs\\", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("serverfiles\\", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("profiles\\", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static string StatusText(string serverId)
+        {
+            if (_window == null)
+            {
+                return "unknown";
+            }
+
+            try
+            {
+                int id = int.Parse(serverId);
+                MainWindow.ServerMetadata meta;
+                if (MainWindow._serverMetadata.TryGetValue(id, out meta) && meta != null)
+                {
+                    return meta.ServerStatus.ToString();
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            return "unknown";
+        }
+
+        private static string ReadHttp(NetworkStream stream)
+        {
+            var buffer = new MemoryStream();
+            var chunk = new byte[4096];
+            int headerEnd = -1;
+            while (headerEnd < 0)
+            {
+                int read = stream.Read(chunk, 0, chunk.Length);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                buffer.Write(chunk, 0, read);
+                headerEnd = IndexOf(buffer.ToArray(), new byte[] { 13, 10, 13, 10 });
+                if (buffer.Length > 1024 * 1024)
+                {
+                    break;
+                }
+            }
+
+            byte[] all = buffer.ToArray();
+            string header = Encoding.UTF8.GetString(all, 0, headerEnd < 0 ? all.Length : headerEnd);
+            int length = ContentLength(header);
+            int bodyStart = headerEnd < 0 ? all.Length : headerEnd + 4;
+            while (all.Length - bodyStart < length)
+            {
+                int read = stream.Read(chunk, 0, chunk.Length);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                buffer.Write(chunk, 0, read);
+                all = buffer.ToArray();
+            }
+
+            return Encoding.UTF8.GetString(all);
+        }
+
+        private static string BodyOf(string request)
+        {
+            int split = request.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            return split < 0 ? string.Empty : request.Substring(split + 4);
+        }
+
+        private static int ContentLength(string header)
+        {
+            string[] lines = header.Split(new[] { "\r\n" }, StringSplitOptions.None);
+            foreach (string line in lines)
+            {
+                if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                {
+                    int value;
+                    if (int.TryParse(line.Substring(15).Trim(), out value))
+                    {
+                        return value;
+                    }
+                }
+            }
+
+            return 0;
+        }
+
+        private static int IndexOf(byte[] data, byte[] needle)
+        {
+            for (int i = 0; i <= data.Length - needle.Length; i++)
+            {
+                bool match = true;
+                for (int j = 0; j < needle.Length; j++)
+                {
+                    if (data[i + j] != needle[j])
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+
+                if (match)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static void WriteHttp(NetworkStream stream, int status, string body)
+        {
+            byte[] payload = Encoding.UTF8.GetBytes(body ?? string.Empty);
+            string header = "HTTP/1.1 " + status.ToString() + (status == 200 ? " OK" : " Error") + "\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " + payload.Length.ToString() + "\r\nConnection: close\r\n\r\n";
+            byte[] head = Encoding.ASCII.GetBytes(header);
+            stream.Write(head, 0, head.Length);
+            stream.Write(payload, 0, payload.Length);
+        }
+    }
+}

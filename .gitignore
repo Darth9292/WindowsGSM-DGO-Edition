@@ -5,5 +5,10 @@ WindowsGSM-Plugin-Development/bin/
 WindowsGSM-Plugin-Development/obj/
 DGOPatcher/bin/
 DGOPatcher/obj/
+WindowsGSM.Mcp/bin/
+WindowsGSM.Mcp/obj/
 WindowsGSM.sln.DotSettings.user
 release-v*/
+team/.lock
+team/*.lock
+team/activity.jsonl

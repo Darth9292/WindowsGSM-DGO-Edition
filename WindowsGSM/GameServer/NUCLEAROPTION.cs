@@ -221,6 +221,8 @@ namespace WindowsGSM.GameServer
                 config["BanListPaths"] = new JArray("ban_list.txt");
             }
 
+            Functions.NuclearOption.NuclearOptionConfig.FillMissing(config);
+
             if (created)
             {
                 ApplyMap(config);
@@ -296,12 +298,17 @@ namespace WindowsGSM.GameServer
                 ["BanListPaths"] = new JArray("ban_list.txt"),
                 ["DisableErrorKick"] = false,
                 ["ErrorKickImmuneListPaths"] = new JArray(),
+                ["StaffListPaths"] = new JArray(),
+                ["IdleBypass"] = false,
                 ["NoPlayerStopTime"] = 30.0,
                 ["PostMissionDelay"] = 30.0,
+                ["EnableTacviewRecording"] = false,
+                ["TacviewExportPath"] = "",
                 ["RotationType"] = 0,
                 ["MissionRotation"] = new JArray(
                     Mission("Escalation", "BuiltIn"),
-                    Mission("Terminal Control", "BuiltIn")),
+                    Mission("Terminal Control", "BuiltIn"),
+                    Mission("Cold Front", "BuiltIn")),
                 ["VoteKick"] = new JObject
                 {
                     ["Enabled"] = true,

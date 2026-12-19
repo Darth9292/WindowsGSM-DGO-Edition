@@ -1,4 +1,4 @@
-﻿![Screenshot](https://windowsgsm.com/carousel/windowsgsm-desktop.png)
+![Screenshot](https://windowsgsm.com/carousel/windowsgsm-desktop.png)
 
 [![Open Source Love svg1](https://badges.frapsoft.com/os/v1/open-source.svg?v=103)](https://github.com/WindowsGSM/WindowsGSM/)
 [![Build status](https://ci.appveyor.com/api/projects/status/ttaomnayo3gidf2g?svg=true)](https://ci.appveyor.com/project/WindowsGSM/windowsgsm)
@@ -137,213 +137,340 @@ This project is licensed under the MIT License - see the [LICENSE.md](https://gi
 
 # DGO Edition
 
-WindowsGSM DGO Edition is our own build of WindowsGSM, mostly for running DayZ servers. Saved servers, backups, plugins, and the Steam login stay in the folder next to the program. Leave WindowsGSM signed in on the server desktop. If you connect with Windows Remote Desktop, disconnect instead of signing out. Signing out closes WindowsGSM and the game servers it started. (rustdesk should be fine)
+WindowsGSM DGO Edition is a WindowsGSM build for people who run dedicated servers, with the deepest work on DayZ Standalone, DayZ Mod, and DayZ Epoch. Stock WindowsGSM can install a server and start it. This edition is the desk those servers are operated from: configs, mods, hive, BattlEye, RCon, Discord, scheduled restarts, and more than one server on the same machine.
 
-Several DayZ servers can run at the same time. Each one has its own folder, mods, settings, save, and RCon connection.
+Servers, backups, plugins, and the SteamCMD login stay in the folder next to `WindowsGSM.exe`. Leave WindowsGSM open on the server desktop. A Windows Remote Desktop session should be disconnected, not signed out. Signing out closes WindowsGSM and the game servers it started. RustDesk does not sign the session out.
 
-## What this edition adds
+## Contents
 
-Stock WindowsGSM can install a DayZ server and start it. This edition is the desk those servers are run from: the config, the workshop, the bans, BattlEye, Discord, and more than one server on the same machine.
+* [Install and updates](#install-and-updates)
+* [Steam Login](#steam-login)
+* [Server desk](#server-desk)
+* [LAN only](#lan-only)
+* [DayZ Standalone](#dayz-standalone)
+* [DayZ Tools](#dayz-tools)
+* [DayZ Mod](#dayz-mod)
+* [DayZ Epoch](#dayz-epoch)
+* [Arma 3](#arma-3)
+* [Nuclear Option](#nuclear-option)
+* [Mod Manager](#mod-manager)
+* [Discord](#discord)
+* [Local AI tools](#local-ai-tools)
+* [Other dedicated servers](#other-dedicated-servers)
+* [Help and issue reports](#help-and-issue-reports)
 
-### Keeping an install you already have
+## Install and updates
 
-* **DGO Patcher.** The first update from a normal WindowsGSM is a small program that replaces `WindowsGSM.exe` in place. Servers, backups, plugins, and the SteamCMD login stay in that folder. The original program is kept once as `WindowsGSM.exe.stock`.
-* **Help → Software Updates** after that. WindowsGSM closes, updates from this project, and opens again. The game servers keep running. An offer from the original WindowsGSM project is the wrong update.
-* **Tools → Steam Login.** The account SteamCMD uses is saved here, separate from the Steam client you play on. A Steam Guard email code can be sent from that window while a download is still running. (while it can handle steam guard, it should be disabled on the account used. any steam guard or email verification will require direct intervention to continue, leaving your servers waiting on authorization if running automated. best option: second steam account for your servers and buy dayz on sale for it, leave all security verification off, using your personal steam account with security turned off is NOT RECOMMENDED as a permanent solution)
-* **Discord Invite** uses the saved bot token, so the invite link works before the bot has finished connecting.
-
-### More than one server on one machine
-
-* Each DayZ server lives in its own folder. Its mods, `serverDZ.cfg`, BattlEye password, and `storage` folder stay with that folder.
-* A new server starts on game port 2302. If that port is already taken, the next one steps by two until a free port is found. Its query port steps with it, starting from 27016. Either port can be changed afterward.
-* A new server is given a free instance id. A server that already exists keeps the id it has. Changing that id later points it at a different save folder inside its own directory.
-* RCon is the game port plus 4. 2302 uses 2306, 2402 uses 2406, 2502 uses 2506. A saved 2305, 2405, or 2505 is moved on the next start.
-* The client port is the game port plus one, and it is written for you. Game port 2302 uses 2303. Game port 2802 uses 2803. Players need both.
-* If `DZSALModServer.exe` is in that server's folder, that is the program that starts. Otherwise it starts `DayZServer_x64.exe`.
-* **Windows Firewall, on every start.** Each start allows that server's own program through the firewall on every profile. The rule is for that exact file path, so allowing server 6 does not replace the rule for server 1. `DZSALModServer.exe` gets its own rule when that is the program that starts.
-* **Minutes between servers**, in Settings. `0` runs a burst together. Any other number, from 1 to 60, lets the first server go immediately and holds each later server that many minutes. It applies to auto start, Start all, Restart all, a crash restart, a scheduled restart, and an automatic game update. The server stays up and playable while it waits for a scheduled restart. Starting or restarting one server by hand does not wait.
-* Each DayZ process gets its own console. A save signal goes to that console only, so stopping one server leaves the others running.
-* The name in the WindowsGSM list and the hostname players see are two different fields.
-
-### Stop, crash, and the scheduled restart
-
-* Stop asks DayZ to save. When RCon is connected it sends `#shutdown`. It then sends Ctrl+C to that server's console, which is the same save. It waits up to three minutes for the world to finish writing and the process to exit, then closes it. If a save was not requested, the wait is 10 seconds.
-* The restart time is still **Restart Crontab** on the server's main page. `0 */4 * * *` is every four hours on the machine's clock: 00:00, 04:00, 08:00, 12:00, 16:00, and 20:00. At that time WindowsGSM saves, stops, and starts the server again. WindowsGSM has to stay open.
-* **Warn about 5 minutes and 1 minute before the restart** is on until you turn it off. The warning goes to the log, into the game when RCon is connected, and to that server's Discord webhook. The warning uses the crontab time. When Minutes between servers is set, a later server then waits out its gap, so the warning is that far ahead of the actual restart.
-* **Update workshop mods before the restart** is off until you turn it on. A restart does not download mods on its own, and a normal start does not either.
-* A crash while the server was **Started** can auto-restart. A restart WindowsGSM already began is not treated as a second crash.
-
-### DayZ Tools
-
-Select a DayZ server, then open **Tools → DayZ Tools**.
-
-* **Settings** edits `serverDZ.cfg` and the launch line together. The groups are ports, the launch line, name and access, rules of play, time, persistence and mission, integrity, logs, network range, and object batching. Colored rows are settings the stock example file leaves out. An empty box leaves that line out of the file, so the game keeps its own default. `simulatedPlayersBatch` left empty means every player is simulated every frame. **Reset to stock** restores the stock file and launch line and keeps the server name, ports, player slots, instance id, and mods. **Write every on/off and number** is off until you turn it on, so a normal save writes only what you set. The editor uses the real key names, including `disable3rdPerson` and `MaxPing`.
-* **Edit Config** and DayZ Tools share the game port, the query port, the max players, and the mission. Saving either one writes both, and a window that is already open reloads. At start, max players, the query port, and the client port are written into `serverDZ.cfg` again, and the previous file is kept as `.bak`. The mod manager and the `-mod` / `-serverMod` text are the same list.
-* **Run start check** looks for a missing `serverDZ.cfg`, a missing `-config`, an empty hostname, a game port that matches the query port, a query port that disagrees with the config, two servers on the same port or the same instance id, a `verifySignatures` value other than 2, a missing `DayZServer_x64.exe`, a mission folder that is not in `mpmissions`, a mod listed for both clients and the server, a missing mod folder, and a signed mod with no key. The same check runs when the server starts. A clean check stays quiet in the start log. An empty admin password is reported as a note.
-* **Players and bans** reads who is online and edits DayZ's `ban.txt`. A Steam64 id there applies the next time that player connects. Kicking someone who is already in the game, and BattlEye's own ban list, are on the RCon tab.
-* **Last crash** turns the newest crash log into one sentence.
-* **Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn it on and start the server again. While it is on, `-doLogs` is added when the launch line has neither `-doLogs` nor `-noLogs`.
-
-### Game chat
-
-* One Discord text channel per server. Game chat is posted there, and a message a person types in that channel is said in game as `(Global) Admin: [Discord] Name: text`.
-* The bot has to be in the Discord server, allowed to see and send in the channel, and **Message Content Intent** has to be on or it will not stay connected.
-* The bot ignores its own messages. A message is limited to 120 characters and 4 lines. Lock the channel to the people who should be able to talk in game.
-
-### BattlEye RCon
-
-* RCon connects on its own while the server is up, including when game chat is off. It keeps trying for a few minutes while DayZ finishes starting, and it signs in again if the first attempt is too early.
-* The password is created for you and is not shown. WindowsGSM writes `BEServer_x64.cfg` next to BattlEye, turns on `RestrictRCon` when that line is missing, and deletes a leftover `BEServer*_active_*.cfg` before start so DayZ loads that password. After BattlEye is up, WindowsGSM uses the port and password in the live config BattlEye wrote. If that file had to be created while the server was already running, restart once so DayZ picks it up.
-* Each running server has its own connection. A kick on one server does not touch another.
-* **Refresh**, **Kick**, **Ban**, **Tell**, **Lock**, **Unlock**, and **Shutdown** are on the RCon tab. Ban length starts at 1440 minutes, one day. `0` lasts until you remove it. Shutdown asks the game to save and then WindowsGSM stops it.
-* `#restart` restarts through WindowsGSM. `#kick` and `#exec kick` kick that player. `#exec ban` is turned into a BattlEye ban. `maxping 200` kicks anyone whose ping is over 200, checked about every 20 seconds, because DayZ ignores BattlEye's own MaxPing command. `maxping` by itself reports the limit. `maxping 0` turns it off.
-* `#shutdown` is sent to BattlEye. It is the admin shutdown, save then exit.
-
-### Mod Manager
-
-**Tools → Mod Manager** searches, installs, orders, and updates Steam Workshop mods.
-
-It works for DayZ, ARK, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to Die, Squad, Garry's Mod, Mordhau, and the usual Source games (Left 4 Dead 2, Team Fortress 2, Counter-Strike: Global Offensive, Counter-Strike: Source, Insurgency, Insurgency: Sandstorm, No More Room in Hell, Day of Defeat: Source, and Half-Life 2: Deathmatch).
-
-* Search by name, a workshop link, or a workshop id. **Install checked** installs the ticked mods. Double-click installs one.
-* Click a mod for a larger picture, the description, the size, and when it was updated.
-* **My mods** lists workshop items published by the SteamCMD account, including unlisted ones. The first time, Steam may ask for a Guard code or an approval in the Steam app.
-* **Preview collection** shows a collection in load order before anything downloads.
-* On **Installed**, the number on the left is the load order. Drag a row, or use **Move up** and **Move down**. Double-click turns a mod on or off. On DayZ, **Client + Server** mods are loaded for players and **Server Only** mods stay on the server.
-* **Save** stores the current list as a profile, outside the server folder, so it survives a wipe. **Apply** puts that list back. Missing mods can be downloaded again with **Update checked**.
-* **Load from .cfg** reads the `-mod` and `-serverMod` list out of that server's WindowsGSM.cfg, including a quoted list, and puts those mods back in the installed list.
-* **Update checked** updates the ticked mods. **Update all** updates every mod Steam has a newer copy of. **Uninstall checked** removes the ticked mods.
-* **Back up before mod changes** is on until you turn it off. While it is on and the server is stopped, an update, an uninstall, or a collection install makes a zip first. If that backup fails, nothing is changed. The scheduled restart and the Discord mod update use the same switch.
-* Each DayZ mod's `.bikey` is copied into the server `keys` folder on install and again every start. **Add key** keeps a `.bikey` you supply when the mod did not include one, including after a later mod update.
-* DayZ downloads use the SteamCMD account, and that account needs to own DayZ. **Show log** stays hidden until an install needs it.
-
-### Discord
-
-* The bot prefix, the token, and which Discord users are admins are on the Discord page. An admin can be allowed on every server, or only on certain server numbers.
-* **Message Content Intent** has to be on. Without it the bot cannot read typed messages and will not stay connected.
-* **Dashboard Channel ID** posts a private button panel and refreshes the server list. Typing the prefix plus `wgsm`, for example `!wgsm`, posts a panel for that person, showing only the servers they are allowed to control.
-* The panel covers start, stop, restart, backup, a Steam update, status, players, mods, a mod update check, mod profiles, the start check, the last crash, `ban.txt`, and RCon. Player kick, ban, and tell open a form. Stop, restart, shutdown, and updates ask you to confirm. **Machine** shows CPU, memory, and disk. RCon adds lock, unlock, shutdown, say, a command box, max ping, and the BattlEye ban list. **Commands** prints the typed list.
-* The typed commands do the same jobs. The tables further down are the full list. `ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live list.
-
-The steps below are how to use what was just listed.
-
-## Updating a copy you already have
-
-The first time, a normal WindowsGSM still looks at the original project for updates, so use the patcher.
+A normal WindowsGSM install still checks the original project for updates. The first move onto this edition uses the patcher.
 
 1. Download [DGOPatcher.exe](https://github.com/Darth9292/WindowsGSM-DGO-Edition/releases).
 2. Run it and choose the `WindowsGSM.exe` that is already installed.
-3. Close WindowsGSM when it asks. The game servers can keep running.
-4. It replaces the program in that folder. Your servers, backups, plugins, and Steam login stay where they are. The old program is saved once as `WindowsGSM.exe.stock`.
+3. Close WindowsGSM when it asks. Game servers can keep running.
+4. The patcher replaces the program in that folder. Servers, backups, plugins, and the SteamCMD login stay where they are. The original program is kept once as `WindowsGSM.exe.stock`.
 
-After that, use **Help → Software Updates** inside WindowsGSM. It closes, updates, and opens again. The game servers keep running. If a window ever offers the original WindowsGSM project, decline it.
+After that, use **Help → Software Updates**. WindowsGSM closes, updates from this project, and opens again. Game servers keep running. An update offer from the original WindowsGSM project is the wrong update and should be declined.
+
+**Discord Invite** uses the saved bot token, so the invite link works before the bot has finished connecting.
 
 ## Steam Login
 
-Open **Tools → Steam Login**. This is the account SteamCMD uses to install servers and download Workshop mods. Save the username and password there. DayZ mods download when that account owns DayZ. The Steam client on the computer you play on can stay signed in there.
+**Tools → Steam Login** stores the account SteamCMD uses to install servers and download Workshop mods. That account is separate from the Steam client used to play.
 
-If a download asks for a Steam Guard code, type it on that same window and choose **Send code** while the download is still running. An email code works. A phone authenticator cannot finish an update while nobody is at the machine.
+A dedicated server account is the practical setup. Buy the games that account needs, and leave Steam Guard off. A Guard prompt waits for a typed code, so an unattended update or restart sits until someone answers it. Using a personal Steam account with security turned off is a poor long-term arrangement.
 
-## Mod Manager
+If a download does ask for a Steam Guard email code, type it in that same window and choose **Send code** while the download is still running. A phone authenticator cannot finish an update while nobody is at the machine. DayZ and Arma 3 Workshop downloads need an account that owns the game. Several other dedicated servers install anonymously.
 
-Select a server, then open **Tools → Mod Manager**. This is where workshop mods are searched, installed, ordered, and updated.
+## Server desk
 
-It works for DayZ, ARK, Rust, Unturned, Conan Exiles, Space Engineers, 7 Days to Die, Squad, Garry's Mod, and the usual Source games (Left 4 Dead 2, Team Fortress 2, Counter-Strike, Insurgency, and the rest of that family).
+Each server has its own folder under `servers\<id>\`, with `serverfiles`, `configs`, and `cache`. The WindowsGSM list name and the hostname players see are separate fields. **Edit Config** holds the IP, ports, slots, map, GSLT, start parameters, and **LAN only**.
 
-Click a mod to see a larger picture, the description, the size, and when it was updated.
+Per-server controls on the main page:
 
-* Search by name, a workshop link, or a workshop id. Tick the ones you want and choose **Install checked**, or double-click one mod to install just that one.
-* **My mods** lists the workshop items published by the account in **Tools → Steam Login**, including unlisted ones. The first time, Steam may ask for a Guard code or an approval in the Steam app. Check the ones you want and choose **Install checked**.
-* Paste a collection link and choose **Preview collection**. You see the mods in load order before anything downloads. **Install checked** then downloads them.
-* On **Installed**, the number on the left is the load order. The top mod loads first. Drag a row, or use **Move up** and **Move down**. Put frameworks above the mods that need them. Double-click a row to turn that mod on or off.
-* Type a name and choose **Save** to keep the current list as a profile. **Apply** puts that list back, including after the server files are wiped. Mods that are no longer on disk show as missing; check them and choose **Update checked** to download them again. **Delete** removes one. The profile is kept outside the server folder.
-* **Load from .cfg** reads the `-mod` and `-serverMod` list in that server's WindowsGSM.cfg and puts those mods back in the installed list. Mods that are not on disk show as missing. Check them and choose **Update checked** when they have a workshop id.
-* **Update checked** updates the ticked mods. **Update all** updates every mod that has a newer version on Steam. **Uninstall checked** removes the ticked mods.
-* **Show log** opens the download log. It stays hidden until an install needs it.
+* Start, Stop, Restart, Update, Update Validate, Backup, Restore
+* Auto Start, Auto Restart, Auto Update, Update on Start, Backup on Start
+* Embed Console, Discord Alert, Restart Crontab
+* Process priority and CPU affinity
+* **LAN only**
 
-On **Installed**, **Back up before mod changes** is on until you turn it off. While it is on and the server is stopped, an update, an uninstall, or a collection install makes a zip first. If that backup fails, nothing is changed. Turn it off when you need the mods updated and the server back up without waiting for the zip. The scheduled restart and the Discord mod update use the same switch. If the server is running, it asks before touching files, and you still need to restart before the change is live.
+**Settings** also holds:
 
-On DayZ, **Client + Server** mods are loaded for players, and **Server Only** mods stay on the server. Each mod's `.bikey` is copied into the server `keys` folder when the mod is installed and again every time the server starts. If a mod does not include its key, choose **Add key** and pick the `.bikey`. WindowsGSM keeps that file and copies it into the server `keys` folder, including after a mod update. Downloads use the account from **Tools → Steam Login**. That account needs to own DayZ.
+* **Minutes between servers.** `0` runs a burst together. Any other number from 1 to 60 lets the first server go immediately and holds each later server that many minutes. It applies to auto start, Start all, Restart all, a crash restart, a scheduled restart, and an automatic game update. The server stays up while it waits for a scheduled restart. Starting or restarting one server by hand does not wait.
+* **Opened ports.** Ports already open on this PC or forwarded on the VPS. A new server takes a free set from this list before it uses a port that is not listed. One number per line, commas, or a range such as `2302-2306`. Leave it empty to keep the usual numbering.
+
+**Windows Firewall, on every start.** Each start allows that server's own program through the firewall on every profile. The rule is tied to that exact file path, so allowing one server does not replace the rule for another.
+
+**Tools → Global Server List Check** tests whether a server is reachable for listing. **Tools → Install Addons** still covers AMX Mod X + MetaMod-P, SourceMod + MetaMod, DayZSAL Mod Server, and OxideMod.
+
+## LAN only
+
+**LAN only** is for a test server, a solo server, or a modding server on a local machine. It is off by default, so an existing public server stays public.
+
+The switch is on the server page and in **Edit Config**. Install and Import also have a **LAN only** checkbox. Restart the server after changing it.
+
+When it is on:
+
+* The server listens on a private address on this machine when the game accepts a bind address. The server list shows that address.
+* Windows Firewall blocks inbound TCP and UDP on that server's ports from addresses outside the local network. Loopback and the local subnet stay open, so this PC and other machines on the same LAN can still join.
+* Source and GoldSrc starts add `+sv_lan 1`. Counter-Strike 2 writes `sv_lan 1` for that server.
+* The saved Server IP is left unchanged. Turning the switch off and restarting returns the server to its normal public bind.
+
+Arma 3 Tools has its own `loopback` row labeled LAN only. That setting hides the server from the internet list and accepts connections only from this machine. For a LAN test that other PCs on the same network can join, leave Arma 3 `loopback` off and use the server-page **LAN only** switch. While that switch is on, Arma 3 start also writes `loopback = 0` and `upnp = 0`.
+
+## DayZ Standalone
+
+Several DayZ servers can run on one machine. Each one keeps its own mods, `serverDZ.cfg`, BattlEye password, profile, and `storage` folder.
+
+* A new server starts on game port 2302. If that port is taken, the next one steps by two. The query port steps with it from 27016. Either port can be changed later.
+* A new server gets a free instance id. An existing server keeps the id it has. Changing that id later points it at a different save folder inside its own directory.
+* The client port is the game port plus one and is written automatically. Game port 2302 uses 2303. Players need both the game port and the client port.
+* RCon is the game port plus 4. 2302 uses 2306, 2402 uses 2406, 2502 uses 2506. A saved 2305, 2405, or 2505 is moved on the next start.
+* If `DZSALModServer.exe` is in that server's folder, that is the program that starts. Otherwise the server starts `DayZServer_x64.exe`.
+* Each DayZ process gets its own console. A save signal goes to that console only, so stopping one server leaves the others running.
+
+**Stop** asks DayZ to save. When RCon is connected it sends `#shutdown`, then Ctrl+C on that server's console. WindowsGSM waits up to three minutes for the world to finish writing and the process to exit. If a save was not requested, the wait is 10 seconds.
+
+**Restart Crontab** on the server page is the scheduled restart. `0 */4 * * *` is every four hours on the machine clock: 00:00, 04:00, 08:00, 12:00, 16:00, and 20:00. WindowsGSM has to stay open. A crash while the server was **Started** can auto-restart. A restart WindowsGSM already began is not treated as a second crash.
+
+**Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn it on and start the server again. While it is on, `-doLogs` is added when the launch line has neither `-doLogs` nor `-noLogs`.
 
 ## DayZ Tools
 
-Select a DayZ server, then open **Tools → DayZ Tools**. The tabs are the server's settings, a start check, players, the last crash, game chat, RCon, and the restart schedule.
+Select a DayZ server, then open **Tools → DayZ Tools**. The tabs are Settings, Files, Types, Events, Economy, Spawnables, Gameplay, Expansion, Start check, Players and bans, Last crash, Game chat, RCon, and Schedule.
 
 ### Settings
 
-This is the server config, including the ports that the stock example file leaves out. Colored rows are the ones that were not in that example. An empty box means that line is not in the file, so the game keeps its own default. The client port is the game port plus one, and it is filled in for you. A new server gets its own instance id so it does not share a save. **Reset to stock** puts the file and the launch line back to that stock setup. The server name, ports, player slots, instance id, and mods stay. Change what you need and choose **Save settings**. A save writes what you changed. It does not fill the file with every possible default unless you turn on **Write every on/off and number**. Restart the server after saving.
+Settings edits `serverDZ.cfg` and the launch line together. Groups cover ports, the launch line, name and access, rules of play, time, persistence and mission, integrity, logs, network range, and object batching. Colored rows are settings the stock example file leaves out. An empty box leaves that line out of the file, so the game keeps its own default. `simulatedPlayersBatch` left empty means every player is simulated every frame. The editor uses the real key names, including `disable3rdPerson` and `MaxPing`.
+
+**Reset to stock** restores the stock file and launch line and keeps the server name, ports, player slots, instance id, and mods. **Write every on/off and number** is off until it is turned on, so a normal save writes only what was set. Restart the server after saving.
+
+**Edit Config** and DayZ Tools share the game port, the query port, the max players, and the mission. Saving either one writes both, and a window that is already open reloads. At start, max players, the query port, and the client port are written into `serverDZ.cfg` again, and the previous file is kept as `.bak`. The Mod Manager list and the `-mod` / `-serverMod` text are the same list.
+
+### Files and the raw editor
+
+**Files** lists the current mission folder from `serverDZ.cfg` and the map, for example `mpmissions\dayzOffline.chernarusplus`. Stock Central Economy files are included, and so is every extra file registered in `cfgeconomycore.xml`. Open a file in the raw editor for a direct text edit. The raw editor has Find next, Reload, and Save. The first save of a file in that WindowsGSM session copies the previous file to `servers\<id>\cache\mission-backup\`. A save that is not well-formed XML or JSON is refused, and the file on disk stays as it was.
+
+### Types, events, economy, spawnables, and gameplay
+
+**Types** loads `db\types.xml` and every extra types file registered in `cfgeconomycore.xml`. Columns are name, file, nominal, min, lifetime, restock, quant min, quant max, category, usage, value, and flags. Search filters by name, category, usage, or tier. Checked rows can have nominal, min, or lifetime applied together. Unknown child nodes stay in the file. A warning appears when `nominal` is below `min`, or when a type has no usage.
+
+**Events** edits nominal, min, max, lifetime, restock, and active on `db\events.xml`. Child lists stay in the file. Open Files to edit a child.
+
+**Economy** edits the init, load, respawn, and save flags in `db\economy.xml`, the values in `db\globals.xml`, and the defaults in `cfgeconomycore.xml`. **Register types file** writes a `<ce>` block for a mod types file and creates an empty types file if it is missing.
+
+**Spawnables** edits hoarder and damage on `cfgspawnabletypes.xml`, and chance on `cfgrandompresets.xml`. Cargo and attachment lists are shown for lookup. Open Files to edit those lists.
+
+**Gameplay** flattens `cfggameplay.json` into setting and value rows. Arrays stay JSON. The file is used when Settings has Use cfggameplay.json set to 1.
+
+### Expansion
+
+**Expansion** edits Market prices in the profile `ExpansionMod\Market` folder, trader lists in `ExpansionMod\Traders`, trader zones in the mission `expansion\traderzones` folder, and `MarketSettings.json`. Market rows include ClassName, min and max price, sell percent, and stock thresholds. Search filters the grid. A listed file can be opened in the raw editor. Restart the server after saving.
 
 ### Start check
 
-**Run start check** lists problems before you start, such as a bad port or a missing file. The same check runs on its own when the server starts, and problems are written to the log. If nothing is wrong, it says so and stays quiet in the start log.
-
-Edit Config and DayZ Tools share the game port, the query port, the max players, and the mission. Saving either screen writes both, and a screen that is already open reloads so it keeps the save you just made. The name in the server list stays separate from the hostname players see. The mod manager and the `-mod` / `-serverMod` text in the start parameters are the same list. Saving either one updates the other. At start, max players and the query port are written into `serverDZ.cfg` again, and the previous file is kept as `.bak`.
-
-**Embed Console** shows the live DayZ log from the profile folder. New DayZ servers start with it on. On a server that already exists, turn **Embed Console** on and start the server again. While it is on, `-doLogs` is added when the launch line has neither `-doLogs` nor `-noLogs`. Stop sends `#shutdown` when RCon is connected, then Ctrl+C on that server's console, and waits up to three minutes for the save to finish. If a save was not requested, the wait is 10 seconds.
+**Run start check** looks for a missing `serverDZ.cfg`, a missing `-config`, an empty hostname, a game port that matches the query port, a query port that disagrees with the config, two servers on the same port or the same instance id, a `verifySignatures` value other than 2, a missing `DayZServer_x64.exe`, a mission folder that is not in `mpmissions`, a mod listed for both clients and the server, a missing mod folder, and a signed mod with no key. The same check runs when the server starts. A clean check stays quiet in the start log. An empty admin password is reported as a note.
 
 ### Players and bans
 
-**Refresh players** shows who is on the server. **Add ban**, **Remove selected**, and **Save bans** edit DayZ's `ban.txt`. A Steam64 id is the 17-digit number. That ban takes effect the next time the player connects. It does not kick someone who is already in the game. Kicking someone who is online, and BattlEye's own ban list, are on the RCon tab.
+**Players and bans** reads who is online and edits DayZ's `ban.txt`. A Steam64 id is the 17-digit number. A ban there applies the next time that player connects. It does not kick someone who is already in the game. Live kicks and BattlEye's own ban list are on the RCon tab.
 
 ### Last crash
 
-**Read latest log** turns the newest crash log into one sentence.
+**Last crash** turns the newest crash log into one sentence.
 
 ### Game chat
 
-This connects one Discord text channel to that server's in-game chat. Each server needs its own channel.
+One Discord text channel can be linked to one DayZ server.
 
 1. Create a text channel. In Discord, turn on **Settings → App Settings → Advanced → Developer Mode**. Right-click the channel, choose **Copy Channel ID**, and paste it into DayZ Tools.
 2. The bot has to be in that Discord server and allowed to see the channel, read it, and send messages.
-3. In the Discord developer portal, turn on **Message Content Intent**. Without that switch, the bot cannot read what people type, and it will not stay connected.
+3. In the Discord developer portal, turn on **Message Content Intent**. Without that switch, the bot cannot read typed messages and will not stay connected.
 4. Check **Link this server's game chat with that channel** and choose **Save chat link**.
-5. Start the server from WindowsGSM. Game chat shows up in the channel. Anything a person types there is said in the game. Lock the channel to the people who should be able to talk. Anyone who can type in it can talk in game.
+5. Start the server from WindowsGSM.
 
-In game it shows up as a global admin message, with the Discord name in front: `(Global) Admin: [Discord] Name: text`. The bot ignores its own messages. A message is limited to 120 characters and 4 lines.
+Game chat is posted in the channel. A message a person types there is said in game as `(Global) Admin: [Discord] Name: text`. The bot ignores its own messages. A message is limited to 120 characters and 4 lines. Lock the channel to the people who should be able to talk in game.
 
-### RCon
+### BattlEye RCon
 
-RCon is the live admin connection to a running DayZ server. Its port is the game port plus 4, so 2302 uses 2306, 2402 uses 2406, and 2502 uses 2506. A saved 2305, 2405, or 2505 is moved on the next start. It connects on its own while the server is up, even if game chat is off, and it keeps trying for a few minutes while DayZ finishes starting. The password is filled in for you and is not shown. WindowsGSM reads the `BEServer_x64.cfg` that sits next to BattlEye, and removes a leftover `BEServer_x64_active` copy before start so DayZ loads that password. After BattlEye starts, WindowsGSM uses the port in the live config BattlEye wrote. If WindowsGSM had to create that file while the server was already running, restart once so DayZ picks it up.
+RCon connects on its own while the server is up, including when game chat is off. It keeps trying for a few minutes while DayZ finishes starting, and it signs in again if the first attempt is too early.
 
-Each running DayZ server has its own connection. A kick on server 2 does not touch server 1.
+The password is created for the server and is not shown. WindowsGSM writes `BEServer_x64.cfg` next to BattlEye, turns on `RestrictRCon` when that line is missing, and deletes a leftover `BEServer*_active_*.cfg` before start so DayZ loads that password. After BattlEye is up, WindowsGSM uses the port and password in the live config BattlEye wrote. If that file had to be created while the server was already running, restart once so DayZ picks it up.
 
-**Refresh** the player list before a kick or a ban. The player number changes when someone reconnects, so an old number can be the wrong person. **Kick**, **Ban**, and **Tell** use the player you selected. Ban length is in minutes. It starts at 1440, which is one day. `0` lasts until you remove it. **Remove ban** deletes the BattlEye ban you selected. **Lock** stops new players joining. **Unlock** lets them in again. **Shutdown** asks the game to save, then WindowsGSM stops it. That is a normal stop, not a crash.
+Each running server has its own connection. A kick on one server does not touch another.
 
-The command box is for other BattlEye commands. These are handled by WindowsGSM, because DayZ itself ignores them:
+**Refresh**, **Kick**, **Ban**, **Tell**, **Lock**, **Unlock**, and **Shutdown** are on the RCon tab. Refresh the player list before a kick or a ban. The player number changes when someone reconnects. Ban length starts at 1440 minutes. `0` lasts until the ban is removed. Shutdown asks the game to save, then WindowsGSM stops it.
 
-* `#restart` restarts the server through WindowsGSM.
-* `#kick` and `#exec kick` kick that player number.
-* `#exec ban` is turned into a BattlEye ban. Use the player number, the minutes, and a reason. `0` minutes is permanent.
-* `maxping 200` kicks anyone whose ping is over 200. `maxping` by itself tells you the current limit. `maxping 0` turns it off. It checks about every 20 seconds.
+These command-box entries are handled by WindowsGSM, because DayZ ignores them:
+
+* `#restart` restarts through WindowsGSM.
+* `#kick` and `#exec kick` kick that player.
+* `#exec ban` is turned into a BattlEye ban. `0` minutes is permanent.
+* `maxping 200` kicks anyone whose ping is over 200, checked about every 20 seconds. `maxping` by itself reports the limit. `maxping 0` turns it off.
 
 `#shutdown` is sent to BattlEye. It saves, then exits.
 
 ### Schedule
 
-The restart time is still set on the server's main page. **Minutes between servers** is in Settings, and it holds later servers when several of them would restart at that same time. These boxes add to that restart. Choose **Save schedule** after you change them.
+The restart time stays on the server page. **Save schedule** stores the extras:
 
-* **Update workshop mods before the restart** is off until you turn it on. A restart will not download mods on its own.
-* **Back up the stopped server before that mod update** is the same switch as **Back up before mod changes** in the Mod Manager. It is on until you turn it off. Turn it off when the zip is too slow for a restart. If that backup fails during the scheduled restart, the mod update still runs. In the Mod Manager, a failed backup leaves the mods untouched.
-* **Warn about 5 minutes and 1 minute before the restart** posts to the server's Discord webhook, writes it in the log, and says it in game when RCon is connected. The warning uses the crontab time. A server that is waiting out Minutes between servers hears the warning, then waits, then restarts.
+* **Update workshop mods before the restart** is off until it is turned on. A restart does not download mods on its own, and a normal start does not either.
+* **Back up the stopped server before that mod update** is the same switch as **Back up before mod changes** in the Mod Manager. It is on until it is turned off. If that backup fails during the scheduled restart, the mod update still runs. In the Mod Manager, a failed backup leaves the mods untouched.
+* **Warn about 5 minutes and 1 minute before the restart** is on until it is turned off. The warning goes to the log, into the game when RCon is connected, and to that server's Discord webhook. The warning uses the crontab time. When Minutes between servers is set, a later server then waits out its gap.
+
+## DayZ Mod
+
+**Arma 2: DayZ Mod** is the original DayZ mod, separate from DayZ Standalone. Install uses the SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. Arma II: DayZ Mod (224580) is free once those are owned. The install puts Arma 2 down first, then Operation Arrowhead, then the dedicated server, then 224580 in that same folder. `steam_appid.txt` is 224580, so the server is the one players see when they launch Arma II: DayZ Mod from Steam.
+
+Game UDP 2302, query UDP 2303, Steam UDP 2304, and BattlEye RCon on the game port, UDP 2302. The next server steps four ports ahead. Arma 2 sets the query port to the game port plus 1, and the server log prints that number as Steam Query Port. Chernarus is the stock mission. The launch line uses `-mod=@DayZ;@hive` plus any extra packs, and `-name=dayzmod`.
+
+The server config, BattlEye, and hive file sit in `dayzmod-config` next to the server files, outside the game folder. The admin password is written once to `configs\dayzmod-admin.txt`. BattlEye RCon uses that same password. Classic RCon dials the game port. Stop sends `#shutdown` through RCon, waits, then closes the process if it is still running.
+
+The first start downloads the official DayZ Mod 1.9.0 hive and Chernarus mission, then starts a database that listens on `127.0.0.1` port 3316. Characters, tents, and vehicles are stored there. The login is written to `configs\dayzmod-hive.txt`. `Local=0` leaves the database to the operator and uses the host in that file. The database files sit in `dayzmod-mariadb` next to `WindowsGSM.exe`. The database keeps running after the game stops, so a restart keeps the same characters. Every DayZ Mod server on that install shares the program and the `dayzhivemind` account, and gets its own database. The first start also installs the Visual C++ runtimes the hive needs, when they are missing.
+
+**Tools → DayZ Mod Tools** tabs are Settings, Hive, Mods, Files, Loot, Start check, RCon, and Latest log.
+
+* **Settings** edits the server config and shared ports.
+* **Hive** edits the hive login.
+* **Mods** is the DayZ Launcher list, with version, size, and whether the pack has a signature key. A checked pack is written to `configs\dayzmod-mods.txt` and downloaded on the next start, or immediately with Download checked. `@hive` and `@dayz` stay first. A pack with no key is saved and left off the mod line while signature checks are on. The switch to load those packs turns signature checks off for that server. The launcher list has no server mission, so Chernarus stays the mission until that map's mission is in `MPMissions`.
+* **Files** unpacks a packed mission and opens the mission text in the raw editor.
+* **Copy pack files** copies loot spawn scripts and loot tables into the mission under `dgo_loot` and retargets `init.sqf`, `server_monitor.sqf`, and the loot-pile scheduler so later loot edits stay in the mission. The packed `dayz_server` and `dayz_code` files stay in place.
+* **Loot** edits `config.sqf` loot and preset settings after those copies exist.
+* **RCon** lists players, kick, ban, tell, and shutdown. The same commands work from the server command box.
+
+DayZ Mod does not use Steam Workshop. Extra maps and mods come from the DayZ Launcher list.
+
+## DayZ Epoch
+
+**Arma 2: DayZ Epoch** is DayZ Epoch 1.0.7.1, separate from DayZ Mod. Install uses the same SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. The first start downloads the Epoch server pack and the Epoch client, about 4.3 GB. Those files are kept in `dayzepoch-1071` next to `WindowsGSM.exe` and shared by every Epoch server. Update detection uses the pack file ETag and size. The server config, BattlEye, and hive file sit in `epoch-config` next to the server files, outside the game folder.
+
+Game UDP 2302, query UDP 2303, Steam UDP 2304, and BattlEye RCon on the game port, UDP 2302. The next server steps four ports ahead. Arma 2 sets the query port to the game port plus 1, and the server log prints that number as Steam Query Port. Chernarus is the stock mission, `DayZ_Epoch_11.Chernarus`. The launch line loads the official Epoch client pack, extra packs, then `@DayZ_Epoch_Server`, with `-name=server`. `steam_appid.txt` is 33930.
+
+The admin password is written once to `configs\epoch-admin.txt`. BattlEye RCon uses that same password. The hive login is `configs\epoch-hive.txt`. `Local=1` uses the same database program as DayZ Mod, on `127.0.0.1` port 3316. Every Epoch server shares the `epoch` account and gets its own database. `Local=0` leaves the database to the operator. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1. The DGO client patcher is the matching client update for this pack.
+
+**Tools → DayZ Epoch Tools** tabs are Settings, Hive, Mods, Files, Traders, Loot, Start check, RCon, and Latest log.
+
+* **Mods** uses the same DayZ Launcher list as DayZ Mod. The official Epoch client stays loaded, and a checked pack is added after it. Panthera is the Epoch island on that list.
+* Missions are copied into that server's `MPMissions` folder, next to `arma2oaserver.exe`. A mission the server pack left in the download cache, or one folder too deep, is moved there. If it is still missing, it is downloaded from the EpochModTeam GitHub into that same folder. Checking one known map selects that map's mission. Checking more than one leaves Chernarus selected until the mission is changed in Settings.
+* **Files** unpacks a packed mission and opens the mission text.
+* **Copy pack files** copies trader prices, trader lists, and loot from `dayz_code.pbo` into `dgo_override` and points `description.ext` and `init.sqf` at those copies. The signed PBO and its key stay unchanged.
+* **Traders** edits buy and sell prices and trader category lists from those mission copies.
+* **Loot** edits loot chance and item rows from those mission copies.
+* **RCon** lists players, kick, ban, tell, and shutdown. The same commands work from the server command box.
+
+Epoch mission chat channels and radio stay as the pack ships them. Tell uses BattlEye say and may be accepted without appearing in the disabled channels.
+
+## Arma 3
+
+Arma 3 installs anonymously (Steam app 233780). A new `server.cfg` is the official dedicated-server example: 40 slots, Regular difficulty, the shipping co-op mission `MP_COOP_m01.Altis`, BattlEye on, and signature checks at 2. `basic.cfg` is the official network example. Later starts update the name, the slot count, and that one mission. A rotation with more than one mission is left alone.
+
+The game port is UDP 2302. Arma uses the next four UDP ports as well (query, Steam, a reserved port, and BattlEye), and RCon is the port after those, 2307, on this machine only. The next server steps six ports ahead. The admin password is written once to `configs\arma3-admin.txt`.
+
+**Tools → Arma 3 Tools** tabs are Settings, Start check, Bans, Latest log, and RCon. Settings edits `server.cfg` the same way DayZ Tools edits `serverDZ.cfg`. An empty box leaves the line out, so the game keeps its own default. Reset to stock rewrites the official example and keeps the name, ports, slots, admin password, and mission. The start check looks for the executable, the config, the mission file, signature checks, BattlEye, and port overlaps. Bans edit `profile\ban.txt`. RCon can list players, kick, ban, and shut the server down. The same commands work from the server command box.
+
+Workshop mods use the Arma 3 workshop, app 107410. Client and server mods load with `-mod` and `-serverMod`, and keys are copied the same way DayZ mods are. The SteamCMD account has to own Arma 3 to download them.
+
+## Nuclear Option
+
+Install **Nuclear Option Dedicated Server** from the game list. SteamCMD downloads the official dedicated server, app 3930080. It does not need the account that owns the game. A new server gets the stock dedicated-server settings from `DedicatedServerConfig.json`. The name, player slots, and ports come from the install form, so a second server does not fall back to 7777 and 7778. Later starts update those three things and leave the rest of the file alone. A new server starts with Embed Console on.
+
+The first server uses game UDP 7777, query UDP 7778, and remote commands on TCP 7779. The next server steps by three. Remote commands listen on `127.0.0.1`. There is no remote shutdown command. Stop ends the process. A restart warning is said in game when the server is up.
+
+**Tools → Nuclear Option Tools** tabs are Settings, Missions, Bans, Immune, Staff, Commands, Start check, and Latest log.
+
+* **Settings** covers the documented dedicated-server options: name, password, slots, ports, mission folder, modded and hidden flags, the error kick, idle bypass, the empty-server timer, the pause between missions, the mission order, Tacview recording, staff and immune list paths, and every vote-kick number. A changed value is shown in the accent color. **Reset to stock** puts the gameplay settings back and keeps the name, ports, slots, mission list, ban file, immune list, and staff file.
+* **Missions** is the rotation. Groups are BuiltIn, Default, Tutorial, User, and Workshop. Built-in missions include Escalation, Terminal Control, and Cold Front. A Workshop row uses the published file id, and only when that item is a mission. A User mission lives in that server's missions folder, and the folder name has to match the mission, with `name/name.json` inside it. Stock mission length is 7200 seconds.
+* **Bans** is one Steam ID per line in `ban_list.txt`. A reason can follow after `//`. Reload bans on a running server clears the loaded list and reads the file again, so a removed id is dropped.
+* **Immune** is `error_kick_immune_list.txt`. Those Steam IDs are never kicked for a client error.
+* **Staff** is `staff_list.json`. A row sets Player, Moderator, Admin, or a number from 0 to 254, and an optional chat tag.
+* **Commands** talks to a running server: players, the current mission, mission time, the server id, chat, kick, ban, unban, unkick, reload config, reload bans, staff and immune reload, set or clear the next mission, set the time left, and Tacview start, stop, and status. The player list has the in-game number, Steam ID, faction, and staff tag. The dedicated server does not send display names. The same commands work from the server command box and from Discord.
+* **Start check** looks for the executable, a readable config, an empty name, port overrides, a query port on the game port plus 1, overlapping ports, missing user missions, a workshop id that is not digits, player slots above 16, and BepInEx plugins with Modded server left off. The same check runs when the server starts.
+
+**Mod Manager** for this game has two sources.
+
+* **Steam Workshop** uses the Nuclear Option client workshop, app 2168680. Most of those items are plane skins or missions. Install a mission, then **Add checked to rotation**. A skin stays a player download.
+* **NOMM** is the Nuclear Option Mod Manager list. Gameplay mods that are not on Steam live here, including Revert To Stone Age. The VR mod is client-only. **Include client-only** shows it. Players install that one in their own game. A server, both, or unlabeled mod installs into this server with BepInEx 5, dependencies first, and a file check when the list provides one. That install turns Modded server on. Restart the server so the mods load.
+
+## Mod Manager
+
+Select a server, then open **Tools → Mod Manager**. The same window searches, installs, orders, and updates mods. Workshop games open the Steam Workshop manager. Catalog games open that game's catalog. DayZ Mod and DayZ Epoch use the DayZ Launcher list on their own Tools windows.
+
+### Steam Workshop
+
+Steam Workshop items are published against the game's client app id. The dedicated-server app id is a different number. Enabled items are lined up for that game on the next start. An empty manager list does not wipe a hand-edited game config.
+
+| Game | Workshop app | How enabled items load |
+| --- | --- | --- |
+| DayZ | 221100 | `-mod` and `-serverMod`. Each `.bikey` is copied into `keys`. |
+| Arma 3 | 107410 | `-mod` and `-serverMod`. Each `.bikey` is copied into `keys`. |
+| ARK: Survival Evolved | 346110 | Unpacked into `ShooterGame\Content\Mods` and written to ActiveMods. The left-most id has the highest priority. |
+| Rust | 252490 | Workshop items are skins. The dedicated server does not load them as mods. |
+| Unturned | 304930 | Ids written to `WorkshopDownloadConfig.json`. The server downloads them on the next start. |
+| Conan Exiles | 440900 | `.pak` files copied into `ConanSandbox\Mods` and listed in `modlist.txt`. |
+| Space Engineers | 244850 | Ids written into the world's `Sandbox_config.sbc`. |
+| Squad | 393380 | Copied into `SquadGame\Plugins\Mods`. Modded layers still need the layer rotation. |
+| Squad 44 | 736220 | Copied into `PostScriptum\Plugins\Mods`. Modded layers still need `MapRotation.cfg`. |
+| Garry's Mod | 4000 | Ids written to `srcds_workshop_ids.txt`, addon files copied into `addons`. |
+| Left 4 Dead 2 | 550 | `.vpk` files copied into `addons\workshop`. |
+| Team Fortress 2, Insurgency, NMRiH, ZPS | 440, 222880, 224260, 17500 | Addon files copied into `addons`, maps into `maps`. |
+| Counter-Strike: Global Offensive | 730 | Map files copied into `csgo\maps`. Put the map name in the Map box. |
+| Counter-Strike 2 | 730 | The first enabled workshop map is hosted with `+host_workshop_map`. |
+| Nuclear Option | 2168680 | Missions can be added to the rotation. Skins stay client-side. |
+| Project Zomboid | 108600 | Ids written to `WorkshopItems`, mod ids from `mod.info` written to `Mods`. |
+| Bellwright | 1812450 | Copied into `bellwright-data\Mods`. |
+| Killing Floor 2, Rising Storm 2 | 232090, 418460 | Ids written to `ServerSubscribedWorkshopItems`. A workshop map still has to be named in the Map box. |
+| Barotrauma | 602960 | Copied into LocalMods and listed in the server config. |
+| Stormworks | 573090 | Copied into the server and listed in `server_config.xml`. |
+| Avorion | 445220 | Ids written to `modconfig.lua`. |
+| Empyrion | 383120 | A workshop scenario is copied into `Content\Scenarios`. An existing save keeps the scenario it started with. |
+| Palworld | 1623730 | Copied into `Mods\Workshop` and listed in `PalModSettings.ini`. Only mods marked for servers load. |
+
+Manager actions:
+
+* Search by name, a workshop link, or a workshop id. **Install checked** installs the ticked mods. Double-click installs one.
+* Click a mod for a larger picture, the description, the size, and when it was updated.
+* **My mods** lists workshop items published by the SteamCMD account, including unlisted ones. The first time, Steam may ask for a Guard code or an approval in the Steam app.
+* **Preview collection** shows a collection in load order before anything downloads.
+* On **Installed**, the number on the left is the load order. Drag a row, or use **Move up** and **Move down**. Double-click turns a mod on or off. On DayZ, **Client + Server** mods use `-mod` and **Server Only** mods use `-serverMod`.
+* **Save** stores the current list as a profile, outside the server folder, so it survives a wipe. **Apply** puts that list back. Missing mods can be downloaded again with **Update checked**.
+* **Load from .cfg** reads the `-mod` and `-serverMod` list out of that server's `WindowsGSM.cfg`, including a quoted list.
+* **Update checked**, **Update all**, and **Uninstall checked** change the ticked or outdated items.
+* **Back up before mod changes** is on until it is turned off. While it is on and the server is stopped, an update, an uninstall, or a collection install makes a zip first. If that backup fails, nothing is changed. If the server is running, the manager asks before touching files, and a restart is still required before the change is live.
+* Each DayZ or Arma 3 `.bikey` is copied into the server `keys` folder on install and again every start. **Add key** keeps a `.bikey` supplied by hand when the mod did not include one.
+* **Show log** stays hidden until an install needs it.
+
+### Catalogs outside Steam Workshop
+
+| Game | Catalog | Install path | Search |
+| --- | --- | --- | --- |
+| Vintage Story | Vintage Story Mod DB | Zip files stay zipped in `data\Mods`. Client-only mods stay hidden unless requested. | Public, no key |
+| Valheim | Thunderstore | First install adds the Valheim BepInEx pack, then plugins go in `BepInEx\plugins`. | Public listing |
+| Risk of Rain 2 | Thunderstore | First install adds the Risk of Rain 2 BepInEx pack, then plugins go in `BepInEx\plugins`. | Public listing |
+| Arma Reforger | Community index of the Bohemia Workshop | Enabled ids written to `Configs\server.json`. The server downloads them on the next start. | Public index, or paste an id |
+| Mordhau | mod.io | `Mods=` lines in `Game.ini`. | Own mod.io API key, or add by resource id |
+| Eco | mod.io | `SubscribedMods` in `Configs\ModKit.eco`. An Eco mod.io token is written there too. | Own mod.io API key, or add by resource id |
+| Abiotic Factor | mod.io | Ids merged into the start line as `-Mods=`. A personal mod.io token is added as `-ModioToken=`. | Own mod.io API key, or add by resource id |
+| ARK: Survival Ascended | CurseForge | Project ids merged into the start line as `-mods=`. | Own CurseForge API key, or add by project id |
+| 7 Days to Die | Nexus Mods | A zip unpacks into `Mods`. Stock folders such as `0_TFP_Harmony` stay. | Own Nexus API key. Premium can download automatically. A free account can search, download the zip, and use **Install zip**. |
+
+API keys are pasted on the **API keys** tab. WindowsGSM does not ship a shared key. Keys stay on this computer under `configs\mod-catalog\` and are left out of bug reports. **Clear keys** removes the saved keys and also removes an Eco mod.io token from `ModKit.eco`.
+
+Disabled catalog files for drop-in games are parked so they are not loaded. A damaged Eco or Reforger config is left unchanged and the manager reports the error.
 
 ## Discord
 
-The Discord page in WindowsGSM is where the bot is turned on. You set the prefix (the characters in front of a command, often `!`), the bot token, and which Discord users are admins. An admin entry can be allowed on every server, or only on certain server numbers. The server number is the id WindowsGSM shows for that server.
+The Discord page holds the bot prefix, the token, the dashboard channel, and the admin list. An admin can be allowed on every server, or only on certain server numbers. The server number is the id WindowsGSM shows for that server.
 
 In the [Discord developer portal](https://discord.com/developers/applications), open the bot and turn on **Message Content Intent**. The bot cannot read typed messages without it, and it will not stay connected.
 
-### The button panel
+### Button panel
 
-This is the normal way to run servers from Discord. You do not have to memorize commands.
+* Paste a channel id into **Dashboard Channel ID** and save it. Start the bot. It posts a panel in that channel and refreshes the server list. Keep that channel private to admins.
+* Or type the prefix plus `wgsm`, for example `!wgsm`. A panel appears for the person who asked, showing only the servers they are allowed to control.
 
-* Paste a channel id into **Dashboard Channel ID** on the Discord page and save it. Start the bot. It posts a panel in that channel and refreshes the server list. Keep that channel private to admins.
-* Or type the prefix plus `wgsm` in any channel the bot can see, for example `!wgsm`. A panel appears for the person who asked, showing only the servers they are allowed to control.
-
-Pick a server from the menu. The buttons cover start, stop, restart, backup, a Steam update, status, players, mods, a mod update check, mod profiles, the start check, the last crash, DayZ's `ban.txt`, and RCon. Kick, ban, and "say this in game" open a small form so you can type the reason or the message. Stop, restart, shutdown, and updates ask you to confirm first. **Machine** shows CPU, memory, and disk. RCon adds lock, unlock, shutdown, say, a command box, max ping, and the BattlEye ban list. **Commands** points at the typed list below.
+The panel covers start, stop, restart, backup, a Steam update, status, players, mods, a mod update check, mod profiles, the start check, the last crash, DayZ's `ban.txt`, and RCon. Kick, ban, and tell open a form. Stop, restart, shutdown, and updates ask for confirmation. **Machine** shows CPU, memory, and disk. RCon adds lock, unlock, shutdown, say, a command box, max ping, and the BattlEye ban list. **Commands** prints the typed list.
 
 ### Typed commands
 
-These do the same jobs as the buttons. `<prefix>` is whatever you saved, and `<server id>` is the server's number. Send `<prefix>wgsm commands` to have the bot print this list in Discord.
+`<prefix>` is the saved prefix, and `<server id>` is the server number. `<prefix>wgsm commands` prints this list in Discord.
 
 **The server**
 
@@ -382,7 +509,7 @@ These do the same jobs as the buttons. `<prefix>` is whatever you saved, and `<s
 | `<prefix>wgsm ban <server id> <steam64> <reason>` | Adds a Steam64 id to `ban.txt`. This does not kick someone who is already in game |
 | `<prefix>wgsm unban <server id> <steam64>` | Removes that id from `ban.txt` |
 
-**Live DayZ admin (RCon)**
+**Live admin (RCon)**
 
 Run `players` first. The player number is only good until that person reconnects.
 
@@ -400,70 +527,44 @@ Run `players` first. The player number is only good until that person reconnects
 | `<prefix>wgsm sayto <server id> -1 <message>` | Says it to everyone in game |
 | `<prefix>wgsm sayto <server id> <player#> <message>` | Says it to that player |
 
-`ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live ban list. They are not the same list.
+`ban` edits `ban.txt`. `beban` and `addban` edit BattlEye's live ban list. They are different lists.
 
-## Other games
+## Local AI tools
 
-Everything below is work in this edition that is not the DayZ standalone server. The longer desks come first. The short list of the other dedicated servers is at the end.
+WindowsGSM can expose an MCP listener so Cursor or another MCP client can manage servers. Both switches stay off until they are turned on.
 
-### Nuclear Option
+**Allow local AI tools** listens on `127.0.0.1` only, port 18765, and writes a token to `configs\local-ai.token`. Software Updates and the patcher put `WindowsGSM.Mcp.exe` in the same folder as `WindowsGSM.exe`. In Cursor, add an MCP server whose command is that exe. Set `WGSM_PATH` to the WindowsGSM folder if the exe is launched from somewhere else.
 
-Install **Nuclear Option Dedicated Server** from the game list. SteamCMD downloads the official dedicated server. It does not need the account that owns the game. A new server gets the stock dedicated-server settings. The name, player slots, and ports come from the install form, with the port overrides turned on, so a second server does not fall back to 7777 and 7778. Later starts update those three things and leave the rest of the file alone.
+**Allow remote AI tools** binds only to the private or tunnel address typed in Settings, for example `10.10.10.2`. A public address is refused. Copy `configs\local-ai.token` from that machine to the Cursor PC. Launch `WindowsGSM.Mcp.exe` with `--url http://10.10.10.2:18765/` and `--token-file` pointing at the copied token, or set `WGSM_AI_URL` and `WGSM_AI_TOKEN`. The firewall on the server machine has to allow that port on the tunnel.
 
-**Nuclear Option Tools** is on the Tools menu. Select the server first.
+File tools: `list_servers`, `server_status`, `run_start_check`, `read_log`, `list_mission_files`, `read_mission_file`, `write_mission_file`. A mission path such as `db\types.xml` is under the current mission. `serverfiles\serverDZ.cfg` and `configs\WindowsGSM.cfg` are the other allowed files. Expansion Market files use `ExpansionMod\Market\...`. File tools stay inside that server's `serverfiles`, `configs`, and profiles.
 
-* **Settings** is every documented dedicated-server option: name, password, slots, ports, mission folder, modded and hidden flags, the error kick, the empty-server timer, the pause between missions, the mission order, and every vote-kick number. A value you have changed is shown in the accent color. **Reset to stock** puts the gameplay settings back and keeps the name, ports, slots, mission list, and ban file. Search finds a setting by name.
-* **Missions** is the rotation. Groups are BuiltIn, Default, Tutorial, User, and Workshop. Built-in missions include Escalation and Terminal Control. A Workshop row uses the published file id, and only when that item is a mission. A plane skin will not load. A User mission lives in that server's missions folder, and the folder name has to match the mission, with `name/name.json` inside it. Stock mission length is 7200 seconds.
-* **Bans** is one Steam ID per line in `ban_list.txt`.
-* **Commands** talks to a running server on TCP, at the game port plus 2. Players, the current mission, chat, kick, ban, unban, reload config, reload bans, and set or clear the next mission. The player list has Steam IDs and factions. The dedicated server does not send display names. There is no remote shutdown command. Stop still ends the process.
-* **Start check** looks for the executable, a readable config, port overrides, a query port on the game port plus 1, overlapping ports, missing user missions, a workshop id that is not digits, player slots above 16, and BepInEx plugins with Modded server left off.
+Desk tools: `list_desks`, `read_settings`, `read_schedule`, `write_schedule`, `read_console`, `list_players`, `list_bans`, `add_ban`, `remove_ban`, `read_hive`, `write_hive`, `list_mods`, `set_mod_enabled`, `apply_mods`, `update_mods`, `start_server`, `stop_server`, `restart_server`, `backup_server`, `send_rcon`, `kick_player`, `ban_player`, `say_server`.
 
-The first server uses game UDP 7777 and query UDP 7778. The next server steps by three, so its ports do not land on the first server's remote-command port. Open both UDP ports. The log shows in the console when Embed Console is on. Start allows that server's program through the firewall.
+Writes use the same backup and XML or JSON check as the Files tab. Replies hide passwords, RCon secrets, Steam tokens, GSLT values, hive passwords, and catalog keys. There is no shell and no Discord token. Start, stop, restart, backup, RCon, kick, ban, say, hive writes, schedule writes, and mod changes need `confirm=yes`.
 
-**Mod Manager** for this game has two sources.
+## Other dedicated servers
 
-* **Steam Workshop** uses the Nuclear Option client workshop. Most of those items are plane skins or missions. Install a mission, then **Add checked to rotation**. Do that only for a mission. A skin stays a player download and is not added on its own.
-* **NOMM** is the Nuclear Option Mod Manager list. Gameplay mods that are not on Steam live here, including Revert To Stone Age. The VR mod is client-only. Turn on **Include client-only** to see it. Players install that one in their own game. A server, both, or unlabeled mod installs into this server with BepInEx 5, dependencies first, and a file check when the list provides one. That install turns Modded server on. Restart the server so the mods load.
+These install from the game list. A new server starts from that game's stock rules. The name, player slots, and ports come from the install form. Later starts update those and leave the gameplay file alone. Workshop or catalog load, where the game has one, is listed under Mod Manager.
 
-### Arma 3
-
-Arma 3 installs anonymously (Steam app 233780). A new `server.cfg` is the official dedicated-server example: 40 slots, Regular difficulty, the shipping co-op mission `MP_COOP_m01.Altis`, BattlEye on, and signature checks at 2. `basic.cfg` is the official network example. Later starts update the name, the slot count, and that one mission. A rotation with more than one mission is left alone.
-
-The game port is UDP 2302. Arma uses the next four UDP ports as well (query, Steam, a reserved port, and BattlEye), and RCon is the port after those, 2307, on this machine only. The next server steps six ports ahead. The admin password is written once to `configs\arma3-admin.txt`.
-
-Tools, Arma 3 Tools edits `server.cfg` the same way DayZ Tools edits `serverDZ.cfg`. An empty box leaves the line out, so the game keeps its own default. Reset to stock rewrites the official example and keeps the name, ports, slots, admin password, and mission. The start check looks for the executable, the config, the mission file, signature checks, BattlEye, and port overlaps. Bans edit `profile\ban.txt`. RCon can list players, kick, ban, and shut the server down. The same commands work from the server command box.
-
-Workshop mods use the Arma 3 workshop. Client and server mods load with `-mod` and `-serverMod`, and keys are copied the same way DayZ mods are. The SteamCMD account has to own Arma 3 to download them.
-
-### Arma 2: DayZ Mod
-
-This is the original DayZ mod, separate from the DayZ standalone server above. Install uses the SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. Arma II: DayZ Mod (224580) is free once those are owned. The install puts Arma 2 down first, then Operation Arrowhead, then the dedicated server, then 224580 in that same folder. `steam_appid.txt` is 224580, so the server is the one players see when they launch Arma II: DayZ Mod from Steam.
-
-Game UDP 2302, query UDP 2303, Steam UDP 2304, and BattlEye RCon UDP 2302. The next server steps four ports ahead. Arma 2 sets the query port to the game port plus 1, and the server log prints that number as Steam Query Port. BattlEye RCon uses the game port. Chernarus is the stock mission. Tools, DayZ Mod Tools edits the server config, the hive login, and the launcher mod list. RCon can list players, kick, ban, and shut the server down. The same commands work from the server command box. The server config, BattlEye, and hive file sit in `dayzmod-config` next to the server files, outside the game folder. The admin password is written once to `configs\dayzmod-admin.txt`. BattlEye RCon uses that same password.
-
-The first start downloads the official DayZ Mod 1.9.0 hive and Chernarus mission, then starts a database that only listens on this PC at 127.0.0.1 port 3316. Characters, tents, and vehicles are stored there. The login is written to `configs\dayzmod-hive.txt`. Set `Local=0` in that file to leave the database to you and use the host in the file. The database files sit in `dayzmod-mariadb` next to WindowsGSM.exe. It keeps running after the game stops, so a restart keeps the same characters. Every DayZ Mod server on that install shares the program and the `dayzhivemind` account, and gets its own database. The account password is kept with the database program, so a second server uses the same login instead of replacing it. The first start also installs the Visual C++ runtimes the hive needs, when they are missing. Players launch Arma II: DayZ Mod from Steam.
-
-Extra maps and mods come from the DayZ Launcher list. DayZ Mod Tools, Mods shows that list with the version, size, and whether the pack has a signature key. A checked pack is written to `configs\dayzmod-mods.txt` and downloaded on the next start, or immediately with Download checked. `@hive` and `@dayz` stay first. A pack with no key is saved and left off the mod line while signature checks are on. The switch to load those packs turns signature checks off for that server. The launcher list has no server mission, so Chernarus stays the mission until that map's mission is in `MPMissions`.
-
-### Arma 2: DayZ Epoch
-
-This is DayZ Epoch 1.0.7.1, separate from the DayZ Mod server above. Install uses the same SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. The first start downloads the official Epoch server pack and the Epoch client, about 4.3 GB. Those files are kept in `dayzepoch-1071` next to WindowsGSM.exe and shared by every Epoch server. The server config, BattlEye, and hive file sit in `epoch-config` next to the server files, outside the game folder.
-
-Game UDP 2302, query UDP 2303, Steam UDP 2304, and BattlEye RCon UDP 2302. The next server steps four ports ahead. Arma 2 sets the query port to the game port plus 1, and the server log prints that number as Steam Query Port. BattlEye RCon uses the game port. Chernarus is the stock mission, `DayZ_Epoch_11.Chernarus`. Tools, DayZ Epoch Tools edits the server config, the hive login, and the same DayZ Launcher mod list. The official Epoch client stays loaded, and a checked pack is added after it. Panthera is the Epoch island on that list. Missions are copied into that server's `MPMissions` folder, next to `arma2oaserver.exe`. A mission the server pack left in the download cache, or one folder too deep, is moved there. If it is still missing, it is downloaded from the EpochModTeam GitHub into that same folder. Checking one known map selects that map's mission. Checking more than one leaves Chernarus selected until the mission is changed in Settings. RCon can list players, kick, ban, and shut the server down. The same commands work from the server command box. The admin password is written once to `configs\epoch-admin.txt`. BattlEye RCon uses that same password. The hive login is `configs\epoch-hive.txt`. `Local=1` uses the same database program as DayZ Mod, on 127.0.0.1 port 3316. Every Epoch server shares the `epoch` account and gets its own database. `Local=0` leaves the database to you. Players join from DayZ Launcher with DayZ Epoch 1.0.7.1.
-
-### More dedicated servers
-
-These install from the game list with anonymous SteamCMD. A new server starts from that game's stock rules. The name, player slots, and ports come from the install form. Later starts update those and leave the gameplay file alone.
-
-* **Project Zomboid.** Steam UDP 16261 and one player UDP port per slot, starting at 16262. The next server steps 100 ports ahead. The world is saved outside the Steam files. Sandbox rules stay at the game defaults in `Zomboid\Server\servertest.ini`. The heap is 4 GB. Stop sends `quit` so the world can save. Workshop items installed in the mod manager are written into `WorkshopItems` and `Mods` on start.
-* **Counter-Strike 2.** UDP 27015, map `de_dust2`, 10 players, casual mode. The next server steps by two. A public listing needs a Game Server Login Token for app 730 in the GSLT box. Without one, the server can still be joined by IP.
-* **Arma Reforger.** Game UDP 2001, query UDP 17777, RCon on 127.0.0.1 port 19999. Conflict Everon is the stock scenario. The Map box is the scenario id. The admin password is written once to `configs\arma-admin.txt`. Mods are added in `Configs\server.json`.
+* **Project Zomboid.** Steam UDP 16261 and one player UDP port per slot, starting at 16262. The next server steps 100 ports ahead. The world is saved outside the Steam files. Sandbox rules stay at the game defaults in `Zomboid\Server\servertest.ini`. The heap is 4 GB. Stop sends `quit` so the world can save. Workshop items are written into `WorkshopItems` and `Mods` on start.
+* **Counter-Strike 2.** UDP 27015, map `de_dust2`, 10 players, casual mode. The next server steps by two. A public listing needs a Game Server Login Token for app 730 in the GSLT box. Without one, the server can still be joined by IP. **LAN only** writes `sv_lan 1`.
+* **Arma Reforger.** Game UDP 2001, query UDP 17777, RCon on `127.0.0.1` port 19999. Conflict Everon is the stock scenario. The Map box is the scenario id. The admin password is written once to `configs\arma-admin.txt`. Mods are added in `Configs\server.json`.
 * **Enshrouded.** Game UDP 15636 and query UDP 15637. Both are written into `enshrouded_server.json`. The next server steps by two. The world preset is Default. Group passwords are written once to `configs\enshrouded-passwords.txt`. Player slots cap at 16.
 * **Abiotic Factor.** Game UDP 7777 and query UDP 27015. Stock is 6 players. The admin password is written once to `configs\abiotic-admin.txt`. A join password is optional in Additional as `-ServerPassword=yourpassword`. The sandbox file the game creates on first start is left alone.
-* **Bellwright.** Steam relay is on, so players can find the server without a forwarded port. Direct ports are game UDP 7850, query UDP 27165, and ping UDP 27265. The map box is used. `Karvenia` stays the stock map `Karvenia_08`. Put a join password on its own line in `configs\bellwright-password.txt`. The world stays in `bellwright-data`. Workshop mods are copied into `bellwright-data\Mods`.
+* **Bellwright.** Steam relay is on, so players can find a public server without a forwarded port. Direct ports are game UDP 7850, query UDP 27165, and ping UDP 27265. `Karvenia` stays the stock map `Karvenia_08`. Put a join password on its own line in `configs\bellwright-password.txt`. The world stays in `bellwright-data`. Workshop mods are copied into `bellwright-data\Mods`.
 * **Sons of the Forest.** Game UDP 8766, query UDP 27016, and blob sync UDP 9700. Stock is Normal mode and 8 players. The save stays in `sotf-data`. Stop sends Ctrl+C so the world can save.
 * **Palworld.** Game UDP 8211. The next port is reserved. A new world is a copy of the stock settings file shipped with the server. The admin password is written once to `configs\palworld-admin.txt`. The player count in the list stays blank because Palworld does not answer a Steam query.
 * **Valheim.** UDP 2456, 2457, and 2458. The next server steps three ports ahead. The world stays in `valheim-data`. A password is written once to `configs\valheim-password.txt` because a public Valheim server requires one. The Map box is the world name. Stop sends Ctrl+C so the world saves.
 * **ARK: Survival Ascended.** Game UDP 7777 and 7778, query UDP 27015. The Island is the stock map and the slot count starts at 70. Difficulty stays at the values the server writes on first start. CurseForge mods go in Additional as `-mods=id,id`.
 * **Killing Floor 2.** Game UDP 7777 and the next port, query UDP 27015. Biotics Lab is the stock map and the difficulty stays Normal. The first start writes the stock ini files. Web admin stays off. Steam also uses UDP 20560.
 * **Rising Storm 2: Vietnam.** Game UDP 7777 and the next port, query UDP 27015. Supremacy Song Be is the stock map. Territory maps use a `VNTE-` name in the Map box. The admin password is written to `configs\rs2-admin.txt` once `ROGame.ini` exists. Web admin stays off.
+* **Vintage Story, Mordhau, Eco, 7 Days to Die, and the other built-in titles** keep their stock dedicated-server layout. Catalog or Workshop support, where it exists, is listed in Mod Manager.
+
+## Help and issue reports
+
+**Help → Report an issue** builds a bug report from the selected server. Passwords, RCon secrets, Steam tokens, GSLT values, and catalog keys are redacted before the report is written.
+
+**Help → Software Updates** is the update path after the patcher has been used once.
+
+**Help → Online Documentation** still points at the original WindowsGSM documentation for the stock program. The DGO sections above are the reference for this edition.

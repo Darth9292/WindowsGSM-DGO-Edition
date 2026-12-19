@@ -13,7 +13,7 @@ namespace WindowsGSM.Functions
     internal static class BugReport
     {
         private const int MaxLogChars = 1500000;
-        private static readonly Regex Secret = new Regex(@"(?i)(RConPassword\s+)\S+|(\bpasswordAdmin\s*=\s*"")[^""]*|(\b(?:password|passwd)\s*[=:]\s*)\S+", RegexOptions.Compiled);
+        private static readonly Regex Secret = new Regex(@"(?i)(RConPassword\s+)\S+|(\bpasswordAdmin\s*=\s*"")[^""]*|(""(?:Password|ModIoAccessToken|ModioToken|AdminPassword|ServerPassword)""\s*:\s*"")[^""]*|(\b(?:password|passwd|api[_-]?key|apikey|ModioToken|ModIoAccessToken|AdminPassword|ServerPassword)\s*[=:]\s*)\S+|(-(?:AdminPassword|ModioToken|ServerPassword)=)\S+", RegexOptions.Compiled);
 
         internal sealed class Text
         {
@@ -108,6 +108,11 @@ namespace WindowsGSM.Functions
                     AddFile(zip, "logs/" + Path.GetFileName(LogFile(DateTime.Now.AddDays(-1))), LogFile(DateTime.Now.AddDays(-1)));
 
                     foreach (LogFileEntry report in ServerReports())
+                    {
+                        AddText(zip, report.Name, report.Text);
+                    }
+
+                    foreach (LogFileEntry report in NuclearOptionReports())
                     {
                         AddText(zip, report.Name, report.Text);
                     }
@@ -208,6 +213,59 @@ namespace WindowsGSM.Functions
             {
                 found.Add(ranked[i].Value);
                 found.AddRange(ConsoleLogs(ranked[i].Value.Folder));
+            }
+
+            return found;
+        }
+
+        private static List<LogFileEntry> NuclearOptionReports()
+        {
+            var found = new List<LogFileEntry>();
+            string servers = Path.Combine(MainWindow.WGSM_PATH, ServerPath.FolderName.Servers);
+            if (!Directory.Exists(servers))
+            {
+                return found;
+            }
+
+            foreach (string dir in Directory.GetDirectories(servers))
+            {
+                string files = Path.Combine(dir, "serverfiles");
+                string config = Path.Combine(files, "DedicatedServerConfig.json");
+                if (!File.Exists(config))
+                {
+                    continue;
+                }
+
+                string id = SafeName(Path.GetFileName(dir));
+                string configText = Redact(ReadTail(config, MaxLogChars));
+                if (!string.IsNullOrWhiteSpace(configText))
+                {
+                    found.Add(new LogFileEntry
+                    {
+                        Name = "servers/" + id + "/serverfiles/DedicatedServerConfig.json",
+                        Text = configText,
+                        Folder = files
+                    });
+                }
+
+                string log = Functions.NuclearOption.NuclearOptionConfig.NewestLogPath(Path.GetFileName(dir));
+                if (log == null)
+                {
+                    continue;
+                }
+
+                string logText = Redact(ReadTail(log, MaxLogChars));
+                if (string.IsNullOrWhiteSpace(logText))
+                {
+                    continue;
+                }
+
+                found.Add(new LogFileEntry
+                {
+                    Name = "servers/" + id + "/serverfiles/logs/" + Path.GetFileName(log),
+                    Text = logText,
+                    Folder = Path.GetDirectoryName(log)
+                });
             }
 
             return found;
@@ -434,7 +492,17 @@ namespace WindowsGSM.Functions
                     return match.Groups[2].Value + "[redacted]";
                 }
 
-                return match.Groups[3].Value + "[redacted]";
+                if (match.Groups[3].Success)
+                {
+                    return match.Groups[3].Value + "[redacted]";
+                }
+
+                if (match.Groups[4].Success)
+                {
+                    return match.Groups[4].Value + "[redacted]";
+                }
+
+                return match.Groups[5].Value + "[redacted]";
             });
         }
     }

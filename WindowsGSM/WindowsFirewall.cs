@@ -207,6 +207,96 @@ namespace WindowsGSM
             return name;
         }
 
+        public static void SetLanRules(string serverId, List<int> ports)
+        {
+            RemoveLanRules(serverId);
+            if (string.IsNullOrWhiteSpace(serverId) || ports == null || ports.Count == 0)
+            {
+                return;
+            }
+
+            var text = new List<string>();
+            foreach (int port in ports)
+            {
+                if (port > 0 && port <= 65535)
+                {
+                    text.Add(port.ToString());
+                }
+            }
+
+            if (text.Count == 0)
+            {
+                return;
+            }
+
+            string portsText = string.Join(",", text.ToArray());
+            AddLanRule(serverId, " UDP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_UDP, portsText);
+            AddLanRule(serverId, " TCP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_TCP, portsText);
+        }
+
+        public static void RemoveLanRules(string serverId)
+        {
+            if (string.IsNullOrWhiteSpace(serverId))
+            {
+                return;
+            }
+
+            string name = LanRuleName(serverId);
+            try
+            {
+                INetFwPolicy2 policy = Policy();
+                var names = new List<string>();
+                foreach (INetFwRule rule in policy.Rules)
+                {
+                    if (!string.IsNullOrWhiteSpace(rule.Name) && rule.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        names.Add(rule.Name);
+                    }
+                }
+
+                foreach (string found in names)
+                {
+                    try
+                    {
+                        policy.Rules.Remove(found);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void AddLanRule(string serverId, string suffix, int protocol, string portsText)
+        {
+            try
+            {
+                INetFwRule created = (INetFwRule)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule"));
+                created.Name = LanRuleName(serverId) + suffix;
+                created.Description = "Keeps this WindowsGSM test server on the local network.";
+                created.Action = NET_FW_ACTION_.NET_FW_ACTION_BLOCK;
+                created.Direction = NET_FW_RULE_DIRECTION_.NET_FW_RULE_DIR_IN;
+                created.Enabled = true;
+                created.Profiles = AllProfiles;
+                created.Protocol = protocol;
+                created.LocalPorts = portsText;
+                created.RemoteAddresses = "Internet";
+                created.InterfaceTypes = "All";
+                Policy().Rules.Add(created);
+            }
+            catch
+            {
+            }
+        }
+
+        private static string LanRuleName(string serverId)
+        {
+            return "WindowsGSM DGO LAN " + serverId.Trim();
+        }
+
         private static INetFwPolicy2 Policy()
         {
             return (INetFwPolicy2)Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));

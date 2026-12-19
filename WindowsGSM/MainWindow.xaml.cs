@@ -26,6 +26,7 @@ using ControlzEx.Theming;
 using WindowsGSM.Functions;
 using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.DayZClassic;
+using WindowsGSM.Functions.NuclearOption;
 using Label = System.Windows.Controls.Label;
 using Orientation = System.Windows.Controls.Orientation;
 using System.Windows.Documents;
@@ -94,6 +95,7 @@ namespace WindowsGSM
 
             public bool EmbedConsole;
             public bool AutoScroll;
+            public bool LanOnly;
         }
 
         private enum WindowShowStyle : uint
@@ -143,6 +145,7 @@ namespace WindowsGSM
         private bool _discordDashboardReady;
         private bool _staggerReady;
         private bool _portsReady;
+        private bool _localAiReady;
 
         public MainWindow(bool showCrashHint)
         {
@@ -204,6 +207,15 @@ namespace WindowsGSM
             textBox_OpenedPorts.Text = Functions.OpenedPorts.Load();
             ShowOpenedPortCount(false);
             _portsReady = true;
+            MahAppSwitch_LocalAi.Toggled -= LocalAi_IsCheckedChanged;
+            MahAppSwitch_LocalAi.IsOn = Functions.LocalAi.LocalAiSettings.LocalEnabled();
+            MahAppSwitch_LocalAi.Toggled += LocalAi_IsCheckedChanged;
+            MahAppSwitch_RemoteAi.Toggled -= RemoteAi_IsCheckedChanged;
+            MahAppSwitch_RemoteAi.IsOn = Functions.LocalAi.LocalAiSettings.RemoteEnabled();
+            MahAppSwitch_RemoteAi.Toggled += RemoteAi_IsCheckedChanged;
+            textBox_RemoteAiBind.Text = Functions.LocalAi.LocalAiSettings.BindAddress();
+            _localAiReady = true;
+            Functions.LocalAi.LocalAiHost.Attach(this);
             string color = (key.GetValue(RegistryKeyName.DonorColor) ?? string.Empty).ToString();
             comboBox_Themes.SelectionChanged -= ComboBox_Themes_SelectionChanged;
             comboBox_Themes.SelectedItem = comboBox_Themes.Items.Contains(color) ? color : DEFAULT_THEME;
@@ -743,7 +755,7 @@ namespace WindowsGSM
                         Icon = icon,
                         Status = status,
                         Name = serverConfig.ServerName,
-                        IP = serverConfig.ServerIP,
+                        IP = LanOnly.ShownAddress(serverConfig),
                         Port = serverConfig.ServerPort,
                         QueryPort = serverConfig.ServerQueryPort,
                         Defaultmap = serverConfig.ServerMap,
@@ -802,6 +814,7 @@ namespace WindowsGSM
 
             _serverMetadata[i].EmbedConsole = serverConfig.EmbedConsole;
             _serverMetadata[i].AutoScroll = serverConfig.AutoScroll;
+            _serverMetadata[i].LanOnly = serverConfig.LanOnly;
         }
 
         private async void AutoStartServer()
@@ -992,6 +1005,7 @@ namespace WindowsGSM
 
             // Stop Discord Bot
             g_DiscordBot.Stop().ConfigureAwait(false);
+            Functions.LocalAi.LocalAiHost.Stop();
         }
 
         private void DataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1061,8 +1075,9 @@ namespace WindowsGSM
                 }
 
                 bool workshopGame = Functions.Workshop.WorkshopCatalog.TryGet(row.Game, out _);
+                bool catalogGame = Functions.ModCatalog.ModCatalog.TryGet(row.Game, out _);
                 bool legacyAddons = ServerAddon.IsGameSupportManageAddons(row.Game);
-                bool modManagerButton = workshopGame && (row.Game == GameServer.DAYZ.FullName || !legacyAddons);
+                bool modManagerButton = workshopGame || catalogGame;
                 button_ManageAddons.Content = modManagerButton ? "MOD MANAGER" : "MANAGE ADDONS";
                 button_ManageAddons.IsEnabled = modManagerButton || legacyAddons;
                 if (GetServerMetadata(row.ID).ServerStatus == ServerStatus.Deleting || GetServerMetadata(row.ID).ServerStatus == ServerStatus.Restoring)
@@ -1094,6 +1109,7 @@ namespace WindowsGSM
                 switch_autoupdate.IsOn = GetServerMetadata(row.ID).AutoUpdate;
                 switch_updateonstart.IsOn = GetServerMetadata(row.ID).UpdateOnStart;
                 switch_backuponstart.IsOn = GetServerMetadata(row.ID).BackupOnStart;
+                switch_lanonly.IsOn = GetServerMetadata(row.ID).LanOnly;
                 switch_discordalert.IsOn = GetServerMetadata(row.ID).DiscordAlert;
                 button_discordtest.IsEnabled = switch_discordalert.IsOn;
 
@@ -1210,6 +1226,11 @@ namespace WindowsGSM
                 // Create WindowsGSM.cfg
                 newServerConfig.SetData(servergame, servername, gameServer);
                 newServerConfig.CreateWindowsGSMConfig();
+                if (checkBox_InstallLanOnly.IsChecked == true)
+                {
+                    newServerConfig.LanOnly = true;
+                    ServerConfig.SetSetting(newServerConfig.ServerID, ServerConfig.SettingName.LanOnly, "1");
+                }
                 if (!string.IsNullOrWhiteSpace(newServerConfig.PortNote))
                 {
                     textbox_InstallLog.AppendText(newServerConfig.PortNote + Environment.NewLine);
@@ -1464,6 +1485,11 @@ namespace WindowsGSM
 
             newServerConfig.SetData(servergame, servername, gameServer, preferGame, preferQuery);
             newServerConfig.CreateWindowsGSMConfig();
+            if (checkBox_ImportLanOnly.IsChecked == true)
+            {
+                newServerConfig.LanOnly = true;
+                ServerConfig.SetSetting(newServerConfig.ServerID, ServerConfig.SettingName.LanOnly, "1");
+            }
 
             LoadServerTable();
             if (!string.IsNullOrWhiteSpace(newServerConfig.PortNote))
@@ -1811,10 +1837,16 @@ namespace WindowsGSM
             if (server == null) { return; }
 
             bool workshopGame = Functions.Workshop.WorkshopCatalog.TryGet(server.Game, out _);
-            bool legacyAddons = ServerAddon.IsGameSupportManageAddons(server.Game);
-            if (workshopGame && (server.Game == GameServer.DAYZ.FullName || !legacyAddons))
+            if (workshopGame)
             {
                 OpenModManager(server);
+                return;
+            }
+
+            bool catalogGame = Functions.ModCatalog.ModCatalog.TryGet(server.Game, out _);
+            if (catalogGame)
+            {
+                OpenCatalogModManager(server);
                 return;
             }
 
@@ -1831,13 +1863,19 @@ namespace WindowsGSM
                 return;
             }
 
-            if (!Functions.Workshop.WorkshopCatalog.TryGet(server.Game, out _))
+            if (Functions.Workshop.WorkshopCatalog.TryGet(server.Game, out _))
             {
-                MessageBox.Show("Steam Workshop is not set up for " + server.Game + ".", "Mod Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+                OpenModManager(server);
                 return;
             }
 
-            OpenModManager(server);
+            if (Functions.ModCatalog.ModCatalog.TryGet(server.Game, out _))
+            {
+                OpenCatalogModManager(server);
+                return;
+            }
+
+            MessageBox.Show("The Mod Manager is not set up for " + server.Game + ".", "Mod Manager", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void OpenModManager(ServerTable server)
@@ -1854,6 +1892,27 @@ namespace WindowsGSM
 
             bool stopped = GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped;
             var dialog = new ModManagerWindow(server.ID, server.Name, server.Game, stopped)
+            {
+                Owner = this
+            };
+            ApplyCurrentTheme(dialog);
+            dialog.Show();
+        }
+
+        private void OpenCatalogModManager(ServerTable server)
+        {
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                var existing = window as CatalogModWindow;
+                if (existing != null && existing.ServerId == server.ID)
+                {
+                    existing.Activate();
+                    return;
+                }
+            }
+
+            bool stopped = GetServerMetadata(server.ID).ServerStatus == ServerStatus.Stopped;
+            var dialog = new CatalogModWindow(server.ID, server.Name, server.Game, stopped)
             {
                 Owner = this
             };
@@ -2098,7 +2157,14 @@ namespace WindowsGSM
                 }
             }
 
-            dynamic gameServer = GameServer.Data.Class.Get(server.Game, new ServerConfig(server.ID), PluginsList);
+            var startConfig = new ServerConfig(server.ID);
+            string lanNote = LanOnly.PrepareStart(startConfig);
+            if (!string.IsNullOrWhiteSpace(lanNote))
+            {
+                Log(server.ID, "[LAN] " + lanNote);
+            }
+
+            dynamic gameServer = GameServer.Data.Class.Get(server.Game, startConfig, PluginsList);
             if (gameServer == null) { return null; }
 
             if (server.Game == GameServer.DAYZ.FullName)
@@ -2141,6 +2207,26 @@ namespace WindowsGSM
                 }
             }
 
+            if (server.Game == GameServer.NUCLEAROPTION.FullName)
+            {
+                try
+                {
+                    foreach (string line in NuclearOptionPreflight.Check(server.ID))
+                    {
+                        if (NuclearOptionPreflight.Quiet(line))
+                        {
+                            continue;
+                        }
+
+                        Log(server.ID, "[Check] " + line);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log(server.ID, "[Check] The start check failed. " + ex.Message);
+                }
+            }
+
             //End All Running Process
             await EndAllRunningProcess(server.ID);
             await Task.Delay(500);
@@ -2154,6 +2240,32 @@ namespace WindowsGSM
                 {
                     await firewall.AddRule();
                 }
+            }
+
+            try
+            {
+                string workshopNote = Functions.Workshop.WorkshopLoader.Apply(server.ID, server.Game);
+                if (!string.IsNullOrWhiteSpace(workshopNote))
+                {
+                    Log(server.ID, "[Workshop] " + workshopNote);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log(server.ID, "[Workshop] Could not line up workshop mods before start. " + ex.Message);
+            }
+
+            try
+            {
+                string catalogNote = Functions.ModCatalog.CatalogLoader.Apply(server.ID, server.Game);
+                if (!string.IsNullOrWhiteSpace(catalogNote))
+                {
+                    Log(server.ID, "[Mods] " + catalogNote);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log(server.ID, "[Mods] Could not line up catalog mods before start. " + ex.Message);
             }
 
             gameServer.AllowsEmbedConsole = GetServerMetadata(server.ID).EmbedConsole;
@@ -2776,6 +2888,7 @@ namespace WindowsGSM
             //Remove firewall rule
             var firewall = new WindowsFirewall(null, ServerPath.GetServers(server.ID));
             firewall.RemoveRuleEx();
+            LanOnly.ClearFirewall(server.ID);
 
             //End All Running Process
             await EndAllRunningProcess(server.ID);
@@ -3116,6 +3229,10 @@ namespace WindowsGSM
         {
             Log(server.ID, "[Restart] " + text);
             Functions.DayZ.DayZChatRelay.TrySay(server.ID, text);
+            if (server.Game == GameServer.NUCLEAROPTION.FullName)
+            {
+                await NuclearOptionCommands.TrySay(server.ID, text);
+            }
             ServerMetadata meta = GetServerMetadata(server.ID);
             if (meta == null || string.IsNullOrWhiteSpace(meta.DiscordWebhook))
             {
@@ -3363,6 +3480,12 @@ namespace WindowsGSM
                 return;
             }
 
+            if (server.Game == GameServer.NUCLEAROPTION.FullName)
+            {
+                await DispatchNuclearOption(server, command);
+                return;
+            }
+
             Process p = GetServerMetadata(server.ID).Process;
             if (p == null) { return; }
 
@@ -3403,6 +3526,20 @@ namespace WindowsGSM
             Log(server.ID, "[RCon] > " + cleaned);
             Functions.DayZ.RconCommandResult result = await Functions.Arma3.Arma3Rcon.CommandAsync(server.ID, cleaned);
             Log(server.ID, "[RCon] " + Functions.DayZ.DayZRcon.Clip(result.Text, 500));
+            return result.Text;
+        }
+
+        private async Task<string> DispatchNuclearOption(ServerTable server, string command)
+        {
+            if (NuclearOptionCommands.IsShutdown(command))
+            {
+                await GameServer_Stop(server);
+                return "Stopping the server. Nuclear Option has no remote shutdown.";
+            }
+
+            Log(server.ID, "[Remote] > " + command);
+            Functions.DayZ.RconCommandResult result = await NuclearOptionCommands.CommandAsync(server.ID, command);
+            Log(server.ID, "[Remote] " + Functions.DayZ.DayZRcon.Clip(result.Text, 500));
             return result.Text;
         }
 
@@ -3600,6 +3737,68 @@ namespace WindowsGSM
             using (var key = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\WindowsGSM", true))
             {
                 key?.SetValue(RegistryKeyName.RestartOnCrash, MahAppSwitch_RestartOnCrash.IsOn.ToString());
+            }
+        }
+
+        private void LocalAi_IsCheckedChanged(object sender, EventArgs e)
+        {
+            if (!_localAiReady)
+            {
+                return;
+            }
+
+            Functions.LocalAi.LocalAiSettings.SetEnabled(MahAppSwitch_LocalAi.IsOn);
+            RestartLocalAi();
+        }
+
+        private void RemoteAi_IsCheckedChanged(object sender, EventArgs e)
+        {
+            if (!_localAiReady)
+            {
+                return;
+            }
+
+            string error = Functions.LocalAi.LocalAiSettings.SetRemote(MahAppSwitch_RemoteAi.IsOn, textBox_RemoteAiBind.Text);
+            if (error != null)
+            {
+                MahAppSwitch_RemoteAi.Toggled -= RemoteAi_IsCheckedChanged;
+                MahAppSwitch_RemoteAi.IsOn = false;
+                MahAppSwitch_RemoteAi.Toggled += RemoteAi_IsCheckedChanged;
+                Functions.LocalAi.LocalAiSettings.SetRemote(false, textBox_RemoteAiBind.Text);
+                System.Windows.MessageBox.Show(error);
+                return;
+            }
+
+            RestartLocalAi();
+        }
+
+        private void Button_RemoteAiSave_Click(object sender, RoutedEventArgs e)
+        {
+            string error = Functions.LocalAi.LocalAiSettings.SetRemote(MahAppSwitch_RemoteAi.IsOn, textBox_RemoteAiBind.Text);
+            if (error != null)
+            {
+                System.Windows.MessageBox.Show(error);
+                return;
+            }
+
+            RestartLocalAi();
+        }
+
+        private void RestartLocalAi()
+        {
+            Functions.LocalAi.LocalAiHost.Stop();
+            if (!Functions.LocalAi.LocalAiSettings.Enabled())
+            {
+                return;
+            }
+
+            try
+            {
+                Functions.LocalAi.LocalAiHost.Start();
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show("AI tools could not listen. " + ex.Message);
             }
         }
 
@@ -4116,6 +4315,7 @@ namespace WindowsGSM
             textbox_EC_ServerGame.Text = serverConfig.ServerGame;
             textbox_EC_ServerName.Text = serverConfig.ServerName;
             textbox_EC_ServerIP.Text = serverConfig.ServerIP;
+            switch_EC_LanOnly.IsOn = serverConfig.LanOnly;
             numericUpDown_EC_ServerMaxplayer.Value = int.TryParse(serverConfig.ServerMaxPlayer, out var maxplayer) ? maxplayer : int.Parse(gameServer.Maxplayers);
             numericUpDown_EC_ServerPort.Value = int.TryParse(serverConfig.ServerPort, out var port) ? port : int.Parse(gameServer.Port);
             numericUpDown_EC_ServerQueryPort.Value = int.TryParse(serverConfig.ServerQueryPort, out var queryPort) ? queryPort : int.Parse(gameServer.QueryPort);
@@ -4175,6 +4375,8 @@ namespace WindowsGSM
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerGame, textbox_EC_ServerGame.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerName, textbox_EC_ServerName.Text.Trim());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerIP, textbox_EC_ServerIP.Text.Trim());
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.LanOnly, switch_EC_LanOnly.IsOn ? "1" : "0");
+            LanOnly.SyncFirewall(server.ID);
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerMaxPlayer, numericUpDown_EC_ServerMaxplayer.Value.ToString());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerPort, numericUpDown_EC_ServerPort.Value.ToString());
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.ServerQueryPort, numericUpDown_EC_ServerQueryPort.Value.ToString());
@@ -4195,6 +4397,18 @@ namespace WindowsGSM
                 if (!string.IsNullOrEmpty(problem))
                 {
                     MessageBox.Show(problem, "Edit Config", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+
+            if (textbox_EC_ServerGame.Text.Trim() == GameServer.NUCLEAROPTION.FullName)
+            {
+                try
+                {
+                    NuclearOptionConfig.SyncRuntime(server.ID);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Could not write DedicatedServerConfig.json. " + ex.Message, "Edit Config", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
 
@@ -4233,6 +4447,27 @@ namespace WindowsGSM
             if (server == null) { return; }
             _serverMetadata[int.Parse(server.ID)].AutoStart = switch_autostart.IsOn;
             ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.AutoStart, GetServerMetadata(server.ID).AutoStart ? "1" : "0");
+        }
+
+        private void Button_LanOnly_Click(object sender, RoutedEventArgs e)
+        {
+            var server = (ServerTable)ServerGrid.SelectedItem;
+            if (server == null) { return; }
+
+            bool on = switch_lanonly.IsOn;
+            bool was = GetServerMetadata(server.ID).LanOnly;
+            _serverMetadata[int.Parse(server.ID)].LanOnly = on;
+            ServerConfig.SetSetting(server.ID, ServerConfig.SettingName.LanOnly, on ? "1" : "0");
+            LanOnly.SyncFirewall(server.ID);
+
+            var config = new ServerConfig(server.ID);
+            server.IP = LanOnly.ShownAddress(config);
+            ServerGrid.Items.Refresh();
+
+            if (was != on && GetServerMetadata(server.ID).ServerStatus == ServerStatus.Started)
+            {
+                Log(server.ID, on ? "[LAN] Restart the server to keep it on this network only." : "[LAN] Restart the server to make it public again.");
+            }
         }
 
         private void Button_AutoUpdate_Click(object sender, RoutedEventArgs e)
@@ -4668,6 +4903,11 @@ namespace WindowsGSM
                 return await DispatchClassicRcon(server, command);
             }
 
+            if (server.Game == GameServer.NUCLEAROPTION.FullName)
+            {
+                return await DispatchNuclearOption(server, command);
+            }
+
             Process process = GetServerMetadata(server.ID).Process;
             if (process == null) { return string.Empty; }
 
@@ -4707,7 +4947,7 @@ namespace WindowsGSM
         public async Task StopFromTools(string serverId)
         {
             var server = GetServerTableById(serverId);
-            if (server == null || (server.Game != GameServer.DAYZ.FullName && !ClassicServer.IsClassic(server.Game)))
+            if (server == null || (server.Game != GameServer.DAYZ.FullName && !ClassicServer.IsClassic(server.Game) && server.Game != GameServer.NUCLEAROPTION.FullName))
             {
                 return;
             }
@@ -4744,6 +4984,7 @@ namespace WindowsGSM
             if (row == null) { return; }
 
             var config = new ServerConfig(serverId);
+            row.IP = LanOnly.ShownAddress(config);
             row.Port = config.ServerPort;
             row.QueryPort = config.ServerQueryPort;
             if (GetServerStatus(serverId) != ServerStatus.Started)

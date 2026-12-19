@@ -51,6 +51,7 @@ namespace WindowsGSM
             LoadAll();
             Loaded += async (sender, args) => await LoadCatalogAsync();
             LoadRconStatus();
+            LoadClassicEconomy();
             LogBox.Text = ClassicServer.LatestLog(_serverId, _game);
         }
 
