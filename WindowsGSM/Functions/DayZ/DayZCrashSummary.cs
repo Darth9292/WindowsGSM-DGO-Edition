@@ -30,6 +30,18 @@ namespace WindowsGSM.Functions.DayZ
             return "The newest log is " + name + " from " + when + ". The last problem it records is: " + Trim(hit);
         }
 
+        public static string SummarizeWithTail(string serverId)
+        {
+            string summary = Summarize(serverId);
+            string path = NewestReport(serverId);
+            if (path == null)
+            {
+                return summary;
+            }
+
+            return summary + Environment.NewLine + Environment.NewLine + Tail(path, 12000);
+        }
+
         private static string NewestReport(string serverId)
         {
             string root = ServerPath.GetServersServerFiles(serverId);

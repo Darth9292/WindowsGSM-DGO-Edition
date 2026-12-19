@@ -71,7 +71,35 @@ namespace WindowsGSM.Functions.DayZ
                 Add(files, seen, root, extra.RelativePath, extra.Kind);
             }
 
+            Add(files, seen, root, "init.c", "mission");
+            Add(files, seen, root, "cfgplayerspawnpoints.xml", "spawn");
+            Add(files, seen, root, "cfgEffectArea.json", "effect");
+            if (Directory.Exists(root))
+            {
+                foreach (string file in Directory.GetFiles(root, "*.*", SearchOption.AllDirectories))
+                {
+                    string ext = Path.GetExtension(file);
+                    if (!IsListed(ext))
+                    {
+                        continue;
+                    }
+
+                    string relative = file.Substring(root.Length).TrimStart('\\');
+                    Add(files, seen, root, relative, KindOf(relative));
+                }
+            }
+
             return files;
+        }
+
+        public static bool IsListed(string ext)
+        {
+            return ext.Equals(".xml", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".json", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".c", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".cpp", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".cfg", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".txt", StringComparison.OrdinalIgnoreCase);
         }
 
         public static string Read(string serverId, string relativePath)
@@ -147,6 +175,16 @@ namespace WindowsGSM.Functions.DayZ
                 root = Path.GetFullPath(ServerPath.GetServers(serverId, "profiles"));
                 relative = relative.Length > 9 ? relative.Substring(9) : string.Empty;
             }
+            else if (relative.StartsWith("epoch-config\\", StringComparison.OrdinalIgnoreCase) || string.Equals(relative, "epoch-config", StringComparison.OrdinalIgnoreCase))
+            {
+                root = Path.GetFullPath(ServerPath.GetServers(serverId, "epoch-config"));
+                relative = relative.Length > 13 ? relative.Substring(13) : string.Empty;
+            }
+            else if (relative.StartsWith("dayzmod-config\\", StringComparison.OrdinalIgnoreCase) || string.Equals(relative, "dayzmod-config", StringComparison.OrdinalIgnoreCase))
+            {
+                root = Path.GetFullPath(ServerPath.GetServers(serverId, "dayzmod-config"));
+                relative = relative.Length > 15 ? relative.Substring(15) : string.Empty;
+            }
             else
             {
                 root = Path.GetFullPath(ServerPath.GetServersServerFiles(serverId));
@@ -165,7 +203,9 @@ namespace WindowsGSM.Functions.DayZ
             string files = Path.GetFullPath(ServerPath.GetServersServerFiles(serverId));
             string configs = Path.GetFullPath(ServerPath.GetServersConfigs(serverId));
             string profiles = Path.GetFullPath(ServerPath.GetServers(serverId, "profiles"));
-            return StartsWithRoot(full, files) || StartsWithRoot(full, configs) || StartsWithRoot(full, profiles);
+            string epoch = Path.GetFullPath(ServerPath.GetServers(serverId, "epoch-config"));
+            string dayzmod = Path.GetFullPath(ServerPath.GetServers(serverId, "dayzmod-config"));
+            return StartsWithRoot(full, files) || StartsWithRoot(full, configs) || StartsWithRoot(full, profiles) || StartsWithRoot(full, epoch) || StartsWithRoot(full, dayzmod);
         }
 
         private static string ResolveUnder(string root, string relativePath)

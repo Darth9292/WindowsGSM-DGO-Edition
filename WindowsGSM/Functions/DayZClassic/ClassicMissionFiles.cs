@@ -209,7 +209,13 @@ namespace WindowsGSM.Functions.DayZClassic
                 || ext.Equals(".ext", StringComparison.OrdinalIgnoreCase)
                 || ext.Equals(".fsm", StringComparison.OrdinalIgnoreCase)
                 || ext.Equals(".sqm", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".txt", StringComparison.OrdinalIgnoreCase);
+                || ext.Equals(".txt", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".xml", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".json", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".cfg", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".cpp", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".ini", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".c", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string KindOf(string relative)

@@ -8,6 +8,7 @@ using System.Windows;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using WindowsGSM.Functions.Arma3;
+using WindowsGSM.Functions.CPU;
 using WindowsGSM.Functions.DayZ;
 using WindowsGSM.Functions.DayZClassic;
 using WindowsGSM.Functions.ModCatalog;
@@ -20,7 +21,7 @@ namespace WindowsGSM.Functions.LocalAi
 {
     public static class LocalAiActions
     {
-        public static string TryHandle(MainWindow window, string name, JObject arguments)
+        public static LocalAiResult TryHandle(MainWindow window, string name, JObject arguments)
         {
             if (name == "list_desks")
             {
@@ -32,6 +33,11 @@ namespace WindowsGSM.Functions.LocalAi
                 return ReadSettings(ServerId(arguments));
             }
 
+            if (name == "write_settings")
+            {
+                return WriteSettings(window, ServerId(arguments), arguments);
+            }
+
             if (name == "read_schedule")
             {
                 return ReadSchedule(ServerId(arguments));
@@ -39,12 +45,17 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (name == "write_schedule")
             {
-                return WriteSchedule(ServerId(arguments), arguments);
+                return WriteSchedule(window, ServerId(arguments), arguments);
             }
 
             if (name == "read_console")
             {
                 return ReadConsole(window, ServerId(arguments));
+            }
+
+            if (name == "wait_server")
+            {
+                return WaitServer(window, ServerId(arguments), arguments);
             }
 
             if (name == "list_players")
@@ -65,6 +76,16 @@ namespace WindowsGSM.Functions.LocalAi
             if (name == "remove_ban")
             {
                 return RemoveBan(ServerId(arguments), arguments);
+            }
+
+            if (name == "list_be_bans")
+            {
+                return ListBeBans(window, ServerId(arguments));
+            }
+
+            if (name == "remove_be_ban")
+            {
+                return RemoveBeBan(window, ServerId(arguments), arguments);
             }
 
             if (name == "read_hive")
@@ -89,7 +110,7 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (name == "apply_mods")
             {
-                return ApplyMods(ServerId(arguments), arguments);
+                return ApplyMods(window, ServerId(arguments), arguments);
             }
 
             if (name == "update_mods")
@@ -117,6 +138,16 @@ namespace WindowsGSM.Functions.LocalAi
                 return BackupServer(window, ServerId(arguments), arguments);
             }
 
+            if (name == "list_backups")
+            {
+                return ListBackups(ServerId(arguments));
+            }
+
+            if (name == "restore_backup")
+            {
+                return RestoreBackup(window, ServerId(arguments), arguments);
+            }
+
             if (name == "send_rcon")
             {
                 return SendRcon(window, ServerId(arguments), arguments);
@@ -140,12 +171,12 @@ namespace WindowsGSM.Functions.LocalAi
             return null;
         }
 
-        private static string ListDesks(MainWindow window, string serverId)
+        private static LocalAiResult ListDesks(MainWindow window, string serverId)
         {
             string missing = RequireServer(window, serverId);
             if (missing != null)
             {
-                return missing;
+                return LocalAiResult.Fail(missing);
             }
 
             var config = new ServerConfig(serverId);
@@ -161,6 +192,7 @@ namespace WindowsGSM.Functions.LocalAi
             desks.Add("start_check");
             desks.Add("log");
             desks.Add("mission_files");
+            desks.Add("files");
             desks.Add("backup");
             desks.Add("start");
             desks.Add("stop");
@@ -168,6 +200,7 @@ namespace WindowsGSM.Functions.LocalAi
             if (config.ServerGame == DAYZ.FullName || ClassicServer.IsClassic(config.ServerGame) || config.ServerGame == ARMA3.FullName || config.ServerGame == NUCLEAROPTION.FullName)
             {
                 desks.Add("rcon");
+                desks.Add("be_bans");
             }
 
             if (config.ServerGame == DAYZ.FullName)
@@ -195,10 +228,10 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             row["desks"] = desks;
-            return row.ToString(Formatting.None);
+            return LocalAiResult.Success(row.ToString(Formatting.None));
         }
 
-        private static string ReadSettings(string serverId)
+        private static LocalAiResult ReadSettings(string serverId)
         {
             var config = new ServerConfig(serverId);
             var row = new JObject();
@@ -218,11 +251,113 @@ namespace WindowsGSM.Functions.LocalAi
             row["autoUpdate"] = config.AutoUpdate;
             row["updateOnStart"] = config.UpdateOnStart;
             row["backupOnStart"] = config.BackupOnStart;
+            row["cpuPriority"] = config.CPUPriority;
+            row["cpuAffinity"] = config.CPUAffinity;
             row["gslt"] = string.IsNullOrWhiteSpace(config.ServerGSLT) ? string.Empty : "[redacted]";
-            return row.ToString(Formatting.None);
+            return LocalAiResult.Success(row.ToString(Formatting.None));
         }
 
-        private static string ReadSchedule(string serverId)
+        private static LocalAiResult WriteSettings(MainWindow window, string serverId, JObject arguments)
+        {
+            LocalAiResult confirm = NeedConfirm(arguments, "write settings for server " + serverId);
+            if (confirm != null)
+            {
+                return confirm;
+            }
+
+            if (arguments["gslt"] != null || arguments["discordWebhook"] != null || arguments["discordwebhook"] != null)
+            {
+                return LocalAiResult.Fail("GSLT and Discord webhook stay on the WindowsGSM desks.");
+            }
+
+            string missing = RequireServer(window, serverId);
+            if (missing != null)
+            {
+                return LocalAiResult.Fail(missing);
+            }
+
+            bool stopped = StatusOf(window, serverId) == "Stopped";
+            bool needsStop = arguments["ip"] != null || arguments["port"] != null || arguments["queryPort"] != null || arguments["map"] != null || arguments["param"] != null;
+            if (needsStop && !stopped)
+            {
+                return LocalAiResult.Fail("Stop the server before changing IP, ports, map, or start parameters.");
+            }
+
+            if (arguments["name"] != null)
+            {
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerName, arguments.Value<string>("name") ?? string.Empty);
+            }
+
+            if (arguments["maxPlayers"] != null)
+            {
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerMaxPlayer, arguments.Value<string>("maxPlayers") ?? string.Empty);
+            }
+
+            if (arguments["map"] != null)
+            {
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerMap, arguments.Value<string>("map") ?? string.Empty);
+            }
+
+            if (arguments["param"] != null)
+            {
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerParam, arguments.Value<string>("param") ?? string.Empty);
+            }
+
+            if (arguments["ip"] != null)
+            {
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerIP, arguments.Value<string>("ip") ?? string.Empty);
+            }
+
+            if (arguments["port"] != null)
+            {
+                string portError = CheckPort(arguments.Value<string>("port"));
+                if (portError != null)
+                {
+                    return LocalAiResult.Fail(portError);
+                }
+
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerPort, arguments.Value<string>("port").Trim());
+            }
+
+            if (arguments["queryPort"] != null)
+            {
+                string portError = CheckPort(arguments.Value<string>("queryPort"));
+                if (portError != null)
+                {
+                    return LocalAiResult.Fail(portError);
+                }
+
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.ServerQueryPort, arguments.Value<string>("queryPort").Trim());
+            }
+
+            SetFlag(serverId, arguments, "lanOnly", ServerConfig.SettingName.LanOnly);
+            SetFlag(serverId, arguments, "autoStart", ServerConfig.SettingName.AutoStart);
+            SetFlag(serverId, arguments, "autoRestart", ServerConfig.SettingName.AutoRestart);
+            SetFlag(serverId, arguments, "autoUpdate", ServerConfig.SettingName.AutoUpdate);
+            SetFlag(serverId, arguments, "updateOnStart", ServerConfig.SettingName.UpdateOnStart);
+            SetFlag(serverId, arguments, "backupOnStart", ServerConfig.SettingName.BackupOnStart);
+
+            if (arguments["cpuPriority"] != null)
+            {
+                int priority;
+                if (!int.TryParse(arguments.Value<string>("cpuPriority"), out priority) || priority < 0 || priority > 5)
+                {
+                    return LocalAiResult.Fail("cpuPriority has to be 0 to 5.");
+                }
+
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.CPUPriority, priority.ToString());
+            }
+
+            if (arguments["cpuAffinity"] != null)
+            {
+                ServerConfig.SetSetting(serverId, ServerConfig.SettingName.CPUAffinity, Affinity.GetAffinityValidatedString(arguments.Value<string>("cpuAffinity")));
+            }
+
+            ReloadSettings(window, serverId);
+            return LocalAiResult.Success("Settings saved.");
+        }
+
+        private static LocalAiResult ReadSchedule(string serverId)
         {
             var config = new ServerConfig(serverId);
             ServerToolsOptions options = ServerToolsOptions.Load(serverId);
@@ -233,18 +368,17 @@ namespace WindowsGSM.Functions.LocalAi
             row["updateModsBeforeRestart"] = options.UpdateModsBeforeRestart;
             row["backupBeforeModUpdate"] = options.BackupBeforeModUpdate;
             row["restartWarnings"] = options.RestartWarnings;
-            return row.ToString(Formatting.None);
+            return LocalAiResult.Success(row.ToString(Formatting.None));
         }
 
-        private static string WriteSchedule(string serverId, JObject arguments)
+        private static LocalAiResult WriteSchedule(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "write the restart schedule for server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "write the restart schedule for server " + serverId);
             if (confirm != null)
             {
                 return confirm;
             }
 
-            var config = new ServerConfig(serverId);
             if (arguments["restartCrontab"] != null)
             {
                 ServerConfig.SetSetting(serverId, ServerConfig.SettingName.RestartCrontab, Flag(arguments, "restartCrontab") ? "1" : "0");
@@ -277,18 +411,19 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             options.Save(serverId);
-            return "Schedule saved.";
+            ReloadSettings(window, serverId);
+            return LocalAiResult.Success("Schedule saved.");
         }
 
-        private static string ReadConsole(MainWindow window, string serverId)
+        private static LocalAiResult ReadConsole(MainWindow window, string serverId)
         {
             string missing = RequireServer(window, serverId);
             if (missing != null)
             {
-                return missing;
+                return LocalAiResult.Fail(missing);
             }
 
-            string text = OnUi(window, delegate
+            string text = OnUiText(window, delegate
             {
                 int id;
                 if (!int.TryParse(serverId, out id) || !MainWindow._serverMetadata.ContainsKey(id) || MainWindow._serverMetadata[id] == null || MainWindow._serverMetadata[id].ServerConsole == null)
@@ -301,37 +436,90 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (string.IsNullOrWhiteSpace(text))
             {
-                return "The console is empty.";
+                return LocalAiResult.Success("The console is empty.");
             }
 
             if (text.Length > 400000)
             {
-                return text.Substring(text.Length - 400000);
+                return LocalAiResult.Success(text.Substring(text.Length - 400000));
             }
 
-            return text;
+            return LocalAiResult.Success(text);
         }
 
-        private static string ListPlayers(MainWindow window, string serverId)
+        private static LocalAiResult WaitServer(MainWindow window, string serverId, JObject arguments)
         {
             string missing = RequireServer(window, serverId);
             if (missing != null)
             {
-                return missing;
+                return LocalAiResult.Fail(missing);
+            }
+
+            string target = (arguments.Value<string>("status") ?? "Ready").Trim();
+            if (!target.Equals("Started", StringComparison.OrdinalIgnoreCase)
+                && !target.Equals("Stopped", StringComparison.OrdinalIgnoreCase)
+                && !target.Equals("Ready", StringComparison.OrdinalIgnoreCase))
+            {
+                return LocalAiResult.Fail("Pass status Started, Stopped, or Ready.");
+            }
+
+            int timeout = 120;
+            if (arguments["timeout"] != null)
+            {
+                int.TryParse(arguments["timeout"].ToString(), out timeout);
+            }
+
+            if (timeout < 1)
+            {
+                timeout = 1;
+            }
+
+            if (timeout > 600)
+            {
+                timeout = 600;
+            }
+
+            DateTime until = DateTime.UtcNow.AddSeconds(timeout);
+            while (true)
+            {
+                string status = StatusOf(window, serverId);
+                bool reached = target.Equals("Ready", StringComparison.OrdinalIgnoreCase)
+                    ? IsReady(window, serverId, status)
+                    : status.Equals(target, StringComparison.OrdinalIgnoreCase);
+                if (reached)
+                {
+                    return LocalAiResult.Success(StatusReport(window, serverId, status));
+                }
+
+                if (DateTime.UtcNow >= until)
+                {
+                    return LocalAiResult.Fail("The server did not reach " + target + ". Status is " + status + ".");
+                }
+
+                Thread.Sleep(1000);
+            }
+        }
+
+        private static LocalAiResult ListPlayers(MainWindow window, string serverId)
+        {
+            string missing = RequireServer(window, serverId);
+            if (missing != null)
+            {
+                return LocalAiResult.Fail(missing);
             }
 
             ServerSnapshot snap = Snapshot(window, serverId);
             if (snap == null)
             {
-                return "That server is gone.";
+                return LocalAiResult.Fail("That server is gone.");
             }
 
             if (!snap.Started)
             {
-                return snap.Name + " is " + snap.Status + ", so there is no player list.";
+                return LocalAiResult.Fail(snap.Name + " is " + snap.Status + ", so there is no player list.");
             }
 
-            return Wait(ListPlayersAsync(snap));
+            return LocalAiResult.Success(Wait(ListPlayersAsync(snap)));
         }
 
         private static async Task<string> ListPlayersAsync(ServerSnapshot snap)
@@ -388,12 +576,12 @@ namespace WindowsGSM.Functions.LocalAi
             return lines.ToString().TrimEnd();
         }
 
-        private static string ListBans(string serverId)
+        private static LocalAiResult ListBans(string serverId)
         {
             var config = new ServerConfig(serverId);
             if (config.ServerGame != DAYZ.FullName)
             {
-                return "ban.txt through this tool is the DayZ ban list.";
+                return LocalAiResult.Fail("ban.txt through this tool is the DayZ ban list.");
             }
 
             var rows = new JArray();
@@ -405,12 +593,12 @@ namespace WindowsGSM.Functions.LocalAi
                 rows.Add(row);
             }
 
-            return rows.ToString(Formatting.None);
+            return LocalAiResult.Success(rows.ToString(Formatting.None));
         }
 
-        private static string AddBan(string serverId, JObject arguments)
+        private static LocalAiResult AddBan(string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "add a ban.txt entry on server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "add a ban.txt entry on server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -419,16 +607,18 @@ namespace WindowsGSM.Functions.LocalAi
             var config = new ServerConfig(serverId);
             if (config.ServerGame != DAYZ.FullName)
             {
-                return "ban.txt through this tool is the DayZ ban list.";
+                return LocalAiResult.Fail("ban.txt through this tool is the DayZ ban list.");
             }
 
             string error = DayZBanList.Add(serverId, arguments.Value<string>("steamId"), arguments.Value<string>("reason"));
-            return error ?? "Banned in ban.txt. It applies the next time they connect.";
+            return error == null
+                ? LocalAiResult.Success("Banned in ban.txt. It applies the next time they connect.")
+                : LocalAiResult.Fail(error);
         }
 
-        private static string RemoveBan(string serverId, JObject arguments)
+        private static LocalAiResult RemoveBan(string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "remove a ban.txt entry on server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "remove a ban.txt entry on server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -437,20 +627,42 @@ namespace WindowsGSM.Functions.LocalAi
             var config = new ServerConfig(serverId);
             if (config.ServerGame != DAYZ.FullName)
             {
-                return "ban.txt through this tool is the DayZ ban list.";
+                return LocalAiResult.Fail("ban.txt through this tool is the DayZ ban list.");
             }
 
             return DayZBanList.Remove(serverId, arguments.Value<string>("steamId"))
-                ? "Removed from ban.txt."
-                : "No ban for that Steam64 id.";
+                ? LocalAiResult.Success("Removed from ban.txt.")
+                : LocalAiResult.Fail("No ban for that Steam64 id.");
         }
 
-        private static string ReadHive(string serverId)
+        private static LocalAiResult ListBeBans(MainWindow window, string serverId)
+        {
+            return RunServer(window, serverId, "rcon", "bans");
+        }
+
+        private static LocalAiResult RemoveBeBan(MainWindow window, string serverId, JObject arguments)
+        {
+            LocalAiResult confirm = NeedConfirm(arguments, "remove a BattlEye ban on server " + serverId);
+            if (confirm != null)
+            {
+                return confirm;
+            }
+
+            string ban = arguments.Value<string>("ban") ?? arguments.Value<string>("id");
+            if (string.IsNullOrWhiteSpace(ban))
+            {
+                return LocalAiResult.Fail("Pass ban.");
+            }
+
+            return RunServer(window, serverId, "rcon", "removeBan " + ban.Trim());
+        }
+
+        private static LocalAiResult ReadHive(string serverId)
         {
             var config = new ServerConfig(serverId);
             if (!ClassicServer.IsClassic(config.ServerGame))
             {
-                return "Hive login through this tool is for DayZ Mod or DayZ Epoch.";
+                return LocalAiResult.Fail("Hive login through this tool is for DayZ Mod or DayZ Epoch.");
             }
 
             Dictionary<string, string> hive = ClassicServer.ReadHive(ClassicServer.HivePath(serverId, config.ServerGame));
@@ -461,12 +673,12 @@ namespace WindowsGSM.Functions.LocalAi
             row["database"] = Value(hive, "Database");
             row["username"] = Value(hive, "Username");
             row["password"] = string.IsNullOrWhiteSpace(Value(hive, "Password")) ? string.Empty : "[redacted]";
-            return row.ToString(Formatting.None);
+            return LocalAiResult.Success(row.ToString(Formatting.None));
         }
 
-        private static string WriteHive(string serverId, JObject arguments)
+        private static LocalAiResult WriteHive(string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "write the hive login for server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "write the hive login for server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -475,7 +687,7 @@ namespace WindowsGSM.Functions.LocalAi
             var config = new ServerConfig(serverId);
             if (!ClassicServer.IsClassic(config.ServerGame))
             {
-                return "Hive login through this tool is for DayZ Mod or DayZ Epoch.";
+                return LocalAiResult.Fail("Hive login through this tool is for DayZ Mod or DayZ Epoch.");
             }
 
             string path = ClassicServer.HivePath(serverId, config.ServerGame);
@@ -492,10 +704,10 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             ClassicServer.WriteHive(path, local, host, port, database, username, password);
-            return "Hive login saved. Restart the server so the game picks it up.";
+            return LocalAiResult.Success("Hive login saved. Restart the server so the game picks it up.");
         }
 
-        private static string ListMods(string serverId)
+        private static LocalAiResult ListMods(string serverId)
         {
             var config = new ServerConfig(serverId);
             var row = new JObject();
@@ -537,26 +749,88 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (ClassicServer.IsClassic(config.ServerGame))
             {
-                var mods = new JArray();
-                foreach (string folder in DayZClassicMods.ReadEnabled(DayZClassicMods.ListPath(serverId, ClassicServer.IsEpoch(config.ServerGame))))
-                {
-                    mods.Add(folder);
-                }
-
-                row["classic"] = mods;
+                row["classic"] = ListClassicMods(serverId, ClassicServer.IsEpoch(config.ServerGame));
             }
 
             if (row["workshop"] == null && row["catalog"] == null && row["classic"] == null)
             {
-                return "This game has no workshop, catalog, or DayZ Launcher mod list.";
+                return LocalAiResult.Fail("This game has no workshop, catalog, or DayZ Launcher mod list.");
             }
 
-            return row.ToString(Formatting.None);
+            return LocalAiResult.Success(row.ToString(Formatting.None));
         }
 
-        private static string SetModEnabled(string serverId, JObject arguments)
+        private static JArray ListClassicMods(string serverId, bool epoch)
         {
-            string confirm = NeedConfirm(arguments, "change a mod on server " + serverId);
+            var mods = new JArray();
+            string path = DayZClassicMods.ListPath(serverId, epoch);
+            List<string> enabled = DayZClassicMods.ReadEnabled(path);
+            string root = ServerPath.GetServersServerFiles(serverId);
+            List<DayZClassicMods.LauncherPack> packs;
+            try
+            {
+                packs = DayZClassicMods.CatalogAsync().GetAwaiter().GetResult();
+            }
+            catch (Exception)
+            {
+                packs = new List<DayZClassicMods.LauncherPack>();
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DayZClassicMods.LauncherPack pack in packs)
+            {
+                var item = new JObject();
+                item["id"] = pack.Folder;
+                item["name"] = pack.Name;
+                item["version"] = pack.Version;
+                item["folder"] = pack.Folder;
+                item["line"] = pack.Line;
+                item["enabled"] = ClassicEnabled(pack, enabled);
+                item["installed"] = Directory.Exists(Path.Combine(root, "@" + pack.Folder));
+                item["hasKey"] = pack.HasKey;
+                item["map"] = pack.Map;
+                mods.Add(item);
+                seen.Add(pack.Folder ?? string.Empty);
+                seen.Add(pack.Name ?? string.Empty);
+            }
+
+            foreach (string line in enabled)
+            {
+                if (seen.Contains(line))
+                {
+                    continue;
+                }
+
+                var item = new JObject();
+                item["id"] = line;
+                item["name"] = line;
+                item["enabled"] = true;
+                item["installed"] = Directory.Exists(Path.Combine(root, line.StartsWith("@", StringComparison.Ordinal) ? line : "@" + line));
+                mods.Add(item);
+            }
+
+            return mods;
+        }
+
+        private static bool ClassicEnabled(DayZClassicMods.LauncherPack pack, List<string> enabled)
+        {
+            foreach (string line in enabled)
+            {
+                if (line.Equals(pack.Line ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    || line.Equals(pack.Name ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    || line.Equals(pack.Folder ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    || line.Equals("@" + (pack.Folder ?? string.Empty), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static LocalAiResult SetModEnabled(string serverId, JObject arguments)
+        {
+            LocalAiResult confirm = NeedConfirm(arguments, "change a mod on server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -567,14 +841,14 @@ namespace WindowsGSM.Functions.LocalAi
             bool enabled = Flag(arguments, "enabled");
             if (string.IsNullOrWhiteSpace(id))
             {
-                return "Pass id.";
+                return LocalAiResult.Fail("Pass id.");
             }
 
             CatalogGame catalog;
             if (WindowsGSM.Functions.ModCatalog.ModCatalog.TryGet(config.ServerGame, out catalog))
             {
                 CatalogInstaller.SetEnabled(serverId, config.ServerGame, id, enabled);
-                return enabled ? "Catalog mod enabled." : "Catalog mod disabled.";
+                return LocalAiResult.Success(enabled ? "Catalog mod enabled." : "Catalog mod disabled.");
             }
 
             WorkshopGame workshop;
@@ -594,12 +868,12 @@ namespace WindowsGSM.Functions.LocalAi
 
                 if (!found)
                 {
-                    return "That workshop mod is not installed.";
+                    return LocalAiResult.Fail("That workshop mod is not installed.");
                 }
 
                 store.Save(serverId, mods, workshop.UsesDayZLayout);
                 WorkshopLoader.Apply(serverId, config.ServerGame);
-                return enabled ? "Workshop mod enabled." : "Workshop mod disabled.";
+                return LocalAiResult.Success(enabled ? "Workshop mod enabled." : "Workshop mod disabled.");
             }
 
             if (ClassicServer.IsClassic(config.ServerGame))
@@ -619,21 +893,43 @@ namespace WindowsGSM.Functions.LocalAi
                 }
 
                 DayZClassicMods.WriteSelection(path, enabledMods, DayZClassicMods.AllowUnsigned(path));
-                return enabled ? "Launcher mod enabled." : "Launcher mod disabled.";
+                return LocalAiResult.Success(enabled ? "Launcher mod enabled." : "Launcher mod disabled.");
             }
 
-            return "This game has no mod manager list.";
+            return LocalAiResult.Fail("This game has no mod manager list.");
         }
 
-        private static string ApplyMods(string serverId, JObject arguments)
+        private static LocalAiResult ApplyMods(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "apply the mod lists for server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "apply the mod lists for server " + serverId);
             if (confirm != null)
             {
                 return confirm;
             }
 
             var config = new ServerConfig(serverId);
+            if (ClassicServer.IsClassic(config.ServerGame))
+            {
+                string missing = RequireServer(window, serverId);
+                if (missing != null)
+                {
+                    return LocalAiResult.Fail(missing);
+                }
+
+                if (StatusOf(window, serverId) != "Stopped")
+                {
+                    return LocalAiResult.Fail("Stop the server before applying launcher mods.");
+                }
+
+                DayZClassicMods.Loaded loaded = DayZClassicMods.Apply(serverId, ServerPath.GetServersServerFiles(serverId), DayZClassicMods.ListPath(serverId, ClassicServer.IsEpoch(config.ServerGame))).GetAwaiter().GetResult();
+                if (!string.IsNullOrWhiteSpace(loaded.Notice))
+                {
+                    return LocalAiResult.Fail(loaded.Notice);
+                }
+
+                return LocalAiResult.Success(loaded.Folders.Count == 0 ? "Launcher mods applied." : "Launcher mods applied: " + string.Join(", ", loaded.Folders.ToArray()));
+            }
+
             var notes = new List<string>();
             string workshop = WorkshopLoader.Apply(serverId, config.ServerGame);
             if (!string.IsNullOrWhiteSpace(workshop))
@@ -647,12 +943,12 @@ namespace WindowsGSM.Functions.LocalAi
                 notes.Add(catalog);
             }
 
-            return notes.Count == 0 ? "Mod lists applied." : string.Join(Environment.NewLine, notes.ToArray());
+            return LocalAiResult.Success(notes.Count == 0 ? "Mod lists applied." : string.Join(Environment.NewLine, notes.ToArray()));
         }
 
-        private static string UpdateMods(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult UpdateMods(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "update workshop mods on server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "update workshop mods on server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -661,21 +957,21 @@ namespace WindowsGSM.Functions.LocalAi
             string missing = RequireServer(window, serverId);
             if (missing != null)
             {
-                return missing;
+                return LocalAiResult.Fail(missing);
             }
 
             if (StatusOf(window, serverId) != "Stopped")
             {
-                return "Stop the server before a mod update.";
+                return LocalAiResult.Fail("Stop the server before a mod update.");
             }
 
             var config = new ServerConfig(serverId);
-            return Wait(WorkshopMaintenance.UpdateOutdatedAsync(serverId, config.ServerGame, null));
+            return LocalAiResult.Success(Wait(WorkshopMaintenance.UpdateOutdatedAsync(serverId, config.ServerGame, null)));
         }
 
-        private static string StartServer(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult StartServer(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "start server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "start server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -684,9 +980,9 @@ namespace WindowsGSM.Functions.LocalAi
             return RunServer(window, serverId, "start");
         }
 
-        private static string StopServer(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult StopServer(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "stop server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "stop server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -695,9 +991,9 @@ namespace WindowsGSM.Functions.LocalAi
             return RunServer(window, serverId, "stop");
         }
 
-        private static string RestartServer(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult RestartServer(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "restart server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "restart server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -706,9 +1002,9 @@ namespace WindowsGSM.Functions.LocalAi
             return RunServer(window, serverId, "restart");
         }
 
-        private static string BackupServer(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult BackupServer(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "back up server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "back up server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -717,9 +1013,71 @@ namespace WindowsGSM.Functions.LocalAi
             return RunServer(window, serverId, "backup");
         }
 
-        private static string SendRcon(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult ListBackups(string serverId)
         {
-            string confirm = NeedConfirm(arguments, "send an RCon command to server " + serverId);
+            var rows = new JArray();
+            string folder = ServerPath.GetBackups(serverId);
+            if (!Directory.Exists(folder))
+            {
+                return LocalAiResult.Success(rows.ToString(Formatting.None));
+            }
+
+            string prefix = "WGSM-Backup-Server-" + serverId + "-";
+            foreach (FileInfo file in new DirectoryInfo(folder).GetFiles("*.zip"))
+            {
+                if (!file.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var row = new JObject();
+                row["name"] = file.Name;
+                row["bytes"] = file.Length;
+                row["written"] = file.LastWriteTime.ToString("s");
+                rows.Add(row);
+            }
+
+            return LocalAiResult.Success(rows.ToString(Formatting.None));
+        }
+
+        private static LocalAiResult RestoreBackup(MainWindow window, string serverId, JObject arguments)
+        {
+            LocalAiResult confirm = NeedConfirm(arguments, "restore a backup on server " + serverId);
+            if (confirm != null)
+            {
+                return confirm;
+            }
+
+            string missing = RequireServer(window, serverId);
+            if (missing != null)
+            {
+                return LocalAiResult.Fail(missing);
+            }
+
+            if (StatusOf(window, serverId) != "Stopped")
+            {
+                return LocalAiResult.Fail("Stop the server before a restore.");
+            }
+
+            string backup = arguments.Value<string>("backup") ?? arguments.Value<string>("name");
+            string check = CheckBackupName(serverId, backup);
+            if (check != null)
+            {
+                return LocalAiResult.Fail(check);
+            }
+
+            return OnUi(window, async delegate
+            {
+                bool restored = await window.RestoreBackupForTools(serverId, backup);
+                return restored
+                    ? LocalAiResult.Success("Backup restored.")
+                    : LocalAiResult.Fail("The restore did not finish.");
+            });
+        }
+
+        private static LocalAiResult SendRcon(MainWindow window, string serverId, JObject arguments)
+        {
+            LocalAiResult confirm = NeedConfirm(arguments, "send an RCon command to server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -728,15 +1086,15 @@ namespace WindowsGSM.Functions.LocalAi
             string command = arguments.Value<string>("command");
             if (string.IsNullOrWhiteSpace(command))
             {
-                return "Pass command.";
+                return LocalAiResult.Fail("Pass command.");
             }
 
             return RunServer(window, serverId, "rcon", command);
         }
 
-        private static string KickPlayer(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult KickPlayer(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "kick a player on server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "kick a player on server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -745,7 +1103,7 @@ namespace WindowsGSM.Functions.LocalAi
             string player = arguments.Value<string>("player");
             if (string.IsNullOrWhiteSpace(player))
             {
-                return "Pass player.";
+                return LocalAiResult.Fail("Pass player.");
             }
 
             string reason = arguments.Value<string>("reason");
@@ -753,9 +1111,9 @@ namespace WindowsGSM.Functions.LocalAi
             return RunServer(window, serverId, "rcon", command);
         }
 
-        private static string BanPlayer(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult BanPlayer(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "ban a player on server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "ban a player on server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -764,7 +1122,7 @@ namespace WindowsGSM.Functions.LocalAi
             string player = arguments.Value<string>("player");
             if (string.IsNullOrWhiteSpace(player))
             {
-                return "Pass player.";
+                return LocalAiResult.Fail("Pass player.");
             }
 
             string minutes = arguments.Value<string>("minutes");
@@ -783,9 +1141,9 @@ namespace WindowsGSM.Functions.LocalAi
             return RunServer(window, serverId, "rcon", command);
         }
 
-        private static string SayServer(MainWindow window, string serverId, JObject arguments)
+        private static LocalAiResult SayServer(MainWindow window, string serverId, JObject arguments)
         {
-            string confirm = NeedConfirm(arguments, "say a message on server " + serverId);
+            LocalAiResult confirm = NeedConfirm(arguments, "say a message on server " + serverId);
             if (confirm != null)
             {
                 return confirm;
@@ -794,7 +1152,7 @@ namespace WindowsGSM.Functions.LocalAi
             string text = arguments.Value<string>("text");
             if (string.IsNullOrWhiteSpace(text))
             {
-                return "Pass text.";
+                return LocalAiResult.Fail("Pass text.");
             }
 
             string player = arguments.Value<string>("player");
@@ -802,73 +1160,266 @@ namespace WindowsGSM.Functions.LocalAi
             return RunServer(window, serverId, "rcon", command);
         }
 
-        private static string RunServer(MainWindow window, string serverId, string action, string command = null)
+        private static LocalAiResult RunServer(MainWindow window, string serverId, string action, string command = null)
         {
             string missing = RequireServer(window, serverId);
             if (missing != null)
             {
-                return missing;
+                return LocalAiResult.Fail(missing);
             }
 
             return OnUi(window, async delegate
             {
                 if (!window.IsServerExist(serverId))
                 {
-                    return "That server is gone.";
+                    return LocalAiResult.Fail("That server is gone.");
                 }
 
                 if (action == "start")
                 {
                     if (window.GetServerStatus(serverId) != MainWindow.ServerStatus.Stopped)
                     {
-                        return window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ".";
+                        return LocalAiResult.Fail(window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ".");
                     }
 
                     bool started = await window.StartServerById(serverId, "mcp", "MCP");
-                    return started ? "Started." : "The start did not finish.";
+                    return started
+                        ? LocalAiResult.Success(StatusReport(window, serverId, window.GetServerStatus(serverId).ToString()))
+                        : LocalAiResult.Fail("The start did not finish.");
                 }
 
                 if (action == "stop")
                 {
                     if (window.GetServerStatus(serverId) != MainWindow.ServerStatus.Started)
                     {
-                        return window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ".";
+                        return LocalAiResult.Fail(window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ".");
                     }
 
                     bool stopped = await window.StopServerById(serverId, "mcp", "MCP");
-                    return stopped ? "Stopped." : "The stop did not finish. Status is " + window.GetServerStatus(serverId) + ".";
+                    return stopped
+                        ? LocalAiResult.Success(StatusReport(window, serverId, window.GetServerStatus(serverId).ToString()))
+                        : LocalAiResult.Fail("The stop did not finish. Status is " + window.GetServerStatus(serverId) + ".");
                 }
 
                 if (action == "restart")
                 {
                     if (window.GetServerStatus(serverId) != MainWindow.ServerStatus.Started)
                     {
-                        return window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ".";
+                        return LocalAiResult.Fail(window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ".");
                     }
 
                     bool restarted = await window.RestartServerById(serverId, "mcp", "MCP");
-                    return restarted ? "Restarted." : "The restart did not finish. Status is " + window.GetServerStatus(serverId) + ".";
+                    return restarted
+                        ? LocalAiResult.Success(StatusReport(window, serverId, window.GetServerStatus(serverId).ToString()))
+                        : LocalAiResult.Fail("The restart did not finish. Status is " + window.GetServerStatus(serverId) + ".");
                 }
 
                 if (action == "backup")
                 {
                     if (window.GetServerStatus(serverId) != MainWindow.ServerStatus.Stopped)
                     {
-                        return "The backup did not finish. The server has to be stopped.";
+                        return LocalAiResult.Fail("The backup did not finish. The server has to be stopped.");
                     }
 
-                    bool backed = await window.BackupServerById(serverId, "mcp", "MCP");
-                    return backed ? "Backup finished." : "The backup did not finish. The server has to be stopped.";
+                    bool backed = await window.BackupServerForTools(serverId, "MCP backup");
+                    if (!backed)
+                    {
+                        return LocalAiResult.Fail("The backup did not finish.");
+                    }
+
+                    string newest = NewestBackup(serverId);
+                    return LocalAiResult.Success(string.IsNullOrWhiteSpace(newest) ? "Backup finished." : "Backup finished: " + newest);
                 }
 
                 if (window.GetServerStatus(serverId) != MainWindow.ServerStatus.Started)
                 {
-                    return window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ", so RCon was not sent.";
+                    return LocalAiResult.Fail(window.GetServerName(serverId) + " is " + window.GetServerStatus(serverId) + ", so RCon was not sent.");
                 }
 
                 string reply = await window.SendCommandById(serverId, command, "mcp", "MCP");
-                return string.IsNullOrWhiteSpace(reply) ? "Sent." : reply;
+                return LocalAiResult.Success(string.IsNullOrWhiteSpace(reply) ? "Sent." : reply);
             });
+        }
+
+        private static string StatusReport(MainWindow window, string serverId, string status)
+        {
+            var report = new StringBuilder();
+            report.Append("Status is ").Append(status).Append('.');
+            string console = ConsoleTail(window, serverId);
+            if (!string.IsNullOrWhiteSpace(console))
+            {
+                report.Append(Environment.NewLine).Append(console);
+            }
+
+            string log = LogTail(serverId);
+            if (!string.IsNullOrWhiteSpace(log))
+            {
+                report.Append(Environment.NewLine).Append(log);
+            }
+
+            return report.ToString();
+        }
+
+        private static string ConsoleTail(MainWindow window, string serverId)
+        {
+            try
+            {
+                int id;
+                if (!int.TryParse(serverId, out id) || !MainWindow._serverMetadata.ContainsKey(id) || MainWindow._serverMetadata[id] == null || MainWindow._serverMetadata[id].ServerConsole == null)
+                {
+                    return string.Empty;
+                }
+
+                string text = MainWindow._serverMetadata[id].ServerConsole.Get() ?? string.Empty;
+                if (text.Length > 2000)
+                {
+                    return text.Substring(text.Length - 2000);
+                }
+
+                return text;
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
+        }
+
+        private static string LogTail(string serverId)
+        {
+            try
+            {
+                var config = new ServerConfig(serverId);
+                if (ClassicServer.IsClassic(config.ServerGame))
+                {
+                    return ClassicServer.LatestLog(serverId, config.ServerGame);
+                }
+
+                if (config.ServerGame == DAYZ.FullName)
+                {
+                    return DayZCrashSummary.SummarizeWithTail(serverId);
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            return string.Empty;
+        }
+
+        private static bool IsReady(MainWindow window, string serverId, string status)
+        {
+            if (!status.Equals("Started", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var config = new ServerConfig(serverId);
+            try
+            {
+                if (ClassicServer.IsClassic(config.ServerGame))
+                {
+                    RconCommandResult result = ClassicRcon.CommandAsync(serverId, config.ServerGame, "players").GetAwaiter().GetResult();
+                    return result != null && result.Sent;
+                }
+
+                if (config.ServerGame == DAYZ.FullName)
+                {
+                    int port;
+                    if (!int.TryParse(config.ServerQueryPort, out port))
+                    {
+                        return false;
+                    }
+
+                    Dictionary<string, string> info = new A2S("127.0.0.1", port, 3).GetInfo().GetAwaiter().GetResult();
+                    return info != null && info.Count > 0;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static string NewestBackup(string serverId)
+        {
+            string folder = ServerPath.GetBackups(serverId);
+            if (!Directory.Exists(folder))
+            {
+                return null;
+            }
+
+            string prefix = "WGSM-Backup-Server-" + serverId + "-";
+            FileInfo newest = null;
+            foreach (FileInfo file in new DirectoryInfo(folder).GetFiles("*.zip"))
+            {
+                if (!file.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (newest == null || file.LastWriteTime > newest.LastWriteTime)
+                {
+                    newest = file;
+                }
+            }
+
+            return newest == null ? null : newest.Name;
+        }
+
+        private static string CheckBackupName(string serverId, string backup)
+        {
+            if (string.IsNullOrWhiteSpace(backup))
+            {
+                return "Pass backup.";
+            }
+
+            backup = backup.Trim();
+            if (backup.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || backup.IndexOf('\\') >= 0 || backup.IndexOf('/') >= 0)
+            {
+                return "That backup name is not valid.";
+            }
+
+            string prefix = "WGSM-Backup-Server-" + serverId + "-";
+            if (!backup.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || !backup.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                return "That backup does not belong to this server.";
+            }
+
+            return null;
+        }
+
+        private static void ReloadSettings(MainWindow window, string serverId)
+        {
+            if (window == null)
+            {
+                return;
+            }
+
+            window.Dispatcher.Invoke(delegate
+            {
+                window.ReloadServerSettings(serverId);
+            });
+        }
+
+        private static void SetFlag(string serverId, JObject arguments, string name, string setting)
+        {
+            if (arguments[name] != null)
+            {
+                ServerConfig.SetSetting(serverId, setting, Flag(arguments, name) ? "1" : "0");
+            }
+        }
+
+        private static string CheckPort(string value)
+        {
+            int port;
+            if (!int.TryParse(value, out port) || port < 1 || port > 65535)
+            {
+                return "That port is not valid.";
+            }
+
+            return null;
         }
 
         private static string RequireServer(MainWindow window, string serverId)
@@ -911,7 +1462,41 @@ namespace WindowsGSM.Functions.LocalAi
             return status;
         }
 
-        private static string OnUi(MainWindow window, Func<Task<string>> work)
+        private static LocalAiResult OnUi(MainWindow window, Func<Task<LocalAiResult>> work)
+        {
+            LocalAiResult result = null;
+            Exception error = null;
+            var done = new ManualResetEventSlim(false);
+            window.Dispatcher.BeginInvoke(new Action(async delegate
+            {
+                try
+                {
+                    result = await work();
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                finally
+                {
+                    done.Set();
+                }
+            }));
+
+            if (!done.Wait(TimeSpan.FromMinutes(10)))
+            {
+                return LocalAiResult.Fail("That action is still running in WindowsGSM.");
+            }
+
+            if (error != null)
+            {
+                throw error;
+            }
+
+            return result ?? LocalAiResult.Fail("WindowsGSM refused the call.");
+        }
+
+        private static string OnUiText(MainWindow window, Func<Task<string>> work)
         {
             string result = null;
             Exception error = null;
@@ -950,14 +1535,14 @@ namespace WindowsGSM.Functions.LocalAi
             return task.GetAwaiter().GetResult();
         }
 
-        private static string NeedConfirm(JObject arguments, string action)
+        private static LocalAiResult NeedConfirm(JObject arguments, string action)
         {
             if (Confirmed(arguments))
             {
                 return null;
             }
 
-            return "Pass confirm=yes to " + action + ".";
+            return LocalAiResult.Fail("Pass confirm=yes to " + action + ".");
         }
 
         private static bool Confirmed(JObject arguments)

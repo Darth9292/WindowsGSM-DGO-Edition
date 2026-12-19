@@ -5109,6 +5109,33 @@ namespace WindowsGSM
             return await GameServer_Backup(server, note);
         }
 
+        public async Task<bool> RestoreBackupForTools(string serverId, string backupFile)
+        {
+            var server = GetServerTableById(serverId);
+            if (server == null) { return false; }
+
+            return await GameServer_RestoreBackup(server, backupFile);
+        }
+
+        public void ReloadServerSettings(string serverId)
+        {
+            if (!IsServerExist(serverId))
+            {
+                return;
+            }
+
+            var config = new ServerConfig(serverId);
+            SaveServerConfigToServerMetadata(serverId, config);
+            ApplyEndpointFromConfig(serverId);
+            var row = GetServerTableById(serverId);
+            if (row != null)
+            {
+                row.Name = config.ServerName;
+                row.Defaultmap = config.ServerMap;
+                ServerGrid.Items.Refresh();
+            }
+        }
+
         public void ApplyEndpointFromConfig(string serverId)
         {
             var row = GetServerTableById(serverId);

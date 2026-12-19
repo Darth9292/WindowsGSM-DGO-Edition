@@ -114,15 +114,14 @@ namespace WindowsGSM.Functions.LocalAi
 
         public static string Handle(string name, JObject arguments)
         {
-            try
-            {
-                string result = Dispatch(name, arguments ?? new JObject());
-                return LocalAiRedact.Apply(result);
-            }
-            catch (Exception ex)
-            {
-                return LocalAiRedact.Apply(ex.Message);
-            }
+            return HandleResult(name, arguments).ReplyText();
+        }
+
+        public static LocalAiResult HandleResult(string name, JObject arguments)
+        {
+            LocalAiResult result = Dispatch(name, arguments ?? new JObject());
+            result.Text = LocalAiRedact.Apply(result.Text);
+            return result;
         }
 
         private static void StartListener(IPAddress address, int port)
@@ -211,10 +210,19 @@ namespace WindowsGSM.Functions.LocalAi
                         {
                             string name = payload.Value<string>("name") ?? string.Empty;
                             JObject arguments = payload["arguments"] as JObject ?? new JObject();
-                            string text = Handle(name, arguments);
+                            LocalAiResult result = HandleResult(name, arguments);
                             var reply = new JObject();
-                            reply["ok"] = true;
-                            reply["text"] = text;
+                            if (!result.Ok)
+                            {
+                                reply["ok"] = false;
+                                reply["error"] = result.Text;
+                            }
+                            else
+                            {
+                                reply["ok"] = true;
+                                reply["text"] = result.Text;
+                            }
+
                             responseBody = reply.ToString(Formatting.None);
                         }
                     }
@@ -235,23 +243,23 @@ namespace WindowsGSM.Functions.LocalAi
             }
         }
 
-        private static string Dispatch(string name, JObject arguments)
+        private static LocalAiResult Dispatch(string name, JObject arguments)
         {
             if (name == "list_servers")
             {
-                return ListServers();
+                return LocalAiResult.Success(ListServers());
             }
 
             string serverId = arguments.Value<string>("serverId") ?? arguments.Value<string>("server_id");
             if (string.IsNullOrWhiteSpace(serverId))
             {
-                return "Pass serverId.";
+                return LocalAiResult.Fail("Pass serverId.");
             }
 
             string missing = RequireExistingServer(serverId);
             if (missing != null)
             {
-                return missing;
+                return LocalAiResult.Fail(missing);
             }
 
             serverId = serverId.Trim();
@@ -259,7 +267,7 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (name == "server_status")
             {
-                return ServerStatus(serverId);
+                return LocalAiResult.Success(ServerStatus(serverId));
             }
 
             if (name == "run_start_check")
@@ -274,41 +282,57 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (name == "list_mission_files")
             {
-                return ListMissionFiles(serverId);
+                return LocalAiResult.Success(ListMissionFiles(serverId));
+            }
+
+            if (name == "list_files")
+            {
+                return LocalAiFiles.List(serverId, arguments.Value<string>("path"));
+            }
+
+            if (name == "search_files")
+            {
+                return LocalAiFiles.Search(serverId, arguments.Value<string>("query"), arguments.Value<string>("path"), Flag(arguments, "regex"));
             }
 
             if (name == "read_mission_file")
             {
-                return ReadMissionFile(serverId, arguments.Value<string>("path"));
+                return LocalAiFiles.Read(serverId, arguments.Value<string>("path"), arguments);
             }
 
             if (name == "write_mission_file")
             {
-                string confirm = arguments.Value<string>("confirm");
-                if (string.IsNullOrWhiteSpace(confirm)
-                    || !(confirm.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase)
-                        || confirm.Trim().Equals("true", StringComparison.OrdinalIgnoreCase)
-                        || confirm.Trim() == "1"))
+                if (!Confirmed(arguments))
                 {
-                    return "Pass confirm=yes to write a file on server " + serverId + ".";
+                    return LocalAiResult.Fail("Pass confirm=yes to write a file on server " + serverId + ".");
                 }
 
                 string writePath = arguments.Value<string>("path");
-                if (!IsWritableText(writePath))
+                if (!LocalAiFiles.IsWritableText(writePath))
                 {
-                    return "That file type cannot be written.";
+                    return LocalAiResult.Fail("That file type cannot be written.");
                 }
 
                 return WriteMissionFile(serverId, writePath, arguments.Value<string>("text"));
             }
 
-            string extra = LocalAiActions.TryHandle(_window, name, arguments);
+            if (name == "patch_mission_file")
+            {
+                if (!Confirmed(arguments))
+                {
+                    return LocalAiResult.Fail("Pass confirm=yes to patch a file on server " + serverId + ".");
+                }
+
+                return PatchMissionFile(serverId, arguments);
+            }
+
+            LocalAiResult extra = LocalAiActions.TryHandle(_window, name, arguments);
             if (extra != null)
             {
                 return extra;
             }
 
-            return "Unknown tool.";
+            return LocalAiResult.Fail("Unknown tool.");
         }
 
         private static string RequireExistingServer(string serverId)
@@ -329,6 +353,32 @@ namespace WindowsGSM.Functions.LocalAi
                 exists = _window.IsServerExist(serverId.Trim());
             });
             return exists ? null : "That server is gone.";
+        }
+
+        private static bool Confirmed(JObject arguments)
+        {
+            if (arguments == null || arguments["confirm"] == null)
+            {
+                return false;
+            }
+
+            string value = arguments["confirm"].ToString().Trim();
+            return value.Equals("yes", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("true", StringComparison.OrdinalIgnoreCase)
+                || value == "1";
+        }
+
+        private static bool Flag(JObject arguments, string name)
+        {
+            if (arguments == null || arguments[name] == null)
+            {
+                return false;
+            }
+
+            string value = arguments[name].ToString().Trim();
+            return value.Equals("yes", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("true", StringComparison.OrdinalIgnoreCase)
+                || value == "1";
         }
 
         private static string ListServers()
@@ -389,17 +439,17 @@ namespace WindowsGSM.Functions.LocalAi
             return row.ToString(Formatting.None);
         }
 
-        private static string StartCheck(string serverId)
+        private static LocalAiResult StartCheck(string serverId)
         {
             var config = new ServerConfig(serverId);
             if (ClassicServer.IsClassic(config.ServerGame))
             {
-                return string.Join(Environment.NewLine, ClassicServer.Check(serverId, config.ServerGame));
+                return LocalAiResult.Success(string.Join(Environment.NewLine, ClassicServer.Check(serverId, config.ServerGame)));
             }
 
             if (config.ServerGame != DAYZ.FullName)
             {
-                return "Start check through this tool is for DayZ, DayZ Mod, or DayZ Epoch.";
+                return LocalAiResult.Fail("Start check through this tool is for DayZ, DayZ Mod, or DayZ Epoch.");
             }
 
             IEnumerable<string> others = null;
@@ -414,23 +464,23 @@ namespace WindowsGSM.Functions.LocalAi
                 lines.Add((check.Problem ? "Problem: " : "Note: ") + check.Text);
             }
 
-            return string.Join(Environment.NewLine, lines.ToArray());
+            return LocalAiResult.Success(string.Join(Environment.NewLine, lines.ToArray()));
         }
 
-        private static string ReadLog(string serverId)
+        private static LocalAiResult ReadLog(string serverId)
         {
             var config = new ServerConfig(serverId);
             if (config.ServerGame == DAYZ.FullName)
             {
-                return DayZCrashSummary.Summarize(serverId);
+                return LocalAiResult.Success(DayZCrashSummary.SummarizeWithTail(serverId));
             }
 
             if (ClassicServer.IsClassic(config.ServerGame))
             {
-                return ClassicServer.LatestLog(serverId, config.ServerGame);
+                return LocalAiResult.Success(ClassicServer.LatestLog(serverId, config.ServerGame));
             }
 
-            return "No DayZ crash summary for this game. Status is " + StatusText(serverId) + ".";
+            return LocalAiResult.Fail("No DayZ crash summary for this game. Status is " + StatusText(serverId) + ".");
         }
 
         private static string ListMissionFiles(string serverId)
@@ -450,6 +500,7 @@ namespace WindowsGSM.Functions.LocalAi
                     rows.Add(row);
                 }
 
+                AddProfileFiles(rows, ClassicServer.Profile(serverId, config.ServerGame), epoch ? "epoch-config" : "dayzmod-config");
                 return rows.ToString(Formatting.None);
             }
 
@@ -473,92 +524,135 @@ namespace WindowsGSM.Functions.LocalAi
                 rows.Add(row);
             }
 
+            string serverCfg = Path.Combine(ServerPath.GetServersServerFiles(serverId), "serverDZ.cfg");
+            var cfgRow = new JObject();
+            cfgRow["path"] = "serverfiles\\serverDZ.cfg";
+            cfgRow["kind"] = "config";
+            cfgRow["exists"] = File.Exists(serverCfg);
+            cfgRow["bytes"] = File.Exists(serverCfg) ? new FileInfo(serverCfg).Length : 0;
+            rows.Add(cfgRow);
+
             return rows.ToString(Formatting.None);
         }
 
-        private static string ReadMissionFile(string serverId, string path)
+        private static void AddProfileFiles(JArray rows, string folder, string prefix)
         {
-            path = NormalizeToolPath(path);
-            string expansion = ResolveExpansionPath(serverId, path);
-            if (expansion != null)
+            if (!Directory.Exists(folder))
             {
-                if (!File.Exists(expansion))
+                return;
+            }
+
+            foreach (string file in Directory.GetFiles(folder, "*.*", SearchOption.AllDirectories))
+            {
+                if (!LocalAiFiles.IsWritableText(file) || LocalAiFiles.SecretNote(file, false) != null)
                 {
-                    return "That file is not on disk.";
+                    continue;
                 }
 
-                string expansionText = File.ReadAllText(expansion);
-                if (expansionText.Length > 400000)
-                {
-                    return expansionText.Substring(0, 400000) + Environment.NewLine + "[truncated]";
-                }
-
-                return expansionText;
+                string relative = prefix + "\\" + file.Substring(folder.TrimEnd('\\').Length).TrimStart('\\');
+                var row = new JObject();
+                row["path"] = relative;
+                row["kind"] = "profile";
+                row["exists"] = true;
+                row["bytes"] = new FileInfo(file).Length;
+                rows.Add(row);
             }
-
-            string full = ResolveToolPath(serverId, path);
-            string secret = SecretFileNote(full, false);
-            if (secret != null)
-            {
-                return secret;
-            }
-
-            if (!File.Exists(full))
-            {
-                return "That file is not on disk.";
-            }
-
-            string text = File.ReadAllText(full);
-            if (text.Length > 400000)
-            {
-                return text.Substring(0, 400000) + Environment.NewLine + "[truncated]";
-            }
-
-            return text;
         }
 
-        private static string WriteMissionFile(string serverId, string path, string text)
+        private static LocalAiResult PatchMissionFile(string serverId, JObject arguments)
         {
-            string relative = NormalizeToolPath(path);
-            string expansion = ResolveExpansionPath(serverId, relative);
+            string path = arguments.Value<string>("path");
+            if (!LocalAiFiles.IsWritableText(path))
+            {
+                return LocalAiResult.Fail("That file type cannot be written.");
+            }
+
+            string full;
+            LocalAiResult error;
+            string current = LocalAiFiles.ReadFull(serverId, path, out full, out error);
+            if (error != null)
+            {
+                return error;
+            }
+
+            string patchError;
+            string next = LocalAiFiles.ApplyPatch(current, arguments.Value<string>("old_string"), arguments.Value<string>("new_string"), out patchError);
+            if (patchError != null)
+            {
+                return LocalAiResult.Fail(patchError);
+            }
+
+            return WriteMissionFile(serverId, path, next);
+        }
+
+        private static LocalAiResult WriteMissionFile(string serverId, string path, string text)
+        {
+            string relative = LocalAiFiles.Normalize(path);
+            string expansion = LocalAiFiles.ResolveExpansionPath(serverId, relative);
             if (expansion != null)
             {
+                string expansionSecret = LocalAiFiles.SecretNote(expansion, true);
+                if (expansionSecret != null)
+                {
+                    return LocalAiResult.Fail(expansionSecret);
+                }
+
                 var file = new DayZExpansionFile();
                 file.FullPath = expansion;
                 file.RelativePath = relative;
                 string expansionError = DayZExpansionFiles.SaveRaw(serverId, file, text ?? string.Empty);
-                return expansionError ?? "Saved. Restart the server so DayZ loads the change.";
+                return expansionError == null
+                    ? LocalAiResult.Success("Saved. Restart the server so DayZ loads the change.")
+                    : LocalAiResult.Fail(expansionError);
             }
 
             var config = new ServerConfig(serverId);
-            if (ClassicServer.IsClassic(config.ServerGame) && IsMissionRelative(relative))
+            if (ClassicServer.IsClassic(config.ServerGame) && LocalAiFiles.IsMissionRelative(relative))
             {
+                string classicFull = ClassicMissionFiles.Resolve(serverId, ClassicServer.IsEpoch(config.ServerGame), relative);
+                string classicSecret = LocalAiFiles.SecretNote(classicFull, true);
+                if (classicSecret != null)
+                {
+                    return LocalAiResult.Fail(classicSecret);
+                }
+
                 string classicError = ClassicMissionFiles.Save(serverId, ClassicServer.IsEpoch(config.ServerGame), relative, text ?? string.Empty);
-                return classicError ?? "Saved. Restart the server so the mission loads the change.";
+                return classicError == null
+                    ? LocalAiResult.Success("Saved. Restart the server so the mission loads the change.")
+                    : LocalAiResult.Fail(classicError);
             }
 
-            if (IsMissionRelative(relative))
+            if (LocalAiFiles.IsMissionRelative(relative))
             {
+                string missionFull = DayZMissionFiles.ResolveMissionPath(serverId, relative);
+                string missionSecret = LocalAiFiles.SecretNote(missionFull, true);
+                if (missionSecret != null)
+                {
+                    return LocalAiResult.Fail(missionSecret);
+                }
+
                 string error = DayZMissionFiles.Save(serverId, relative, text ?? string.Empty);
-                return error ?? "Saved. Restart the server so DayZ loads the change.";
+                return error == null
+                    ? LocalAiResult.Success("Saved. Restart the server so DayZ loads the change.")
+                    : LocalAiResult.Fail(error);
             }
 
-            string full = DayZMissionFiles.ResolveServerPath(serverId, relative);
-            if (!DayZMissionFiles.IsAllowedServerFile(serverId, full))
+            string full = LocalAiFiles.ResolveServerPath(serverId, relative);
+            if (!LocalAiFiles.IsAllowed(serverId, full))
             {
-                return "That path is outside this server.";
+                return LocalAiResult.Fail("That path is outside this server.");
             }
 
-            string secret = SecretFileNote(full, true);
+            string secret = LocalAiFiles.SecretNote(full, true);
             if (secret != null)
             {
-                return secret;
+                return LocalAiResult.Fail(secret);
             }
 
             string check = DayZMissionFiles.Validate(relative, text ?? string.Empty);
             if (check != null)
             {
-                return check;
+                return LocalAiResult.Fail(check);
             }
 
             if (File.Exists(full))
@@ -571,88 +665,7 @@ namespace WindowsGSM.Functions.LocalAi
 
             Directory.CreateDirectory(Path.GetDirectoryName(full));
             File.WriteAllText(full, text ?? string.Empty, new UTF8Encoding(false));
-            return "Saved.";
-        }
-
-        private static string ResolveToolPath(string serverId, string path)
-        {
-            string relative = NormalizeToolPath(path);
-            var config = new ServerConfig(serverId);
-            if (ClassicServer.IsClassic(config.ServerGame) && IsMissionRelative(relative))
-            {
-                return ClassicMissionFiles.Resolve(serverId, ClassicServer.IsEpoch(config.ServerGame), relative);
-            }
-
-            if (IsMissionRelative(relative))
-            {
-                return DayZMissionFiles.ResolveMissionPath(serverId, relative);
-            }
-
-            return DayZMissionFiles.ResolveServerPath(serverId, relative);
-        }
-
-        private static string ResolveExpansionPath(string serverId, string path)
-        {
-            string relative = (path ?? string.Empty).Replace('/', '\\');
-            if (relative.StartsWith("ExpansionMod\\", StringComparison.OrdinalIgnoreCase))
-            {
-                if (relative.IndexOf("..", StringComparison.Ordinal) >= 0)
-                {
-                    throw new InvalidOperationException("That path is outside this server.");
-                }
-
-                string root = Path.GetFullPath(DayZExpansionFiles.ProfilesRoot(serverId));
-                string full = Path.GetFullPath(Path.Combine(root, relative));
-                string prefix = root.TrimEnd('\\') + "\\";
-                if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException("That path is outside this server.");
-                }
-
-                return full;
-            }
-
-            return null;
-        }
-
-        private static string NormalizeToolPath(string path)
-        {
-            string relative = (path ?? string.Empty).Replace('/', '\\').TrimStart('\\');
-            if (relative.Equals("WindowsGSM.cfg", StringComparison.OrdinalIgnoreCase))
-            {
-                return "configs\\WindowsGSM.cfg";
-            }
-
-            return relative;
-        }
-
-        private static bool IsWritableText(string path)
-        {
-            string ext = Path.GetExtension(path ?? string.Empty);
-            return ext.Equals(".xml", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".json", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".cfg", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".txt", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".sqf", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".hpp", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".fsm", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".ext", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".cpp", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool IsMissionRelative(string relative)
-        {
-            if (string.IsNullOrWhiteSpace(relative))
-            {
-                return false;
-            }
-
-            if (relative.StartsWith("mpmissions\\", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("configs\\", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("serverfiles\\", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("profiles\\", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            return true;
+            return LocalAiResult.Success("Saved.");
         }
 
         private static string BuildStatus()
@@ -706,38 +719,6 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             return string.Empty;
-        }
-
-        private static string SecretFileNote(string fullPath, bool write)
-        {
-            string name = Path.GetFileName(fullPath ?? string.Empty);
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                return null;
-            }
-
-            if (name.EndsWith("-admin.txt", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith("-password.txt", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith("-hive.txt", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith(".token", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("local-ai.token", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("modio", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("curseforge", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("nexus", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("abiotic-modio-token", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("eco-modio-token", StringComparison.OrdinalIgnoreCase))
-            {
-                return write
-                    ? "That secret file cannot be written through AI tools."
-                    : "That secret file cannot be read through AI tools. Hive login is available from read_hive, with the password hidden.";
-            }
-
-            if (write && (name.Equals("WindowsGSM.cfg", StringComparison.OrdinalIgnoreCase) || name.Equals("BEServer.cfg", StringComparison.OrdinalIgnoreCase)))
-            {
-                return "That settings file cannot be written through AI tools. Use the WindowsGSM desks.";
-            }
-
-            return null;
         }
 
         private static string StatusText(string serverId)
