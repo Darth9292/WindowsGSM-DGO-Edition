@@ -197,7 +197,7 @@ namespace WindowsGSM
                 }
                 else if (pack.Map)
                 {
-                    notes.Add("The mission stays Chernarus until that map's mission is in MPMissions.");
+                    notes.Add("A mission inside this pack is copied into MPMissions. One map selects that mission. More than one leaves Chernarus selected until Settings chooses one.");
                 }
 
                 _mods.Add(new ModRow

@@ -315,22 +315,23 @@ The restart time stays on the server page. **Save schedule** stores the extras:
 
 ## DayZ Mod
 
-**Arma 2: DayZ Mod** is the original DayZ mod, separate from DayZ Standalone. Install uses the SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. Arma II: DayZ Mod (224580) is free once those are owned. The install puts Arma 2 down first, then Operation Arrowhead, then the dedicated server, then 224580 in that same folder. `steam_appid.txt` is 224580, so the server is the one players see when they launch Arma II: DayZ Mod from Steam.
+**Arma 2: DayZ Mod** is the original DayZ mod, separate from DayZ Standalone. Install uses the SteamCMD account, which needs to own Arma 2 and Arma 2: Operation Arrowhead. Arma II: DayZ Mod (224580) is free once those are owned. The install puts Arma 2 down first, then Operation Arrowhead, then the dedicated server, then 224580 in that same folder. `steam_appid.txt` is 224580, so the server is the one players see when they launch Arma II: DayZ Mod from Steam. Players join with the DayZ Classic Patcher **Play DayZ** button, which moves CorePatch aside before the game starts. Import needs `arma2oaserver.exe` and the DayZ Mod folder in that same path.
 
 Game UDP 2302, query UDP 2303, Steam UDP 2304, and BattlEye RCon on the game port, UDP 2302. The next server steps four ports ahead. Arma 2 sets the query port to the game port plus 1, and the server log prints that number as Steam Query Port. Chernarus is the stock mission. The launch line uses `-mod=@DayZ;@hive` plus any extra packs, and `-name=dayzmod`.
 
 The server config, BattlEye, and hive file sit in `dayzmod-config` next to the server files, outside the game folder. The admin password is written once to `configs\dayzmod-admin.txt`. BattlEye RCon uses that same password. Classic RCon dials the game port. Stop sends `#shutdown` through RCon, waits, then closes the process if it is still running.
 
-The first start downloads the official DayZ Mod 1.9.0 hive and Chernarus mission, then starts a database that listens on `127.0.0.1` port 3316. Characters, tents, and vehicles are stored there. The login is written to `configs\dayzmod-hive.txt`. `Local=0` leaves the database to the operator and uses the host in that file. The database files sit in `dayzmod-mariadb` next to `WindowsGSM.exe`. The database keeps running after the game stops, so a restart keeps the same characters. Every DayZ Mod server on that install shares the program and the `dayzhivemind` account, and gets its own database. The first start also installs the Visual C++ runtimes the hive needs, when they are missing.
+The first start downloads the official DayZ Mod 1.9.0 hive and Chernarus mission, then starts a database that listens on `127.0.0.1` port 3316. Characters, tents, and vehicles are stored there. The login is written to `configs\dayzmod-hive.txt`. `Local=0` leaves the database to the operator and uses the host in that file. The database files sit in `dayzmod-mariadb` next to `WindowsGSM.exe`. The database keeps running after the game stops, so a restart keeps the same characters. Every DayZ Mod server on that install shares the program and the `dayzhivemind` account, and gets its own database. The first start also installs the Visual C++ runtimes the hive needs, when they are missing. Start stops if the hive, the server addon, the mission, or the local database did not finish. Update waits for SteamCMD, then refreshes the 1.9.0 hive.
 
 **Tools → DayZ Mod Tools** tabs are Settings, Hive, Mods, Files, Loot, Start check, RCon, and Latest log.
 
 * **Settings** edits the server config and shared ports.
 * **Hive** edits the hive login.
-* **Mods** is the DayZ Launcher list, with version, size, and whether the pack has a signature key. A checked pack is written to `configs\dayzmod-mods.txt` and downloaded on the next start, or immediately with Download checked. `@hive` and `@dayz` stay first. A pack with no key is saved and left off the mod line while signature checks are on. The switch to load those packs turns signature checks off for that server. The launcher list has no server mission, so Chernarus stays the mission until that map's mission is in `MPMissions`.
+* **Mods** is the DayZ Launcher list, with version, size, and whether the pack has a signature key. A checked pack is written to `configs\dayzmod-mods.txt` and downloaded on the next start, or immediately with Download checked. `@hive` and `@dayz` stay first. A pack with no key is saved and left off the mod line while signature checks are on. The switch to load those packs turns signature checks off for that server. A mission inside a checked map pack is copied into `MPMissions`. One map selects that mission. More than one leaves Chernarus selected until Settings chooses one.
 * **Files** unpacks a packed mission and opens the mission text in the raw editor.
-* **Copy pack files** copies loot spawn scripts and `CfgLoot` tables into the mission under `dgo_loot` and retargets `description.ext`, `init.sqf`, `server_monitor.sqf`, and the loot-pile scheduler so later loot edits stay in the mission. Opening DayZ Mod Tools does not copy those files. The packed `dayz_server` and `dayz_code` files stay in place.
-* **Loot** edits `config.sqf` loot and preset settings after those copies exist.
+* **Copy pack files** copies loot spawn scripts and `CfgLoot` tables into the mission under `dgo_loot` and retargets `description.ext`, `init.sqf`, `server_monitor.sqf`, and the loot-pile scheduler so later loot edits stay in the mission. Opening DayZ Mod Tools does not copy those files. The packed `dayz_server` and `dayz_code` files stay in place. The copy stops if those packed files are missing or the mission copies are incomplete.
+* **Loot** edits `config.sqf` loot and preset settings, and the copied `CfgLoot` chance and item rows, after those copies exist.
+* **Start check** looks for the executable, the DayZ Mod folder, the 1.9.0 hive, the mission, signature keys, BattlEye, and port overlaps.
 * **RCon** lists players, kick, ban, tell, and shutdown. The same commands work from the server command box.
 
 DayZ Mod does not use Steam Workshop. Extra maps and mods come from the DayZ Launcher list.
@@ -528,17 +529,25 @@ Run `players` first. The player number is only good until that person reconnects
 
 ## Local AI tools
 
-WindowsGSM can expose an MCP listener so Cursor or another MCP client can manage servers. Both switches stay off until they are turned on.
+WindowsGSM can expose an MCP listener so Cursor or another MCP client can manage servers. Both switches stay off until they are turned on. Settings shows whether the listener is up.
 
-**Allow local AI tools** listens on `127.0.0.1` only, port 18765, and writes a token to `configs\local-ai.token`. Software Updates and the patcher put `WindowsGSM.Mcp.exe` in the same folder as `WindowsGSM.exe`. In Cursor, add an MCP server whose command is that exe. Set `WGSM_PATH` to the WindowsGSM folder if the exe is launched from somewhere else.
+**Allow local AI tools** listens on `127.0.0.1` only, port 18765, and writes a token to `configs\local-ai.token`. Software Updates and the patcher put `WindowsGSM.Mcp.exe` in the same folder as `WindowsGSM.exe`. Press **Copy local Cursor setup** and add that MCP server in Cursor. Set `WGSM_PATH` to the WindowsGSM folder if the exe is launched from somewhere else.
 
-**Allow remote AI tools** binds only to the private or tunnel address typed in Settings, for example `192.168.1.10`. A public address is refused. Copy `configs\local-ai.token` from that machine to the Cursor PC. Launch `WindowsGSM.Mcp.exe` with `--url http://192.168.1.10:18765/` and `--token-file` pointing at the copied token, or set `WGSM_AI_URL` and `WGSM_AI_TOKEN`. The firewall on the server machine has to allow that port on the tunnel.
+**Allow remote AI tools** binds only to the private or tunnel address typed in Settings, for example `192.168.1.10`. A public address and `127.0.0.1` are refused. Settings fills a private address already on that machine when the box is empty. Windows Firewall then allows port 18765 from private and tunnel addresses, and blocks that port from the public internet. The listener also refuses a client that is not on a private, tunnel, or loopback address.
 
-File tools: `list_servers`, `server_status`, `run_start_check`, `read_log`, `list_mission_files`, `read_mission_file`, `write_mission_file`. A mission path such as `db\types.xml` is under the current mission. `serverfiles\serverDZ.cfg` and `configs\WindowsGSM.cfg` are the other allowed files. Expansion Market files use `ExpansionMod\Market\...`. File tools stay inside that server's `serverfiles`, `configs`, and profiles.
+Remote setup:
+
+1. On the WindowsGSM machine, type the private or tunnel address, turn on **Allow remote AI tools**, and leave WindowsGSM open.
+2. Copy `WindowsGSM.Mcp.exe` from that WindowsGSM folder to the Cursor PC.
+3. Press **Copy AI token** and save that token as `local-ai.token` next to the copied exe. Keep the token off chat and public pastes.
+4. Press **Copy remote Cursor setup** and add that MCP server in Cursor. Set `command` to the full path of the copied `WindowsGSM.Mcp.exe`. `--token-file` and `WGSM_AI_TOKEN` still work if the token lives somewhere else.
+5. `WindowsGSM.Mcp.exe` refuses a public URL, a public name, and https. The tunnel is the encryption. The token is still required on every call. The listener accepts POST only, and it drops a request larger than 2 MB.
+
+File tools: `list_servers`, `server_status`, `run_start_check`, `read_log`, `list_mission_files`, `read_mission_file`, `write_mission_file`. A mission path such as `db\types.xml` is under the current mission. `serverfiles\serverDZ.cfg` and `configs\WindowsGSM.cfg` are the other allowed files. Expansion Market files use `ExpansionMod\Market\...`. File tools stay inside that server's `serverfiles`, `configs`, and profiles. Admin password files, hive login files, join-password files, and the AI token cannot be read or written. `WindowsGSM.cfg` and BattlEye `BEServer.cfg` can be read with secrets hidden, and they cannot be written. Hive login is `read_hive`, with the password hidden.
 
 Desk tools: `list_desks`, `read_settings`, `read_schedule`, `write_schedule`, `read_console`, `list_players`, `list_bans`, `add_ban`, `remove_ban`, `read_hive`, `write_hive`, `list_mods`, `set_mod_enabled`, `apply_mods`, `update_mods`, `start_server`, `stop_server`, `restart_server`, `backup_server`, `send_rcon`, `kick_player`, `ban_player`, `say_server`.
 
-Writes use the same backup and XML or JSON check as the Files tab. Replies hide passwords, RCon secrets, Steam tokens, GSLT values, hive passwords, and catalog keys. There is no shell and no Discord token. `write_mission_file`, start, stop, restart, backup, RCon, kick, ban, say, hive writes, schedule writes, and mod changes need `confirm=yes`.
+Writes use the same backup and XML or JSON check as the Files tab. Replies hide passwords, RCon secrets, Steam tokens, GSLT values, hive passwords, Discord webhooks, and catalog keys. There is no shell and no Discord token. `write_mission_file`, start, stop, restart, backup, RCon, kick, ban, say, hive writes, schedule writes, and mod changes need `confirm=yes`.
 
 ## Other dedicated servers
 

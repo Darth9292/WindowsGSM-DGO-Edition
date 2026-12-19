@@ -44,7 +44,19 @@ namespace WindowsGSM.Mcp
         {
             _root = FindRoot(args);
             _url = FindUrl(args);
-            _token = FindToken(args);
+            string tokenError = LoadToken(args);
+            if (tokenError != null)
+            {
+                Console.Error.WriteLine(tokenError);
+                return 1;
+            }
+
+            string urlError = CheckUrl(_url);
+            if (urlError != null)
+            {
+                Console.Error.WriteLine(urlError);
+                return 1;
+            }
             while (true)
             {
                 JObject message = ReadMessage();
@@ -177,7 +189,9 @@ namespace WindowsGSM.Mcp
             {
                 if (!File.Exists(tokenPath))
                 {
-                    throw new InvalidOperationException("Turn on Allow local AI tools in WindowsGSM Settings first.");
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(_url)
+                        ? "Turn on Allow local AI tools in WindowsGSM Settings first."
+                        : "Put local-ai.token next to WindowsGSM.Mcp.exe, or pass --token-file, or set WGSM_AI_TOKEN.");
                 }
 
                 token = File.ReadAllText(tokenPath).Trim();
@@ -203,6 +217,7 @@ namespace WindowsGSM.Mcp
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = "POST";
             request.ContentType = "application/json";
+            request.Headers["Authorization"] = "Bearer " + token;
             request.Timeout = 600000;
             byte[] bytes = Encoding.UTF8.GetBytes(body);
             request.ContentLength = bytes.Length;
@@ -349,18 +364,121 @@ namespace WindowsGSM.Mcp
             return string.IsNullOrWhiteSpace(env) ? string.Empty : env.Trim();
         }
 
-        private static string FindToken(string[] args)
+        private static string CheckUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return null;
+            }
+
+            Uri parsed;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out parsed) || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
+            {
+                return "Remote AI tools use an http address on a private or tunnel IP, for example http://192.168.1.10:18765/.";
+            }
+
+            if (parsed.Scheme == Uri.UriSchemeHttps)
+            {
+                return "Remote AI tools stay on the private tunnel. Use http on that tunnel address.";
+            }
+
+            string host = parsed.Host;
+            if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            IPAddress ip;
+            if (!IPAddress.TryParse(host, out ip))
+            {
+                return "Remote AI tools need the private or tunnel IP, not a public name.";
+            }
+
+            if (IPAddress.IsLoopback(ip))
+            {
+                return null;
+            }
+
+            byte[] bytes = ip.GetAddressBytes();
+            if (bytes.Length != 4)
+            {
+                return "Remote AI tools listen on an IPv4 private or tunnel address.";
+            }
+
+            if (bytes[0] == 10 || (bytes[0] == 192 && bytes[1] == 168) || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127))
+            {
+                return null;
+            }
+
+            return "Remote AI tools stay on a private or tunnel address. A public address is refused.";
+        }
+
+        private static string LoadToken(string[] args)
         {
             for (int i = 0; i < args.Length - 1; i++)
             {
-                if (args[i] == "--token-file" && File.Exists(args[i + 1]))
+                if (args[i] != "--token-file")
                 {
-                    return File.ReadAllText(args[i + 1]).Trim();
+                    continue;
                 }
+
+                string path = ResolveTokenPath(args[i + 1]);
+                if (path == null)
+                {
+                    return "The AI token file was not found. Put local-ai.token next to WindowsGSM.Mcp.exe, or pass the full path to --token-file.";
+                }
+
+                _token = File.ReadAllText(path).Trim();
+                return string.IsNullOrWhiteSpace(_token) ? "The AI token file is empty." : null;
             }
 
             string env = Environment.GetEnvironmentVariable("WGSM_AI_TOKEN");
-            return string.IsNullOrWhiteSpace(env) ? string.Empty : env.Trim();
+            if (!string.IsNullOrWhiteSpace(env))
+            {
+                _token = env.Trim();
+                return null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(_url))
+            {
+                string beside = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "local-ai.token");
+                if (File.Exists(beside))
+                {
+                    _token = File.ReadAllText(beside).Trim();
+                }
+            }
+
+            return null;
+        }
+
+        private static string ResolveTokenPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return null;
+            }
+
+            if (File.Exists(path))
+            {
+                return Path.GetFullPath(path);
+            }
+
+            string beside = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path);
+            if (File.Exists(beside))
+            {
+                return beside;
+            }
+
+            if (!string.IsNullOrWhiteSpace(_root))
+            {
+                string rooted = Path.Combine(_root, path);
+                if (File.Exists(rooted))
+                {
+                    return rooted;
+                }
+            }
+
+            return null;
         }
 
         private static JObject ReadMessage()

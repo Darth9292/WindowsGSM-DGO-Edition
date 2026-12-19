@@ -26,7 +26,7 @@ namespace WindowsGSM
             else
             {
                 EpochTraderTab.Visibility = Visibility.Collapsed;
-                EpochLootGrid.Visibility = Visibility.Collapsed;
+                EpochLootGrid.Visibility = Visibility.Visible;
                 DayZModSettingGrid.Visibility = Visibility.Visible;
             }
 
@@ -217,8 +217,14 @@ namespace WindowsGSM
                     DayZModSettingGrid.ItemsSource = _modSettings;
                     if (!DayZModLootFiles.Ready(_serverId))
                     {
+                        _epochLoot = new List<EpochLootRow>();
+                        FilterEpochLoot();
                         StatusText.Text = "Copy pack files first so the loot tables are in the mission.";
+                        return;
                     }
+
+                    _epochLoot = EpochTraderFile.LoadLoot(_serverId, false);
+                    FilterEpochLoot();
                 }
             }
             catch (Exception ex)
@@ -234,11 +240,6 @@ namespace WindowsGSM
 
         private void FilterEpochLoot()
         {
-            if (!_epoch)
-            {
-                return;
-            }
-
             string needle = ClassicLootSearchBox == null ? string.Empty : (ClassicLootSearchBox.Text ?? string.Empty).Trim();
             if (needle.Length == 0)
             {
@@ -269,8 +270,16 @@ namespace WindowsGSM
             }
 
             DayZModSettingGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            EpochLootGrid.CommitEdit(DataGridEditingUnit.Row, true);
             string modError = DayZModLootFiles.SaveSettings(_serverId, _modSettings);
-            StatusText.Text = modError ?? "DayZ Mod loot settings saved. Restart the server so it loads them.";
+            if (modError != null)
+            {
+                StatusText.Text = modError;
+                return;
+            }
+
+            string lootError = DayZModLootFiles.Ready(_serverId) ? EpochTraderFile.SaveLoot(_serverId, _epochLoot, false) : null;
+            StatusText.Text = lootError ?? "DayZ Mod loot settings and loot tables saved. Restart the server so it loads them.";
         }
 
         private static bool ContainsClassic(string value, string needle)

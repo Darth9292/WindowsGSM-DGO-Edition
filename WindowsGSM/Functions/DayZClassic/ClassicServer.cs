@@ -542,6 +542,26 @@ namespace WindowsGSM.Functions.DayZClassic
                 notes.Add("arma2oaserver.exe is missing from the server folder.");
             }
 
+            if (IsMod(game))
+            {
+                if (DAYZMOD.ModFolder(root, "dayz") == null)
+                {
+                    notes.Add("The DayZ Mod folder is missing. Install needs Arma II: DayZ Mod (224580).");
+                }
+
+                if (!File.Exists(Path.Combine(root, "HiveExt.dll")))
+                {
+                    notes.Add("HiveExt.dll is missing. The next start downloads the official 1.9.0 hive.");
+                }
+
+                string hive = DAYZMOD.ModFolder(root, "hive") ?? "@hive";
+                if (!File.Exists(Path.Combine(root, hive, "addons", "dayz_server.pbo"))
+                    && !File.Exists(Path.Combine(root, hive, "Addons", "dayz_server.pbo")))
+                {
+                    notes.Add("dayz_server.pbo is missing from @hive. The next start downloads the 1.9.0 server scripts.");
+                }
+            }
+
             string config = ConfigPath(serverId, game);
             if (!File.Exists(config))
             {
@@ -568,13 +588,12 @@ namespace WindowsGSM.Functions.DayZClassic
                 }
 
                 string mission = ReadValue(config, "template");
-                if (!string.IsNullOrWhiteSpace(mission))
+                if (!string.IsNullOrWhiteSpace(mission) && !MissionOnDisk(root, game, mission))
                 {
-                    string folder = Path.Combine(root, "MPMissions", mission);
-                    if (!File.Exists(Path.Combine(folder, "mission.sqm")) && !File.Exists(folder + ".pbo"))
-                    {
-                        notes.Add("Mission " + mission + " is not in MPMissions yet. The next start puts it there.");
-                    }
+                    bool hiveMission = IsMod(game) && mission.IndexOf("chernarus", StringComparison.OrdinalIgnoreCase) >= 0;
+                    notes.Add(hiveMission || IsEpoch(game)
+                        ? "Mission " + mission + " is not in MPMissions yet. The next start puts it there."
+                        : "Mission " + mission + " is not in MPMissions. Put that map's mission there, or choose Chernarus in Settings.");
                 }
             }
 
@@ -1229,6 +1248,27 @@ namespace WindowsGSM.Functions.DayZClassic
                 "\t};",
                 "};"
             }) + Environment.NewLine;
+        }
+
+        private static bool MissionOnDisk(string root, string game, string mission)
+        {
+            if (MissionInDir(Path.Combine(root, "MPMissions"), mission))
+            {
+                return true;
+            }
+
+            if (!IsMod(game))
+            {
+                return false;
+            }
+
+            string dayz = DAYZMOD.ModFolder(root, "dayz");
+            return dayz != null && MissionInDir(Path.Combine(root, dayz, "MPMissions"), mission);
+        }
+
+        private static bool MissionInDir(string dir, string mission)
+        {
+            return File.Exists(Path.Combine(dir, mission, "mission.sqm")) || File.Exists(Path.Combine(dir, mission + ".pbo"));
         }
 
         private static bool DllPresent(string wow, string system, string name)

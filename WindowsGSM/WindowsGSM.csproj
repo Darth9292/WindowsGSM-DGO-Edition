@@ -409,6 +409,7 @@
     <Compile Include="Functions\LocalAi\LocalAiRedact.cs" />
     <Compile Include="Functions\LocalAi\LocalAiHost.cs" />
     <Compile Include="Functions\LocalAi\LocalAiActions.cs" />
+    <Compile Include="Functions\LocalAi\LocalAiFirewall.cs" />
     <Compile Include="Functions\NuclearOption\NuclearOptionConfig.cs" />
     <Compile Include="Functions\NuclearOption\NuclearOptionRemote.cs" />
     <Compile Include="Functions\NuclearOption\NuclearOptionCommands.cs" />

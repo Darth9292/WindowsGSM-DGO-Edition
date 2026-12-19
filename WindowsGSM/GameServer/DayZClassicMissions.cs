@@ -181,6 +181,7 @@ namespace WindowsGSM.GameServer
 
             if (!epoch)
             {
+                SelectDayZModMap(serverId, serverRoot, folders, notes);
                 return Join(notes);
             }
 
@@ -280,9 +281,16 @@ namespace WindowsGSM.GameServer
 
         private static bool SelectMission(string serverId, string serverRoot, string mission)
         {
-            string config = ClassicServer.ConfigPath(serverId, DAYZEPOCH.FullName);
+            return SelectMission(serverId, serverRoot, mission, true);
+        }
+
+        private static bool SelectMission(string serverId, string serverRoot, string mission, bool epoch)
+        {
+            string config = ClassicServer.ConfigPath(serverId, epoch ? DAYZEPOCH.FullName : DAYZMOD.FullName);
             string current = ReadTemplate(config);
-            bool stock = string.IsNullOrWhiteSpace(current) || current.Equals(StockMission, StringComparison.OrdinalIgnoreCase);
+            bool stock = string.IsNullOrWhiteSpace(current)
+                || current.Equals(epoch ? StockMission : "dayz.chernarus", StringComparison.OrdinalIgnoreCase)
+                || (!epoch && current.IndexOf("chernarus", StringComparison.OrdinalIgnoreCase) >= 0);
             if (!stock && Present(serverRoot, current))
             {
                 return false;
@@ -296,6 +304,98 @@ namespace WindowsGSM.GameServer
 
             ClassicServer.SetText(config, "template", mission, true);
             return true;
+        }
+
+        private static void SelectDayZModMap(string serverId, string serverRoot, IList<string> folders, List<string> notes)
+        {
+            if (folders == null || folders.Count == 0)
+            {
+                return;
+            }
+
+            var ready = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string folder in folders)
+            {
+                foreach (string mission in PackMissions(serverRoot, folder))
+                {
+                    if (seen.Add(mission) && Present(serverRoot, mission))
+                    {
+                        ready.Add(mission);
+                    }
+                }
+            }
+
+            if (ready.Count == 1 && SelectMission(serverId, serverRoot, ready[0], false))
+            {
+                notes.Add("The mission is " + ready[0] + ".");
+            }
+            else if (ready.Count > 1)
+            {
+                notes.Add("Missions in MPMissions: " + string.Join(", ", ready.ToArray()) + ". Chernarus stays selected until one mission is chosen in Settings.");
+            }
+        }
+
+        private static List<string> PackMissions(string serverRoot, string folder)
+        {
+            var names = new List<string>();
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return names;
+            }
+
+            string pack = Path.Combine(serverRoot, folder.Trim());
+            if (!Directory.Exists(pack))
+            {
+                return names;
+            }
+
+            try
+            {
+                foreach (string bag in Directory.GetDirectories(pack, "MPMissions", SearchOption.AllDirectories))
+                {
+                    AddPackMissions(bag, names);
+                }
+
+                AddPackMissions(pack, names);
+            }
+            catch (Exception)
+            {
+            }
+
+            return names;
+        }
+
+        private static void AddPackMissions(string dir, List<string> names)
+        {
+            if (!Directory.Exists(dir))
+            {
+                return;
+            }
+
+            foreach (string entry in Directory.GetFileSystemEntries(dir))
+            {
+                string name = Path.GetFileName(entry);
+                bool pbo = name.EndsWith(".pbo", StringComparison.OrdinalIgnoreCase);
+                if (pbo)
+                {
+                    name = name.Substring(0, name.Length - 4);
+                }
+                else if (!File.Exists(Path.Combine(entry, "mission.sqm")))
+                {
+                    continue;
+                }
+
+                if (name.IndexOf("chernarus", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    continue;
+                }
+
+                if (SafeName(name) && !names.Contains(name))
+                {
+                    names.Add(name);
+                }
+            }
         }
 
         private static async Task DownloadMission(string serverId, string cache, string mission)

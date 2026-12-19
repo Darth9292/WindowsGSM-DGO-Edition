@@ -46,6 +46,16 @@ namespace WindowsGSM.Functions.DayZClassic
             Directory.CreateDirectory(dest);
             string serverPbo = FindPbo(serverId, "dayz_server.pbo");
             string codePbo = FindPbo(serverId, "dayz_code.pbo");
+            if (serverPbo == null)
+            {
+                return "dayz_server.pbo was not found, so the loot scripts cannot be copied.";
+            }
+
+            if (codePbo == null)
+            {
+                return "dayz_code.pbo was not found, so the loot tables cannot be copied.";
+            }
+
             if (serverPbo != null)
             {
                 foreach (string script in SpawnScripts)
@@ -96,6 +106,11 @@ namespace WindowsGSM.Functions.DayZClassic
 
                 RetargetLootPaths(lootDest);
                 RetargetLootConfig(dest);
+            }
+
+            if (!Ready(serverId))
+            {
+                return "The loot scripts and loot tables were not copied completely, so description.ext was left unchanged.";
             }
 
             string descriptionError = PatchDescription(serverId, mission);

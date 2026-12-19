@@ -184,8 +184,14 @@ namespace WindowsGSM.Functions.DayZClassic
 
         public static List<EpochLootRow> LoadLoot(string serverId)
         {
+            return LoadLoot(serverId, true);
+        }
+
+        public static List<EpochLootRow> LoadLoot(string serverId, bool epoch)
+        {
             var rows = new List<EpochLootRow>();
-            string root = Path.Combine(ClassicMissionFiles.MissionRoot(serverId, true), "dgo_override", "CfgLoot");
+            string mission = ClassicMissionFiles.MissionRoot(serverId, epoch);
+            string root = Path.Combine(mission, epoch ? "dgo_override" : "dgo_loot", "CfgLoot");
             if (!Directory.Exists(root))
             {
                 return rows;
@@ -193,7 +199,7 @@ namespace WindowsGSM.Functions.DayZClassic
 
             foreach (string file in Directory.GetFiles(root, "*.hpp", SearchOption.AllDirectories))
             {
-                string relative = file.Substring(ClassicMissionFiles.MissionRoot(serverId, true).Length).TrimStart('\\');
+                string relative = file.Substring(mission.Length).TrimStart('\\');
                 string group = Path.GetFileNameWithoutExtension(file);
                 foreach (string line in File.ReadAllLines(file))
                 {
@@ -221,6 +227,11 @@ namespace WindowsGSM.Functions.DayZClassic
 
         public static string SaveLoot(string serverId, List<EpochLootRow> rows)
         {
+            return SaveLoot(serverId, rows, true);
+        }
+
+        public static string SaveLoot(string serverId, List<EpochLootRow> rows, bool epoch)
+        {
             var byFile = new Dictionary<string, List<EpochLootRow>>(StringComparer.OrdinalIgnoreCase);
             foreach (EpochLootRow row in rows)
             {
@@ -236,7 +247,7 @@ namespace WindowsGSM.Functions.DayZClassic
 
             foreach (KeyValuePair<string, List<EpochLootRow>> pair in byFile)
             {
-                string path = ClassicMissionFiles.Resolve(serverId, true, pair.Key);
+                string path = ClassicMissionFiles.Resolve(serverId, epoch, pair.Key);
                 string text = File.ReadAllText(path);
                 foreach (EpochLootRow row in pair.Value)
                 {
@@ -246,7 +257,7 @@ namespace WindowsGSM.Functions.DayZClassic
                     text = regex.Replace(text, replacement, 1);
                 }
 
-                string error = ClassicMissionFiles.Save(serverId, true, pair.Key, text);
+                string error = ClassicMissionFiles.Save(serverId, epoch, pair.Key, text);
                 if (error != null)
                 {
                     return error;

@@ -59,18 +59,75 @@ namespace WindowsGSM.GameServer
             "SQL/1.9/1.9_Updates.sql"
         };
 
-        public static async Task<string> Prepare(string serverId, string root, int gamePort)
+        internal sealed class Result
+        {
+            public string Error;
+            public string Notice;
+        }
+
+        public static async Task<Result> Prepare(string serverId, string root, int gamePort)
+        {
+            var result = new Result();
+            bool locked = false;
+            try
+            {
+                await Gate.WaitAsync();
+                locked = true;
+                await PrepareCore(serverId, root, gamePort, result);
+            }
+            catch (Exception ex)
+            {
+                result.Error = "DayZ Mod setup stopped: " + Short(ex.Message);
+            }
+            finally
+            {
+                if (locked)
+                {
+                    Gate.Release();
+                }
+            }
+
+            return result;
+        }
+
+        internal static async Task<string> RefreshInstalled(string serverId, string root)
         {
             bool locked = false;
             try
             {
                 await Gate.WaitAsync();
                 locked = true;
-                return await PrepareCore(serverId, root, gamePort);
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                string cache = Path.Combine(MainWindow.WGSM_PATH, "dayzmod-190");
+                Directory.CreateDirectory(cache);
+                Progress(serverId, "Checking the official DayZ Mod 1.9.0 hive.");
+                string pack = await DownloadPack(cache);
+                if (!Fresh(LocalPack(cache, "Binaries/HiveEXT.dll"), 100000))
+                {
+                    return string.IsNullOrWhiteSpace(pack) ? "The DayZ hive could not be downloaded." : pack;
+                }
+
+                CopyHive(cache, root);
+                if (!File.Exists(Path.Combine(root, "HiveExt.dll")))
+                {
+                    return "HiveExt.dll is missing beside arma2oaserver.exe, so a player loads the world and returns to the lobby.";
+                }
+
+                string serverAddon = await InstallServerPbo(cache, root);
+                if (!ServerPboPresent(root))
+                {
+                    return string.IsNullOrWhiteSpace(serverAddon)
+                        ? "dayz_server.pbo is missing from @hive\\addons, so players stay in the lobby."
+                        : serverAddon;
+                }
+
+                var notes = new List<string>();
+                CopyKeys(root, notes);
+                return null;
             }
             catch (Exception ex)
             {
-                return "DayZ Mod setup stopped: " + Short(ex.Message);
+                return "DayZ Mod update stopped: " + Short(ex.Message);
             }
             finally
             {
@@ -148,7 +205,7 @@ namespace WindowsGSM.GameServer
             return password;
         }
 
-        private static async Task<string> PrepareCore(string serverId, string root, int gamePort)
+        private static async Task PrepareCore(string serverId, string root, int gamePort, Result result)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var notes = new List<string>();
@@ -157,6 +214,12 @@ namespace WindowsGSM.GameServer
 
             Progress(serverId, "Checking the official DayZ Mod 1.9.0 hive.");
             string pack = await DownloadPack(cache);
+            if (!Fresh(LocalPack(cache, "Binaries/HiveEXT.dll"), 100000))
+            {
+                result.Error = string.IsNullOrWhiteSpace(pack) ? "The DayZ hive could not be downloaded. Characters will not save until GitHub can be reached." : pack;
+                return;
+            }
+
             if (pack != null)
             {
                 notes.Add(pack);
@@ -169,33 +232,58 @@ namespace WindowsGSM.GameServer
             }
 
             CopyHive(cache, root);
-            if (File.Exists(Path.Combine(root, "HiveExt.dll")))
+            if (!File.Exists(Path.Combine(root, "HiveExt.dll")))
             {
-                notes.Add("HiveExt.dll is next to arma2oaserver.exe.");
-            }
-            else
-            {
-                notes.Add("HiveExt.dll is missing beside arma2oaserver.exe, so a player loads the world and returns to the lobby.");
+                result.Error = "HiveExt.dll is missing beside arma2oaserver.exe, so a player loads the world and returns to the lobby.";
+                return;
             }
 
+            notes.Add("HiveExt.dll is next to arma2oaserver.exe.");
+
             string serverAddon = await InstallServerPbo(cache, root);
+            if (!ServerPboPresent(root))
+            {
+                result.Error = string.IsNullOrWhiteSpace(serverAddon)
+                    ? "dayz_server.pbo is missing from @hive\\addons, so players stay in the lobby."
+                    : serverAddon;
+                return;
+            }
+
             if (serverAddon != null)
             {
                 notes.Add(serverAddon);
             }
 
+            int placed = DayZClassicMissions.Hoist(root);
+            if (placed > 0)
+            {
+                notes.Add("Put " + placed.ToString(CultureInfo.InvariantCulture) + " DayZ Mod mission(s) in MPMissions.");
+            }
+
             int serverInstance = InstanceId(serverId);
             string mission = InstallMission(cache, root, serverInstance);
-            string active = PointTemplate(serverId, root, mission);
+            if (string.IsNullOrWhiteSpace(mission) || !MissionPresent(root, mission))
+            {
+                result.Error = "The DayZ Mod Chernarus mission did not land in MPMissions.";
+                return;
+            }
+
+            string active = PointTemplate(serverId, root, mission) ?? mission;
+            if (string.IsNullOrWhiteSpace(active) || !MissionPresent(root, active))
+            {
+                result.Error = "Mission " + (active ?? mission) + " was not found in MPMissions.";
+                return;
+            }
+
             int instance = serverInstance;
-            string config = MissionConfig(root, active ?? mission);
+            string config = MissionConfig(root, active);
             if (config != null)
             {
                 instance = ReadInstance(config, serverInstance);
             }
 
             CopyKeys(root, notes);
-            BattlEye(serverId, gamePort);
+            WriteBattlEye(serverId, Path.Combine(DAYZMOD.Profile(serverId), "BattlEye"), gamePort);
             if (!HasChernarus(root))
             {
                 notes.Add("Chernarus was not found in Addons. The SteamCMD account needs to own Arma 2 so the map installs with the server.");
@@ -209,13 +297,19 @@ namespace WindowsGSM.GameServer
             else
             {
                 string database = await EnsureDatabase(serverId, cache, hive, instance);
+                if (database != null && !database.StartsWith("Local database", StringComparison.Ordinal))
+                {
+                    result.Error = database;
+                    return;
+                }
+
                 if (database != null)
                 {
                     notes.Add(database);
                 }
             }
 
-            return string.Join(" ", notes.ToArray());
+            result.Notice = string.Join(" ", notes.ToArray());
         }
 
         private static async Task<string> DownloadPack(string cache)
@@ -507,7 +601,7 @@ namespace WindowsGSM.GameServer
             string source = LocalPack(cache, "SQF/Missions/dayz_1337.chernarus");
             if (!File.Exists(Path.Combine(source, "mission.sqm")))
             {
-                return mission;
+                return MissionPresent(root, mission) ? mission : null;
             }
 
             string destination = Path.Combine(root, "MPMissions", mission);
@@ -688,26 +782,37 @@ namespace WindowsGSM.GameServer
             }
         }
 
-        private static void BattlEye(string serverId, int gamePort)
+        internal static void WriteBattlEye(string serverId, string directory, int gamePort)
         {
-            string path = Path.Combine(DAYZMOD.Profile(serverId), "BattlEye", "BEServer.cfg");
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "BEServer.cfg");
             string old = Path.Combine(ServerPath.GetServersServerFiles(serverId), "BattlEye", "BEServer.cfg");
             if (!File.Exists(path) && File.Exists(old))
             {
                 File.Move(old, path);
             }
+
             string portLine = "RConPort " + ClassicServer.RconPort(gamePort).ToString(CultureInfo.InvariantCulture);
+            string password = Dedicated.ReadSecret(ServerPath.GetServersConfigs(serverId, "dayzmod-admin.txt"));
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                password = "changeme";
+            }
+
+            password = password.Trim();
             if (!File.Exists(path))
             {
-                string password = Dedicated.ReadSecret(ServerPath.GetServersConfigs(serverId, "dayzmod-admin.txt"));
                 var text = new StringBuilder();
-                if (!string.IsNullOrWhiteSpace(password))
-                {
-                    text.Append("RConPassword ").AppendLine(password.Trim());
-                }
-
+                text.Append("RConPassword ").AppendLine(password);
                 text.AppendLine(portLine);
+                text.AppendLine("MaxPing 300");
+                text.AppendLine("MaxAddBackpackCargoPerInterval 20 1");
+                text.AppendLine("MaxAddMagazineCargoPerInterval 400 1");
+                text.AppendLine("MaxAddWeaponCargoPerInterval 75 1");
+                text.AppendLine("MaxCreateVehiclePerInterval 150 1");
+                text.AppendLine("MaxDeleteVehiclePerInterval 100 1");
+                text.AppendLine("MaxSetDamagePerInterval 3 1");
+                text.AppendLine("MaxSetPosPerInterval 10 1");
                 File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
                 DeleteFile(old);
                 ClassicServer.FillRconPassword(serverId, DAYZMOD.FullName, gamePort);
@@ -715,18 +820,22 @@ namespace WindowsGSM.GameServer
             }
 
             var lines = new List<string>(File.ReadAllLines(path));
-            bool found = false;
+            bool foundPort = false;
             for (int i = 0; i < lines.Count; i++)
             {
-                if (lines[i].TrimStart().StartsWith("RConPort", StringComparison.OrdinalIgnoreCase))
+                string trimmed = lines[i].TrimStart();
+                if (trimmed.StartsWith("RConPort", StringComparison.OrdinalIgnoreCase))
                 {
                     lines[i] = portLine;
-                    found = true;
-                    break;
+                    foundPort = true;
+                }
+                else if (trimmed.StartsWith("RConPassword", StringComparison.OrdinalIgnoreCase) && trimmed.IndexOf("ChangeMe", StringComparison.Ordinal) >= 0)
+                {
+                    lines[i] = "RConPassword " + password;
                 }
             }
 
-            if (!found)
+            if (!foundPort)
             {
                 lines.Add(portLine);
             }
@@ -734,6 +843,14 @@ namespace WindowsGSM.GameServer
             File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
             DeleteFile(old);
             ClassicServer.FillRconPassword(serverId, DAYZMOD.FullName, gamePort);
+        }
+
+        private static bool ServerPboPresent(string root)
+        {
+            string hiveName = DAYZMOD.ModFolder(root, "hive");
+            string addons = Path.Combine(root, hiveName ?? "@hive", "addons");
+            return Fresh(Path.Combine(addons, "dayz_server.pbo"), 20000)
+                || Fresh(Path.Combine(root, hiveName ?? "@hive", "Addons", "dayz_server.pbo"), 20000);
         }
 
         private static void DeleteFile(string path)

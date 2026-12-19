@@ -20,6 +20,10 @@ namespace WindowsGSM.Functions.LocalAi
         private static readonly List<TcpListener> Listeners = new List<TcpListener>();
         private static volatile bool _running;
         private static MainWindow _window;
+        private static string _status = "AI tools are off.";
+        private static bool _localListening;
+        private static bool _remoteListening;
+        private const int MaxRequestBytes = 2 * 1024 * 1024;
 
         public static void Attach(MainWindow window)
         {
@@ -46,26 +50,49 @@ namespace WindowsGSM.Functions.LocalAi
                 }
 
                 int port = LocalAiSettings.Port();
-                if (LocalAiSettings.LocalEnabled() || !LocalAiSettings.RemoteEnabled())
+                _localListening = false;
+                _remoteListening = false;
+                try
                 {
-                    StartListener(IPAddress.Loopback, port);
-                }
-
-                if (LocalAiSettings.RemoteEnabled())
-                {
-                    IPAddress remote;
-                    string bindError = LocalAiSettings.CheckBindAddress(LocalAiSettings.BindAddress());
-                    if (bindError == null && IPAddress.TryParse(LocalAiSettings.BindAddress(), out remote) && !IPAddress.IsLoopback(remote))
-                    {
-                        StartListener(remote, port);
-                    }
-                    else if (!LocalAiSettings.LocalEnabled())
+                    if (LocalAiSettings.LocalEnabled())
                     {
                         StartListener(IPAddress.Loopback, port);
+                        _localListening = true;
                     }
+
+                    if (LocalAiSettings.RemoteEnabled())
+                    {
+                        IPAddress remote;
+                        string bindError = LocalAiSettings.CheckBindAddress(LocalAiSettings.BindAddress());
+                        if (bindError == null && IPAddress.TryParse(LocalAiSettings.BindAddress(), out remote))
+                        {
+                            StartListener(remote, port);
+                            _remoteListening = true;
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    foreach (TcpListener listener in Listeners)
+                    {
+                        try
+                        {
+                            listener.Stop();
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+
+                    Listeners.Clear();
+                    _localListening = false;
+                    _remoteListening = false;
+                    _running = false;
+                    throw;
                 }
 
                 _running = Listeners.Count > 0;
+                _status = BuildStatus();
             }
         }
 
@@ -86,7 +113,16 @@ namespace WindowsGSM.Functions.LocalAi
                 }
 
                 Listeners.Clear();
+                LocalAiFirewall.Clear();
+                _localListening = false;
+                _remoteListening = false;
+                _status = "AI tools are off.";
             }
+        }
+
+        public static string Status()
+        {
+            return _status ?? "AI tools are off.";
         }
 
         public static string Handle(string name, JObject arguments)
@@ -146,15 +182,40 @@ namespace WindowsGSM.Functions.LocalAi
                 using (client)
                 using (NetworkStream stream = client.GetStream())
                 {
-                    string request = ReadHttp(stream);
-                    string body = BodyOf(request);
+                    stream.ReadTimeout = 30000;
+                    stream.WriteTimeout = 30000;
+                    string request = string.Empty;
+                    string body = string.Empty;
                     string responseBody;
                     int status = 200;
                     try
                     {
+                        request = ReadHttp(stream);
+                        body = BodyOf(request);
+                        if (!ClientAllowed(client))
+                        {
+                            status = 403;
+                            responseBody = "{\"ok\":false,\"error\":\"Remote AI tools accept a private or tunnel address only.\"}";
+                            WriteHttp(stream, status, responseBody);
+                            return;
+                        }
+
+                        if (request == null || !request.StartsWith("POST ", StringComparison.OrdinalIgnoreCase))
+                        {
+                            status = 405;
+                            responseBody = "{\"ok\":false,\"error\":\"AI tools accept POST only.\"}";
+                            WriteHttp(stream, status, responseBody);
+                            return;
+                        }
+
                         JObject payload = string.IsNullOrWhiteSpace(body) ? new JObject() : JObject.Parse(body);
                         string token = payload.Value<string>("token") ?? string.Empty;
-                        if (!string.Equals(token, LocalAiSettings.Token(), StringComparison.Ordinal))
+                        if (string.IsNullOrWhiteSpace(token))
+                        {
+                            token = BearerToken(request);
+                        }
+
+                        if (!LocalAiSettings.TokenEquals(token, LocalAiSettings.Token()))
                         {
                             status = 401;
                             responseBody = "{\"ok\":false,\"error\":\"The local AI token was refused.\"}";
@@ -449,6 +510,12 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             string full = ResolveToolPath(serverId, path);
+            string secret = SecretFileNote(full, false);
+            if (secret != null)
+            {
+                return secret;
+            }
+
             if (!File.Exists(full))
             {
                 return "That file is not on disk.";
@@ -493,6 +560,12 @@ namespace WindowsGSM.Functions.LocalAi
             if (!DayZMissionFiles.IsAllowedServerFile(serverId, full))
             {
                 return "That path is outside this server.";
+            }
+
+            string secret = SecretFileNote(full, true);
+            if (secret != null)
+            {
+                return secret;
             }
 
             string check = DayZMissionFiles.Validate(relative, text ?? string.Empty);
@@ -595,6 +668,125 @@ namespace WindowsGSM.Functions.LocalAi
             return true;
         }
 
+        private static string BuildStatus()
+        {
+            if (!_running)
+            {
+                if (LocalAiSettings.RemoteEnabled() && !_remoteListening)
+                {
+                    return "Remote AI tools could not listen on " + LocalAiSettings.BindAddress() + ". That address has to be on this machine.";
+                }
+
+                return "AI tools could not listen.";
+            }
+
+            var parts = new List<string>();
+            if (_localListening)
+            {
+                parts.Add("Local AI tools are listening on 127.0.0.1 port " + LocalAiSettings.Port().ToString() + ".");
+            }
+
+            if (LocalAiSettings.RemoteEnabled())
+            {
+                string address = LocalAiSettings.BindAddress();
+                if (_remoteListening)
+                {
+                    bool firewall = LocalAiFirewall.Sync(true, LocalAiSettings.Port());
+                    parts.Add("Remote AI tools are listening on " + address + " port " + LocalAiSettings.Port().ToString() + ".");
+                    parts.Add(firewall
+                        ? "Windows Firewall allows that port from private and tunnel addresses, and blocks it from the public internet."
+                        : "Windows Firewall did not add the remote AI rules, so allow that port on the tunnel and keep it off the public internet yourself.");
+                    parts.Add("Copy WindowsGSM.Mcp.exe and the AI token to the Cursor PC, then paste the remote Cursor setup from Settings.");
+                }
+                else
+                {
+                    LocalAiFirewall.Clear();
+                    parts.Add("Remote AI tools could not listen on " + address + ". That address has to be on this machine.");
+                }
+            }
+            else
+            {
+                LocalAiFirewall.Clear();
+            }
+
+            return string.Join(" ", parts.ToArray());
+        }
+
+        private static bool ClientAllowed(TcpClient client)
+        {
+            try
+            {
+                IPEndPoint local = client.Client.LocalEndPoint as IPEndPoint;
+                IPEndPoint remote = client.Client.RemoteEndPoint as IPEndPoint;
+                if (local != null && IPAddress.IsLoopback(local.Address))
+                {
+                    return true;
+                }
+
+                return remote != null && LocalAiSettings.ClientAllowed(remote.Address);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static string BearerToken(string request)
+        {
+            if (string.IsNullOrWhiteSpace(request))
+            {
+                return string.Empty;
+            }
+
+            foreach (string line in request.Split(new[] { "\r\n" }, StringSplitOptions.None))
+            {
+                if (!line.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string value = line.Substring(14).Trim();
+                if (value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                {
+                    return value.Substring(7).Trim();
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static string SecretFileNote(string fullPath, bool write)
+        {
+            string name = Path.GetFileName(fullPath ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return null;
+            }
+
+            if (name.EndsWith("-admin.txt", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("-password.txt", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("-hive.txt", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".token", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("local-ai.token", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("modio", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("curseforge", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("nexus", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("abiotic-modio-token", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("eco-modio-token", StringComparison.OrdinalIgnoreCase))
+            {
+                return write
+                    ? "That secret file cannot be written through AI tools."
+                    : "That secret file cannot be read through AI tools. Hive login is available from read_hive, with the password hidden.";
+            }
+
+            if (write && (name.Equals("WindowsGSM.cfg", StringComparison.OrdinalIgnoreCase) || name.Equals("BEServer.cfg", StringComparison.OrdinalIgnoreCase)))
+            {
+                return "That settings file cannot be written through AI tools. Use the WindowsGSM desks.";
+            }
+
+            return null;
+        }
+
         private static string StatusText(string serverId)
         {
             if (_window == null)
@@ -633,15 +825,20 @@ namespace WindowsGSM.Functions.LocalAi
 
                 buffer.Write(chunk, 0, read);
                 headerEnd = IndexOf(buffer.ToArray(), new byte[] { 13, 10, 13, 10 });
-                if (buffer.Length > 1024 * 1024)
+                if (buffer.Length > MaxRequestBytes)
                 {
-                    break;
+                    throw new InvalidOperationException("That AI tools request is too large.");
                 }
             }
 
             byte[] all = buffer.ToArray();
             string header = Encoding.UTF8.GetString(all, 0, headerEnd < 0 ? all.Length : headerEnd);
             int length = ContentLength(header);
+            if (length < 0 || length > MaxRequestBytes)
+            {
+                throw new InvalidOperationException("That AI tools request is too large.");
+            }
+
             int bodyStart = headerEnd < 0 ? all.Length : headerEnd + 4;
             while (all.Length - bodyStart < length)
             {
@@ -652,6 +849,11 @@ namespace WindowsGSM.Functions.LocalAi
                 }
 
                 buffer.Write(chunk, 0, read);
+                if (buffer.Length > MaxRequestBytes)
+                {
+                    throw new InvalidOperationException("That AI tools request is too large.");
+                }
+
                 all = buffer.ToArray();
             }
 

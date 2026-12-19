@@ -214,8 +214,14 @@ namespace WindowsGSM
             MahAppSwitch_RemoteAi.IsOn = Functions.LocalAi.LocalAiSettings.RemoteEnabled();
             MahAppSwitch_RemoteAi.Toggled += RemoteAi_IsCheckedChanged;
             textBox_RemoteAiBind.Text = Functions.LocalAi.LocalAiSettings.BindAddress();
+            if (string.IsNullOrWhiteSpace(textBox_RemoteAiBind.Text))
+            {
+                textBox_RemoteAiBind.Text = Functions.LocalAi.LocalAiSettings.SuggestedBind();
+            }
+
             _localAiReady = true;
             Functions.LocalAi.LocalAiHost.Attach(this);
+            ShowLocalAiStatus();
             string color = (key.GetValue(RegistryKeyName.DonorColor) ?? string.Empty).ToString();
             comboBox_Themes.SelectionChanged -= ComboBox_Themes_SelectionChanged;
             comboBox_Themes.SelectedItem = comboBox_Themes.Items.Contains(color) ? color : DEFAULT_THEME;
@@ -3749,6 +3755,7 @@ namespace WindowsGSM
 
             Functions.LocalAi.LocalAiSettings.SetEnabled(MahAppSwitch_LocalAi.IsOn);
             RestartLocalAi();
+            ShowLocalAiStatus();
         }
 
         private void RemoteAi_IsCheckedChanged(object sender, EventArgs e)
@@ -3770,6 +3777,7 @@ namespace WindowsGSM
             }
 
             RestartLocalAi();
+            ShowLocalAiStatus();
         }
 
         private void Button_RemoteAiSave_Click(object sender, RoutedEventArgs e)
@@ -3782,6 +3790,49 @@ namespace WindowsGSM
             }
 
             RestartLocalAi();
+            ShowLocalAiStatus();
+        }
+
+        private void Button_CopyLocalAiSetup_Click(object sender, RoutedEventArgs e)
+        {
+            System.Windows.Clipboard.SetText(Functions.LocalAi.LocalAiSettings.CursorConfig(false));
+            textBlock_LocalAiStatus.Text = "Local Cursor setup copied. Add it as an MCP server on this PC.";
+        }
+
+        private void Button_CopyRemoteAiSetup_Click(object sender, RoutedEventArgs e)
+        {
+            string address = (textBox_RemoteAiBind.Text ?? string.Empty).Trim();
+            string error = Functions.LocalAi.LocalAiSettings.CheckBindAddress(address);
+            if (error != null)
+            {
+                System.Windows.MessageBox.Show(error);
+                return;
+            }
+
+            System.Windows.Clipboard.SetText(Functions.LocalAi.LocalAiSettings.CursorConfig(true, address));
+            textBlock_LocalAiStatus.Text = "Remote Cursor setup copied. Copy WindowsGSM.Mcp.exe to the Cursor PC, put local-ai.token next to it, then set command to that exe path.";
+        }
+
+        private void Button_CopyAiToken_Click(object sender, RoutedEventArgs e)
+        {
+            if (!Functions.LocalAi.LocalAiSettings.Enabled())
+            {
+                System.Windows.MessageBox.Show("Turn on Allow local AI tools or Allow remote AI tools first.");
+                return;
+            }
+
+            System.Windows.Clipboard.SetText(Functions.LocalAi.LocalAiSettings.Token());
+            textBlock_LocalAiStatus.Text = "AI token copied. Keep it off chat and public pastes.";
+        }
+
+        private void ShowLocalAiStatus()
+        {
+            if (textBlock_LocalAiStatus == null)
+            {
+                return;
+            }
+
+            textBlock_LocalAiStatus.Text = Functions.LocalAi.LocalAiHost.Status();
         }
 
         private void RestartLocalAi()
@@ -3789,6 +3840,7 @@ namespace WindowsGSM
             Functions.LocalAi.LocalAiHost.Stop();
             if (!Functions.LocalAi.LocalAiSettings.Enabled())
             {
+                ShowLocalAiStatus();
                 return;
             }
 
@@ -3800,6 +3852,8 @@ namespace WindowsGSM
             {
                 System.Windows.MessageBox.Show("AI tools could not listen. " + ex.Message);
             }
+
+            ShowLocalAiStatus();
         }
 
         private void SendStatistics_IsCheckedChanged(object sender, EventArgs e)

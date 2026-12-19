@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text;
 using Newtonsoft.Json.Linq;
 using WindowsGSM.GameServer;
 
@@ -122,7 +125,7 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (IPAddress.IsLoopback(ip))
             {
-                return null;
+                return "Remote AI tools need a private or tunnel address. Local AI tools already listen on this PC.";
             }
 
             byte[] bytes = ip.GetAddressBytes();
@@ -152,6 +155,158 @@ namespace WindowsGSM.Functions.LocalAi
             }
 
             return "Remote AI tools stay on a private or tunnel address. A public address is refused.";
+        }
+
+        public static bool ClientAllowed(IPAddress address)
+        {
+            if (address == null)
+            {
+                return false;
+            }
+
+            if (address.IsIPv4MappedToIPv6)
+            {
+                address = address.MapToIPv4();
+            }
+
+            if (IPAddress.IsLoopback(address))
+            {
+                return true;
+            }
+
+            return CheckBindAddress(address.ToString()) == null && !IPAddress.IsLoopback(address);
+        }
+
+        public static bool TokenEquals(string left, string right)
+        {
+            byte[] a = Encoding.UTF8.GetBytes(left ?? string.Empty);
+            byte[] b = Encoding.UTF8.GetBytes(right ?? string.Empty);
+            int diff = a.Length ^ b.Length;
+            int length = Math.Min(a.Length, b.Length);
+            for (int i = 0; i < length; i++)
+            {
+                diff |= a[i] ^ b[i];
+            }
+
+            return diff == 0 && a.Length > 0;
+        }
+
+        public static string SuggestedBind()
+        {
+            string saved = BindAddress();
+            if (CheckBindAddress(saved) == null && saved != "127.0.0.1" && !saved.StartsWith("127.", StringComparison.Ordinal))
+            {
+                return saved;
+            }
+
+            string fallback = string.Empty;
+            try
+            {
+                foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    {
+                        continue;
+                    }
+
+                    foreach (UnicastIPAddressInformation address in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        if (address.Address.AddressFamily != AddressFamily.InterNetwork)
+                        {
+                            continue;
+                        }
+
+                        string text = address.Address.ToString();
+                        if (CheckBindAddress(text) != null || text.StartsWith("127.", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        if (text.StartsWith("192.168.", StringComparison.Ordinal) || text.StartsWith("100.", StringComparison.Ordinal))
+                        {
+                            return text;
+                        }
+
+                        if (fallback.Length == 0)
+                        {
+                            fallback = text;
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            return fallback;
+        }
+
+        public static string CursorConfig(bool remote)
+        {
+            return CursorConfig(remote, BindAddress());
+        }
+
+        public static string CursorConfig(bool remote, string address)
+        {
+            string exe = Path.Combine(MainWindow.WGSM_PATH ?? string.Empty, "WindowsGSM.Mcp.exe");
+            var server = new JObject();
+            server["command"] = remote ? "WindowsGSM.Mcp.exe" : exe;
+            if (remote)
+            {
+                if (CheckBindAddress(address) != null || string.IsNullOrWhiteSpace(address))
+                {
+                    address = SuggestedBind();
+                }
+
+                var args = new JArray();
+                args.Add("--url");
+                args.Add("http://" + address + ":" + Port().ToString() + "/");
+                server["args"] = args;
+            }
+
+            var servers = new JObject();
+            servers["windowsgsm-dgo"] = server;
+            var root = new JObject();
+            root["mcpServers"] = servers;
+            return root.ToString();
+        }
+
+        public static string CheckClientUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return null;
+            }
+
+            Uri parsed;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out parsed) || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
+            {
+                return "Remote AI tools use an http address on a private or tunnel IP, for example http://192.168.1.10:18765/.";
+            }
+
+            if (parsed.Scheme == Uri.UriSchemeHttps)
+            {
+                return "Remote AI tools stay on the private tunnel. Use http on that tunnel address.";
+            }
+
+            string host = parsed.Host;
+            if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            IPAddress ip;
+            if (!IPAddress.TryParse(host, out ip))
+            {
+                return "Remote AI tools need the private or tunnel IP, not a public name.";
+            }
+
+            if (IPAddress.IsLoopback(ip))
+            {
+                return null;
+            }
+
+            return CheckBindAddress(ip.ToString());
         }
 
         private static void Write(JObject document)

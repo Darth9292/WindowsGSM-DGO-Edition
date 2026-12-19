@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using WindowsGSM.Functions;
 using WindowsGSM.Functions.DayZClassic;
@@ -67,6 +69,7 @@ namespace WindowsGSM.GameServer
             File.WriteAllText(config, StockConfig(config, _serverData.ServerName, Dedicated.Number(_serverData.ServerMaxPlayer, 50), port, query, Dedicated.ReadSecret(adminPath), FindMission(root)), new UTF8Encoding(false));
 
             ClassicServer.WriteBasic(OutsideFile(_serverData.ServerID, "basic.cfg"));
+            DayZModSetup.WriteBattlEye(_serverData.ServerID, Path.Combine(Profile(_serverData.ServerID), "BattlEye"), port);
 
             EnsureMissionConfig(root);
         }
@@ -95,7 +98,13 @@ namespace WindowsGSM.GameServer
             int slots = Dedicated.Number(_serverData.ServerMaxPlayer, 50);
             string name = string.IsNullOrWhiteSpace(_serverData.ServerName) ? "DayZ Mod" : _serverData.ServerName.Replace("\"", string.Empty);
             CreateServerCFG();
-            string setup = await DayZModSetup.Prepare(_serverData.ServerID, root, port);
+            DayZModSetup.Result setup = await DayZModSetup.Prepare(_serverData.ServerID, root, port);
+            if (setup == null || !string.IsNullOrWhiteSpace(setup.Error))
+            {
+                Error = setup == null ? "DayZ Mod setup did not finish." : setup.Error;
+                return null;
+            }
+
             string config = OutsideFile(_serverData.ServerID, "server.cfg");
             string basic = OutsideFile(_serverData.ServerID, "basic.cfg");
             if (!File.Exists(config))
@@ -113,17 +122,10 @@ namespace WindowsGSM.GameServer
             DayZClassicMods.Loaded mods = await DayZClassicMods.Apply(_serverData.ServerID, root);
 
             string hive = ModFolder(root, "hive");
+            string launchParam = _serverData.ServerParam;
+            string modLine = DayZModLine(dayz, hive, mods.Folders, ref launchParam);
             var args = new StringBuilder();
-            args.Append("-mod=");
-            args.Append(dayz);
-            if (hive != null)
-            {
-                args.Append(';').Append(hive);
-            }
-            foreach (string folder in mods.Folders)
-            {
-                args.Append(';').Append(folder);
-            }
+            args.Append("\"-mod=").Append(modLine).Append('"');
             string profile = Profile(_serverData.ServerID);
             string repair = await ClassicServer.RepairWorld(_serverData.ServerID, root, loginAnonymous);
             string profileNote = ClassicServer.EnsureProfile(profile, "dayzmod");
@@ -146,12 +148,12 @@ namespace WindowsGSM.GameServer
             {
                 args.Append(" -world=empty");
             }
-            if (!string.IsNullOrWhiteSpace(_serverData.ServerParam))
+            if (!string.IsNullOrWhiteSpace(launchParam))
             {
-                args.Append(' ').Append(_serverData.ServerParam.Trim());
+                args.Append(' ').Append(launchParam.Trim());
             }
 
-            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + ". Players launch Arma II: DayZ Mod from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
+            Notice = "Game UDP " + port + ", query UDP " + query + ", Steam UDP " + (port + 2) + ", BattlEye RCon UDP " + ClassicServer.RconPort(port).ToString(CultureInfo.InvariantCulture) + ". Mods load as " + modLine.TrimEnd(';') + ". Steam app 224580. Players launch Arma II: DayZ Mod 1.9.0 from Steam. The admin password is configs\\dayzmod-admin.txt. Settings, the hive, mods, and RCon are in DayZ Mod Tools.";
             Notice += listen.Length > 0
                 ? " Listening on " + listen + "."
                 : " No IP is set, so Arma 2 picks an adapter.";
@@ -166,9 +168,9 @@ namespace WindowsGSM.GameServer
             {
                 Notice += " " + lifted;
             }
-            if (!string.IsNullOrWhiteSpace(setup))
+            if (!string.IsNullOrWhiteSpace(setup.Notice))
             {
-                Notice += " " + setup;
+                Notice += " " + setup.Notice;
             }
 
             if (!string.IsNullOrWhiteSpace(mods.Notice))
@@ -245,7 +247,31 @@ namespace WindowsGSM.GameServer
         private async Task<Process> UpdateChain(bool validate)
         {
             var result = await Installer.SteamCMD.UpdateChain(_serverData.ServerID, Apps, validate, loginAnonymous);
-            Error = result.Item2;
+            if (result.Item1 != null)
+            {
+                await Task.Run(() => result.Item1.WaitForExit());
+            }
+
+            if (!string.IsNullOrWhiteSpace(result.Item2))
+            {
+                Error = result.Item2;
+                return result.Item1;
+            }
+
+            string root = ServerPath.GetServersServerFiles(_serverData.ServerID);
+            string hive = await DayZModSetup.RefreshInstalled(_serverData.ServerID, root);
+            if (!string.IsNullOrWhiteSpace(hive))
+            {
+                Error = hive;
+                return null;
+            }
+
+            DayZClassicMods.Loaded loaded = await DayZClassicMods.Apply(_serverData.ServerID, root);
+            if (!string.IsNullOrWhiteSpace(loaded.Notice))
+            {
+                Notice = loaded.Notice;
+            }
+
             return result.Item1;
         }
 
@@ -269,8 +295,19 @@ namespace WindowsGSM.GameServer
 
         public bool IsImportValid(string path)
         {
-            Error = "Invalid Path! Fail to find arma2oaserver.exe";
-            return File.Exists(Path.Combine(path, StartPath));
+            if (!File.Exists(Path.Combine(path, StartPath)))
+            {
+                Error = "Invalid Path! Fail to find arma2oaserver.exe";
+                return false;
+            }
+
+            if (ModFolder(path, "dayz") == null)
+            {
+                Error = "Invalid Path! Arma II: DayZ Mod (224580) is missing from that folder.";
+                return false;
+            }
+
+            return true;
         }
 
         internal static string Profile(string serverId)
@@ -340,6 +377,89 @@ namespace WindowsGSM.GameServer
         private static string StockConfig(string existing, string hostname, int slots, int port, int query, string admin, string mission)
         {
             return ClassicSettings.Compose(false, existing, hostname, slots, port, query, admin, mission, null, false);
+        }
+
+        /// <summary>
+        /// DayZ Mod loads the Steam client pack, then the hive, then any extra packs.
+        /// A -mod in the extra launch parameters is merged into that order.
+        /// </summary>
+        private static string DayZModLine(string clientMod, string hiveMod, IList<string> extras, ref string launchParam)
+        {
+            var parts = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            AddMod(parts, seen, clientMod);
+            AddMod(parts, seen, hiveMod);
+            if (extras != null)
+            {
+                foreach (string folder in extras)
+                {
+                    AddMod(parts, seen, folder);
+                }
+            }
+
+            foreach (string folder in ModsInParameter(launchParam))
+            {
+                AddMod(parts, seen, folder);
+            }
+
+            launchParam = StripModParameter(launchParam);
+            return string.Join(";", parts.ToArray()) + ";";
+        }
+
+        private static void AddMod(List<string> parts, HashSet<string> seen, string entry)
+        {
+            if (string.IsNullOrWhiteSpace(entry))
+            {
+                return;
+            }
+
+            string trimmed = entry.Trim().TrimEnd('\\', '/');
+            if (trimmed.Length == 0)
+            {
+                return;
+            }
+
+            string key = ModKey(trimmed);
+            if (!seen.Add(key))
+            {
+                return;
+            }
+
+            parts.Add(trimmed);
+        }
+
+        private static string ModKey(string entry)
+        {
+            int slash = Math.Max(entry.LastIndexOf('\\'), entry.LastIndexOf('/'));
+            return slash >= 0 ? entry.Substring(slash + 1) : entry;
+        }
+
+        private static IEnumerable<string> ModsInParameter(string param)
+        {
+            if (string.IsNullOrWhiteSpace(param))
+            {
+                yield break;
+            }
+
+            foreach (Match match in Regex.Matches(param, "-mod=(?:\"(?<m>[^\"]*)\"|(?<m>\\S+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            {
+                string value = match.Groups["m"].Value;
+                foreach (string part in value.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    yield return part.Trim();
+                }
+            }
+        }
+
+        private static string StripModParameter(string param)
+        {
+            if (string.IsNullOrWhiteSpace(param))
+            {
+                return string.Empty;
+            }
+
+            string stripped = Regex.Replace(param, "-mod=(?:\"[^\"]*\"|\\S+)", " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return Regex.Replace(stripped, "[ \\t]{2,}", " ").Trim();
         }
 
         private static void SyncConfig(string path, string hostname, int slots, int port, int query)

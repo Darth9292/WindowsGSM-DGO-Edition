@@ -129,6 +129,12 @@
                         <Button DockPanel.Dock="Right" Content="Reload" Width="80" Click="ReloadClassicLoot_Click"/>
                         <TextBox x:Name="ClassicLootSearchBox" Height="26" VerticalContentAlignment="Center" TextChanged="ClassicLootSearchBox_TextChanged" ToolTip="Filter loot"/>
                     </DockPanel>
+                    <DataGrid x:Name="DayZModSettingGrid" DockPanel.Dock="Top" Height="150" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Visibility="Collapsed" Margin="0,0,0,8">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Setting" Binding="{Binding Name}" Width="220" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
                     <DataGrid x:Name="EpochLootGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="File" Binding="{Binding File}" Width="180" IsReadOnly="True"/>
@@ -136,12 +142,6 @@
                             <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="110" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Chance" Binding="{Binding Chance, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
                             <DataGridTextColumn Header="Item" Binding="{Binding Item}" Width="*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <DataGrid x:Name="DayZModSettingGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Visibility="Collapsed">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Setting" Binding="{Binding Name}" Width="220" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Value" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
