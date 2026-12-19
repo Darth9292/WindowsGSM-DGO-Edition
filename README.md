@@ -130,7 +130,7 @@ Allow support more game servers by installing plugins!
 ### License
 This project is licensed under the MIT License - see the [LICENSE.md](https://github.com/WindowsGSM/WindowsGSM/blob/master/LICENSE) file for details
 
-====================================================================================================================================================
+========================================================================================================================================================
 
 ![DayZ Game Over](WindowsGSM/Images/dgo-game-over.jpg?raw=true)
 
