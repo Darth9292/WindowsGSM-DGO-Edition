@@ -15,6 +15,7 @@ namespace WindowsGSM
         private List<EpochTraderRow> _epochTraders = new List<EpochTraderRow>();
         private List<EpochLootRow> _epochLoot = new List<EpochLootRow>();
         private List<DayZModSettingRow> _modSettings = new List<DayZModSettingRow>();
+        private string _loadedMissionRoot;
 
         private void LoadClassicEconomy()
         {
@@ -33,6 +34,38 @@ namespace WindowsGSM
             ReloadClassicFiles();
             ReloadEpoch();
             ReloadClassicLoot();
+            RememberClassicMission();
+        }
+
+        private void RememberClassicMission()
+        {
+            try
+            {
+                _loadedMissionRoot = ClassicMissionFiles.MissionRoot(_serverId, _epoch);
+            }
+            catch (Exception)
+            {
+                _loadedMissionRoot = null;
+            }
+        }
+
+        private bool ClassicMissionStillLoaded()
+        {
+            try
+            {
+                string current = ClassicMissionFiles.MissionRoot(_serverId, _epoch);
+                if (!string.IsNullOrEmpty(_loadedMissionRoot)
+                    && string.Equals(Path.GetFullPath(current), Path.GetFullPath(_loadedMissionRoot), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            StatusText.Text = "The mission changed. Reload these files before saving.";
+            return false;
         }
 
         private void ReloadClassicFiles_Click(object sender, RoutedEventArgs e)
@@ -64,8 +97,8 @@ namespace WindowsGSM
             }
 
             StatusText.Text = _epoch
-                ? "Copied Epoch trader and loot configs into the mission. The signed PBO was left unchanged. Restart the server after edits."
-                : "Copied DayZ Mod loot scripts and loot tables into the mission. Restart the server after edits.";
+                ? "Copied Epoch trader and loot configs into the mission from the current pack. The previous copies are in cache\\mission-backup. The signed PBO was left unchanged. Restart the server after edits."
+                : "Copied DayZ Mod loot scripts and loot tables into the mission from the current pack. The previous copies are in cache\\mission-backup. Restart the server after edits.";
             LoadClassicEconomy();
         }
 
@@ -88,7 +121,7 @@ namespace WindowsGSM
                 return;
             }
 
-            var editor = new DayZRawEditorWindow(file.RelativePath, file.FullPath, text => ClassicMissionFiles.Save(_serverId, _epoch, file.RelativePath, text), () => ClassicMissionFiles.Read(_serverId, _epoch, file.RelativePath)) { Owner = this };
+            var editor = new DayZRawEditorWindow(file.RelativePath, file.FullPath, text => ClassicMissionFiles.Save(_serverId, _epoch, file.RelativePath, text), () => ClassicMissionFiles.Read(_serverId, _epoch, file.RelativePath), () => ClassicMissionFiles.Resolve(_serverId, _epoch, file.RelativePath)) { Owner = this };
             editor.ShowDialog();
             LoadClassicEconomy();
         }
@@ -151,7 +184,7 @@ namespace WindowsGSM
             }
 
             string relative = path.Substring(ClassicMissionFiles.MissionRoot(_serverId, true).Length).TrimStart('\\');
-            var editor = new DayZRawEditorWindow(relative, path, text => ClassicMissionFiles.Save(_serverId, true, relative, text), () => ClassicMissionFiles.Read(_serverId, true, relative)) { Owner = this };
+            var editor = new DayZRawEditorWindow(relative, path, text => ClassicMissionFiles.Save(_serverId, true, relative, text), () => ClassicMissionFiles.Read(_serverId, true, relative), () => ClassicMissionFiles.Resolve(_serverId, true, relative)) { Owner = this };
             editor.ShowDialog();
             ReloadEpoch();
         }
@@ -184,6 +217,11 @@ namespace WindowsGSM
 
         private void SaveEpochPrices_Click(object sender, RoutedEventArgs e)
         {
+            if (!ClassicMissionStillLoaded())
+            {
+                return;
+            }
+
             EpochPriceGrid.CommitEdit(DataGridEditingUnit.Row, true);
             string error = EpochTraderFile.SavePrices(_serverId, _epochPrices);
             StatusText.Text = error ?? "Trader prices saved. Restart the server so Epoch loads them.";
@@ -261,6 +299,11 @@ namespace WindowsGSM
 
         private void SaveClassicLoot_Click(object sender, RoutedEventArgs e)
         {
+            if (!ClassicMissionStillLoaded())
+            {
+                return;
+            }
+
             if (_epoch)
             {
                 EpochLootGrid.CommitEdit(DataGridEditingUnit.Row, true);

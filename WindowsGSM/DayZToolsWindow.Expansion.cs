@@ -70,6 +70,11 @@ namespace WindowsGSM
 
         private void SaveExpansion_Click(object sender, RoutedEventArgs e)
         {
+            if (!MissionStillLoaded())
+            {
+                return;
+            }
+
             MarketGrid.CommitEdit(DataGridEditingUnit.Row, true);
             ExpansionTraderGrid.CommitEdit(DataGridEditingUnit.Row, true);
             ZoneGrid.CommitEdit(DataGridEditingUnit.Row, true);
@@ -106,7 +111,7 @@ namespace WindowsGSM
                 return;
             }
 
-            var editor = new DayZRawEditorWindow(file.RelativePath, file.FullPath, text => DayZExpansionFiles.SaveRaw(_serverId, file, text)) { Owner = this };
+            var editor = new DayZRawEditorWindow(file.RelativePath, file.FullPath, text => DayZExpansionFiles.SaveRaw(_serverId, file, text), () => System.IO.File.ReadAllText(file.FullPath), () => file.FullPath) { Owner = this };
             editor.ShowDialog();
             ReloadExpansion();
         }

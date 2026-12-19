@@ -32,6 +32,13 @@ namespace WindowsGSM
 
         public string ServerId { get { return _serverId; } }
 
+        public void ReloadFromDisk()
+        {
+            LoadAll();
+            LoadClassicEconomy();
+            StatusText.Text = "Reloaded. Edit Config saved the shared ports, mission, and launch line.";
+        }
+
         public DayZClassicToolsWindow(string serverId, string serverName, bool epoch)
         {
             _serverId = serverId;

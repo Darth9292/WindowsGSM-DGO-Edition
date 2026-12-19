@@ -4204,7 +4204,7 @@ namespace WindowsGSM
                 DefaultButtonFocus = MessageDialogResult.Negative
             };
 
-            var result = await this.ShowMessageAsync("About WindowsGSM", $"Product:\t\tWindowsGSM\nVersion:\t\t{WGSM_VERSION.Substring(1)}\nCreator:\t\tTatLead\n\nIf you like WindowsGSM, consider becoming a Patron!", MessageDialogStyle.AffirmativeAndNegative, settings);
+            var result = await this.ShowMessageAsync("About WindowsGSM DGO Edition", $"Product:\t\tWindowsGSM DGO Edition\nVersion:\t\t{WGSM_VERSION.Substring(1)}\nCreator:\t\tTatLead\n\nIf you like WindowsGSM, consider becoming a Patron!", MessageDialogStyle.AffirmativeAndNegative, settings);
 
             if (result == MessageDialogResult.Affirmative)
             {
@@ -5205,6 +5205,12 @@ namespace WindowsGSM
                 if (tools != null && tools.ServerId == serverId)
                 {
                     tools.ReloadFromDisk();
+                }
+
+                DayZClassicToolsWindow classic = window as DayZClassicToolsWindow;
+                if (classic != null && classic.ServerId == serverId)
+                {
+                    classic.ReloadFromDisk();
                 }
 
                 if (!reloadMods)

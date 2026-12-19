@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Newtonsoft.Json.Linq;
 using WindowsGSM.GameServer;
@@ -127,6 +128,24 @@ namespace WindowsGSM.Functions.DayZClassic
             return null;
         }
 
+        public static void BackupExisting(string serverId, bool epoch, string fullPath)
+        {
+            if (string.IsNullOrWhiteSpace(fullPath) || !File.Exists(fullPath))
+            {
+                return;
+            }
+
+            string root = Path.GetFullPath(MissionRoot(serverId, epoch));
+            string full = Path.GetFullPath(fullPath);
+            string prefix = root.TrimEnd('\\') + "\\";
+            if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            BackupOnce(serverId, epoch, full.Substring(prefix.Length), full);
+        }
+
         private static string Validate(string relativePath, string text)
         {
             string name = relativePath ?? string.Empty;
@@ -232,6 +251,124 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             return "mission";
+        }
+
+        public static bool IncludesReady(string rootFile)
+        {
+            return IncludesReady(rootFile, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        }
+
+        private static bool IncludesReady(string rootFile, HashSet<string> seen)
+        {
+            if (string.IsNullOrWhiteSpace(rootFile) || !File.Exists(rootFile))
+            {
+                return false;
+            }
+
+            string full = Path.GetFullPath(rootFile);
+            if (!seen.Add(full))
+            {
+                return true;
+            }
+
+            string folder = Path.GetDirectoryName(full);
+            string text = StripCfgComments(File.ReadAllText(full));
+            foreach (Match match in Regex.Matches(text, "#include\\s+[\"<]([^\">]+)[\">]", RegexOptions.IgnoreCase))
+            {
+                string relative = match.Groups[1].Value.Replace('/', '\\').Trim();
+                if (relative.Length == 0 || relative.IndexOf("..", StringComparison.Ordinal) >= 0 || Path.IsPathRooted(relative))
+                {
+                    return false;
+                }
+
+                string next = Path.GetFullPath(Path.Combine(folder, relative));
+                string prefix = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
+                if (!next.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || !IncludesReady(next, seen))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static string StripCfgComments(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text ?? string.Empty;
+            }
+
+            var builder = new StringBuilder(text.Length);
+            bool inString = false;
+            bool inLine = false;
+            bool inBlock = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char current = text[i];
+                char next = i + 1 < text.Length ? text[i + 1] : '\0';
+                if (inLine)
+                {
+                    if (current == '\n')
+                    {
+                        inLine = false;
+                        builder.Append(current);
+                    }
+
+                    continue;
+                }
+
+                if (inBlock)
+                {
+                    if (current == '*' && next == '/')
+                    {
+                        inBlock = false;
+                        i++;
+                    }
+                    else if (current == '\n')
+                    {
+                        builder.Append(current);
+                    }
+
+                    continue;
+                }
+
+                if (inString)
+                {
+                    builder.Append(current);
+                    if (current == '"' && (i == 0 || text[i - 1] != '\\'))
+                    {
+                        inString = false;
+                    }
+
+                    continue;
+                }
+
+                if (current == '"')
+                {
+                    inString = true;
+                    builder.Append(current);
+                    continue;
+                }
+
+                if (current == '/' && next == '/')
+                {
+                    inLine = true;
+                    i++;
+                    continue;
+                }
+
+                if (current == '/' && next == '*')
+                {
+                    inBlock = true;
+                    i++;
+                    continue;
+                }
+
+                builder.Append(current);
+            }
+
+            return builder.ToString();
         }
 
         private static int Compare(ClassicMissionFile left, ClassicMissionFile right)

@@ -9,6 +9,7 @@ namespace WindowsGSM
     {
         private const int AllProfiles = (int)NET_FW_PROFILE_TYPE2_.NET_FW_PROFILE2_ALL;
         private const string InternetAddresses = "0.0.0.0-9.255.255.255,11.0.0.0-100.63.255.255,100.128.0.0-126.255.255.255,128.0.0.0-169.253.255.255,169.255.0.0-172.15.255.255,172.32.0.0-192.167.255.255,192.169.0.0-255.255.255.255";
+        private const string InternetAddressesV6 = "2000::-3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff";
 
         private readonly string Name;
         private readonly string Path;
@@ -231,8 +232,10 @@ namespace WindowsGSM
             }
 
             string portsText = string.Join(",", text.ToArray());
-            bool udp = AddLanRule(serverId, " UDP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_UDP, portsText);
-            bool tcp = AddLanRule(serverId, " TCP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_TCP, portsText);
+            bool udp = AddLanRule(serverId, " UDP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_UDP, portsText, InternetAddresses);
+            bool tcp = AddLanRule(serverId, " TCP", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_TCP, portsText, InternetAddresses);
+            AddLanRule(serverId, " UDP6", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_UDP, portsText, InternetAddressesV6);
+            AddLanRule(serverId, " TCP6", (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_TCP, portsText, InternetAddressesV6);
             return udp && tcp;
         }
 
@@ -243,8 +246,7 @@ namespace WindowsGSM
                 return;
             }
 
-            string udp = LanRuleName(serverId) + " UDP";
-            string tcp = LanRuleName(serverId) + " TCP";
+            string prefix = LanRuleName(serverId);
             try
             {
                 INetFwPolicy2 policy = Policy();
@@ -256,7 +258,7 @@ namespace WindowsGSM
                         continue;
                     }
 
-                    if (rule.Name.Equals(udp, StringComparison.OrdinalIgnoreCase) || rule.Name.Equals(tcp, StringComparison.OrdinalIgnoreCase))
+                    if (rule.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     {
                         names.Add(rule.Name);
                     }
@@ -278,7 +280,7 @@ namespace WindowsGSM
             }
         }
 
-        private static bool AddLanRule(string serverId, string suffix, int protocol, string portsText)
+        private static bool AddLanRule(string serverId, string suffix, int protocol, string portsText, string remoteAddresses)
         {
             try
             {
@@ -291,7 +293,7 @@ namespace WindowsGSM
                 created.Profiles = AllProfiles;
                 created.Protocol = protocol;
                 created.LocalPorts = portsText;
-                created.RemoteAddresses = InternetAddresses;
+                created.RemoteAddresses = remoteAddresses;
                 created.InterfaceTypes = "All";
                 Policy().Rules.Add(created);
                 return true;

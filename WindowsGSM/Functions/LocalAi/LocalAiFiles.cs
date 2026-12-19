@@ -80,6 +80,8 @@ namespace WindowsGSM.Functions.LocalAi
 
             if (name.EndsWith("-admin.txt", StringComparison.OrdinalIgnoreCase)
                 || name.EndsWith("-password.txt", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("-passwords.txt", StringComparison.OrdinalIgnoreCase)
+                || (name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && name.IndexOf("password", StringComparison.OrdinalIgnoreCase) >= 0)
                 || name.EndsWith("-hive.txt", StringComparison.OrdinalIgnoreCase)
                 || name.EndsWith(".token", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("local-ai.token", StringComparison.OrdinalIgnoreCase)
@@ -94,9 +96,11 @@ namespace WindowsGSM.Functions.LocalAi
                     : "That secret file cannot be read through AI tools. Hive login is available from read_hive, with the password hidden.";
             }
 
-            if (write && (name.Equals("WindowsGSM.cfg", StringComparison.OrdinalIgnoreCase) || IsBattlEyeConfig(name)))
+            if (name.Equals("WindowsGSM.cfg", StringComparison.OrdinalIgnoreCase) || IsBattlEyeConfig(name))
             {
-                return "That settings file cannot be written through AI tools. Use the WindowsGSM desks.";
+                return write
+                    ? "That settings file cannot be written through AI tools. Use the WindowsGSM desks."
+                    : "That settings file cannot be read through AI tools. Use read_settings, with the Steam token hidden.";
             }
 
             return null;

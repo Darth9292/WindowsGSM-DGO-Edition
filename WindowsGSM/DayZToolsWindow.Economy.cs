@@ -20,6 +20,7 @@ namespace WindowsGSM
         private List<DayZSpawnableRow> _spawnableRows = new List<DayZSpawnableRow>();
         private List<DayZPresetRow> _presetRows = new List<DayZPresetRow>();
         private List<DayZGameplayRow> _gameplayRows = new List<DayZGameplayRow>();
+        private string _loadedMissionRoot;
 
         private void LoadEconomyUi()
         {
@@ -29,6 +30,38 @@ namespace WindowsGSM
             ReloadEconomy();
             ReloadSpawnables();
             ReloadGameplay();
+            RememberMission();
+        }
+
+        private void RememberMission()
+        {
+            try
+            {
+                _loadedMissionRoot = DayZMissionFiles.MissionRoot(_serverId);
+            }
+            catch (Exception)
+            {
+                _loadedMissionRoot = null;
+            }
+        }
+
+        private bool MissionStillLoaded()
+        {
+            try
+            {
+                string current = DayZMissionFiles.MissionRoot(_serverId);
+                if (!string.IsNullOrEmpty(_loadedMissionRoot)
+                    && string.Equals(Path.GetFullPath(current), Path.GetFullPath(_loadedMissionRoot), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            StatusText.Text = "The mission changed. Reload these files before saving.";
+            return false;
         }
 
         private void ReloadMissionFiles_Click(object sender, RoutedEventArgs e)
@@ -75,7 +108,7 @@ namespace WindowsGSM
                 return;
             }
 
-            var editor = new DayZRawEditorWindow(_serverId, file.RelativePath) { Owner = this };
+            var editor = new DayZRawEditorWindow(_serverId, file.RelativePath, () => DayZMissionFiles.ResolveMissionPath(_serverId, file.RelativePath)) { Owner = this };
             editor.ShowDialog();
             LoadEconomyUi();
         }
@@ -165,6 +198,11 @@ namespace WindowsGSM
 
         private void SaveTypes_Click(object sender, RoutedEventArgs e)
         {
+            if (!MissionStillLoaded())
+            {
+                return;
+            }
+
             TypesGrid.CommitEdit(DataGridEditingUnit.Row, true);
             foreach (DayZTypesDocument document in _typeDocuments)
             {
@@ -201,6 +239,11 @@ namespace WindowsGSM
 
         private void SaveEvents_Click(object sender, RoutedEventArgs e)
         {
+            if (!MissionStillLoaded())
+            {
+                return;
+            }
+
             EventsGrid.CommitEdit(DataGridEditingUnit.Row, true);
             string error = DayZEventsFile.SaveEvents(_serverId, "db\\events.xml", _eventRows);
             StatusText.Text = error ?? "Events saved. Restart the server so DayZ loads them.";
@@ -230,6 +273,11 @@ namespace WindowsGSM
 
         private void SaveEconomy_Click(object sender, RoutedEventArgs e)
         {
+            if (!MissionStillLoaded())
+            {
+                return;
+            }
+
             EconomyGrid.CommitEdit(DataGridEditingUnit.Row, true);
             GlobalsGrid.CommitEdit(DataGridEditingUnit.Row, true);
             CoreGrid.CommitEdit(DataGridEditingUnit.Row, true);
@@ -249,6 +297,11 @@ namespace WindowsGSM
 
         private void RegisterTypes_Click(object sender, RoutedEventArgs e)
         {
+            if (!MissionStillLoaded())
+            {
+                return;
+            }
+
             string error = DayZEventsFile.RegisterTypesFile(_serverId, TypesFolderBox.Text, TypesFileBox.Text);
             if (error != null)
             {
@@ -282,6 +335,11 @@ namespace WindowsGSM
 
         private void SaveSpawnables_Click(object sender, RoutedEventArgs e)
         {
+            if (!MissionStillLoaded())
+            {
+                return;
+            }
+
             SpawnableGrid.CommitEdit(DataGridEditingUnit.Row, true);
             PresetGrid.CommitEdit(DataGridEditingUnit.Row, true);
             string error = DayZSpawnableFile.SaveSpawnables(_serverId, "cfgspawnabletypes.xml", _spawnableRows);
@@ -340,6 +398,11 @@ namespace WindowsGSM
 
         private void SaveGameplay_Click(object sender, RoutedEventArgs e)
         {
+            if (!MissionStillLoaded())
+            {
+                return;
+            }
+
             GameplayGrid.CommitEdit(DataGridEditingUnit.Row, true);
             string error = DayZGameplayFile.Save(_serverId, "cfggameplay.json", _gameplayRows);
             StatusText.Text = error ?? "cfggameplay.json saved. Restart the server so DayZ loads it.";

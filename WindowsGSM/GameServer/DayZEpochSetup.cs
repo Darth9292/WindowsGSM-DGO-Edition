@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Cache;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +26,16 @@ namespace WindowsGSM.GameServer
         private const string ClientUrl = "https://drive.usercontent.google.com/download?id=19iCJevU008g311vsxJNR0PjYmkSv36YK&export=download&confirm=t";
         private const string DgoBase = "https://raw.githubusercontent.com/Darth9292/DayZ-Epoch-DGO-Edition/Release_1.0.7.3/PACKEDMOD/";
         private const string SevenUrl = "https://www.7-zip.org/a/7zr.exe";
+        private const string SevenZipHash = "256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282";
         private const string ArchivePassword = "123456";
+        private const string ClientArchiveHash = "9eb090d960db714bc59932d73f1df7c5e331b50ba830e5b84e95887a5c901678";
+        private const string ServerArchiveHash = "94f427d502d90e64ba89050dd6f67a159047dc780cb828e7dcb53dffb89d0819";
+        private const string CodePboHash = "51896a8742efd0a0b5211dff3972af7ccdf333613a53522001370c7a006dec59";
+        private const string CodeSignHash = "5580de91a7f806c387f20a8f8fc4a2b416ee32a4f14bdb556e3d3d64cd56e53d";
+        private const string ServerPboHash = "007c93c788db1f66b0855527069cca5024d7889e61012d286bc0700b18a27e01";
+        private const string ServerSignHash = "683b07118b00d8ccd2c562c3be4c329fc0822ec71e95f310ff65dafe74a37d1f";
+        private const string DgoKeyHash = "93c1ebd5b920546e84d4dd18f9c2ed5fa4d133c1f7ec087f0683e99a485bb4d5";
+        private const string ModCppHash = "d4a664b5bc366f380a96da59334b42af07d82b7224f6b00fefe88c3a2dd4151b";
         private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
 
         internal sealed class Result
@@ -284,12 +294,19 @@ namespace WindowsGSM.GameServer
             try
             {
                 Directory.CreateDirectory(folder);
+                Dictionary<string, string> sums = await LoadPackSums();
                 string code = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch/addons/dayz_code.pbo", Path.Combine(folder, "dayz_code.pbo"), 30000000L, "dayz_code.pbo");
+                RequirePackHash(code, PackHash(sums, "@DayZ_Epoch/addons/dayz_code.pbo", CodePboHash), "dayz_code.pbo");
                 string codeSign = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch/addons/dayz_code.pbo.DayZEpochDGO.bisign", Path.Combine(folder, "dayz_code.pbo.DayZEpochDGO.bisign"), 400L, "dayz_code.pbo.DayZEpochDGO.bisign");
+                RequirePackHash(codeSign, PackHash(sums, "@DayZ_Epoch/addons/dayz_code.pbo.DayZEpochDGO.bisign", CodeSignHash), "dayz_code.pbo.DayZEpochDGO.bisign");
                 string server = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch_Server/addons/dayz_server.pbo", Path.Combine(folder, "dayz_server.pbo"), 200000L, "dayz_server.pbo");
+                RequirePackHash(server, PackHash(sums, "@DayZ_Epoch_Server/addons/dayz_server.pbo", ServerPboHash), "dayz_server.pbo");
                 string serverSign = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch_Server/addons/dayz_server.pbo.DayZEpochDGO.bisign", Path.Combine(folder, "dayz_server.pbo.DayZEpochDGO.bisign"), 400L, "dayz_server.pbo.DayZEpochDGO.bisign");
+                RequirePackHash(serverSign, PackHash(sums, "@DayZ_Epoch_Server/addons/dayz_server.pbo.DayZEpochDGO.bisign", ServerSignHash), "dayz_server.pbo.DayZEpochDGO.bisign");
                 string key = await DownloadChanged(serverId, DgoBase + "Keys/DayZEpochDGO.bikey", Path.Combine(folder, "DayZEpochDGO.bikey"), 100L, "DayZEpochDGO.bikey");
+                RequirePackHash(key, PackHash(sums, "Keys/DayZEpochDGO.bikey", DgoKeyHash), "DayZEpochDGO.bikey");
                 string mod = await DownloadChanged(serverId, DgoBase + "%40DayZ_Epoch/mod.cpp", Path.Combine(folder, "mod.cpp"), 40L, "mod.cpp");
+                RequirePackHash(mod, PackHash(sums, "@DayZ_Epoch/mod.cpp", ModCppHash), "mod.cpp");
                 PlacePbo(clientMod, "dayz_code.pbo", code, codeSign);
                 File.Copy(mod, Path.Combine(clientMod, "mod.cpp"), true);
                 string linked = Path.Combine(root, "@DayZ_Epoch");
@@ -505,7 +522,7 @@ namespace WindowsGSM.GameServer
 
         private static async Task<string> EnsureExe(string serverId, string path)
         {
-            if (IsExe(path))
+            if (IsExe(path) && string.Equals(Sha256File(path), SevenZipHash, StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
@@ -525,7 +542,7 @@ namespace WindowsGSM.GameServer
                 return "7-Zip could not be downloaded. " + Short(ex.Message);
             }
 
-            if (!IsExe(path))
+            if (!IsExe(path) || !string.Equals(Sha256File(path), SevenZipHash, StringComparison.OrdinalIgnoreCase))
             {
                 if (File.Exists(path))
                 {
@@ -1168,11 +1185,117 @@ namespace WindowsGSM.GameServer
 
             try
             {
-                return new FileInfo(path).Length == expected;
+                if (new FileInfo(path).Length != expected)
+                {
+                    return false;
+                }
+
+                if (path.EndsWith("DayZ_Epoch_Client_1.0.7.1.7z", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(Sha256File(path), ClientArchiveHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                if (path.EndsWith("DayZ_Epoch_Server_1.0.7.1.7z", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(Sha256File(path), ServerArchiveHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                return true;
             }
             catch
             {
                 return false;
+            }
+        }
+
+        private static async Task<Dictionary<string, string>> LoadPackSums()
+        {
+            try
+            {
+                var request = (HttpWebRequest)WebRequest.Create(DgoBase + "SHA256SUMS");
+                request.UserAgent = "WindowsGSM";
+                request.Timeout = 30000;
+                request.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
+                using (var response = (HttpWebResponse)await request.GetResponseAsync())
+                using (var reader = new StreamReader(response.GetResponseStream()))
+                {
+                    return ParsePackSums(await reader.ReadToEndAsync());
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static Dictionary<string, string> ParsePackSums(string text)
+        {
+            var sums = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return sums;
+            }
+
+            foreach (string raw in text.Replace("\r\n", "\n").Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int split = line.IndexOf(' ');
+                if (split <= 0)
+                {
+                    continue;
+                }
+
+                string hash = line.Substring(0, split).Trim();
+                string name = line.Substring(split).Trim().TrimStart('*').Replace('\\', '/');
+                if (hash.Length == 64 && name.Length > 0)
+                {
+                    sums[name] = hash;
+                }
+            }
+
+            return sums;
+        }
+
+        private static string PackHash(Dictionary<string, string> sums, string name, string fallback)
+        {
+            string hash;
+            if (sums != null && sums.TryGetValue(name, out hash) && !string.IsNullOrWhiteSpace(hash)
+                && !string.Equals(hash, fallback, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(name + " on GitHub does not match the pack hash built into WindowsGSM.");
+            }
+
+            return fallback;
+        }
+
+        private static void RequirePackHash(string path, string expected, string label)
+        {
+            if (string.IsNullOrWhiteSpace(expected) || !string.Equals(Sha256File(path), expected, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(label + " did not match the published pack hash.");
+            }
+        }
+
+        private static string Sha256File(string path)
+        {
+            using (SHA256 sha = SHA256.Create())
+            using (FileStream stream = File.OpenRead(path))
+            {
+                byte[] hash = sha.ComputeHash(stream);
+                var text = new StringBuilder(hash.Length * 2);
+                foreach (byte value in hash)
+                {
+                    text.Append(value.ToString("x2"));
+                }
+
+                return text.ToString();
             }
         }
 

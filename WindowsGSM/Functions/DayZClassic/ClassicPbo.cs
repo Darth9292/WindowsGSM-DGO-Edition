@@ -51,7 +51,12 @@ namespace WindowsGSM.Functions.DayZClassic
                     relative = Path.GetFileName(entry.Name);
                 }
 
-                string dest = Path.Combine(destination, relative);
+                string dest;
+                if (!TrySafeDest(destination, relative, out dest))
+                {
+                    continue;
+                }
+
                 Directory.CreateDirectory(Path.GetDirectoryName(dest));
                 File.WriteAllBytes(dest, ReadPayload(pboPath, entry));
             }
@@ -60,6 +65,34 @@ namespace WindowsGSM.Functions.DayZClassic
         public static void ExtractAll(string pboPath, string destination)
         {
             ExtractMatching(pboPath, destination, string.Empty);
+        }
+
+        public static bool TrySafeDest(string destination, string relative, out string dest)
+        {
+            dest = null;
+            if (string.IsNullOrWhiteSpace(destination) || string.IsNullOrWhiteSpace(relative))
+            {
+                return false;
+            }
+
+            string cleaned = relative.Replace('/', '\\');
+            if (cleaned.IndexOf("..", StringComparison.Ordinal) >= 0 || Path.IsPathRooted(cleaned))
+            {
+                return false;
+            }
+
+            try
+            {
+                string root = Path.GetFullPath(destination);
+                dest = Path.GetFullPath(Path.Combine(root, cleaned));
+                string prefix = root.TrimEnd('\\') + "\\";
+                return dest.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception)
+            {
+                dest = null;
+                return false;
+            }
         }
 
         private static List<Entry> ReadEntries(string pboPath)

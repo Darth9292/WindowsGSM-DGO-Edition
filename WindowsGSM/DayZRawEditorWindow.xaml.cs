@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows;
 using MahApps.Metro.Controls;
 using WindowsGSM.Functions.DayZ;
@@ -9,21 +10,35 @@ namespace WindowsGSM
     {
         private readonly Func<string> _read;
         private readonly Func<string, string> _save;
+        private readonly Func<string> _currentPath;
+        private readonly string _openedPath;
 
         public DayZRawEditorWindow(string serverId, string relativePath)
-            : this(relativePath, DayZMissionFiles.ResolveMissionPath(serverId, relativePath), text => DayZMissionFiles.Save(serverId, relativePath, text), () => DayZMissionFiles.Read(serverId, relativePath))
+            : this(serverId, relativePath, () => DayZMissionFiles.ResolveMissionPath(serverId, relativePath))
+        {
+        }
+
+        public DayZRawEditorWindow(string serverId, string relativePath, Func<string> currentPath)
+            : this(relativePath, DayZMissionFiles.ResolveMissionPath(serverId, relativePath), text => DayZMissionFiles.Save(serverId, relativePath, text), () => DayZMissionFiles.Read(serverId, relativePath), currentPath)
         {
         }
 
         public DayZRawEditorWindow(string relativePath, string fullPath, Func<string, string> save)
-            : this(relativePath, fullPath, save, () => System.IO.File.ReadAllText(fullPath))
+            : this(relativePath, fullPath, save, () => File.ReadAllText(fullPath), () => fullPath)
         {
         }
 
         public DayZRawEditorWindow(string relativePath, string fullPath, Func<string, string> save, Func<string> read)
+            : this(relativePath, fullPath, save, read, () => fullPath)
+        {
+        }
+
+        public DayZRawEditorWindow(string relativePath, string fullPath, Func<string, string> save, Func<string> read, Func<string> currentPath)
         {
             _save = save;
             _read = read;
+            _currentPath = currentPath ?? (() => fullPath);
+            _openedPath = fullPath;
             InitializeComponent();
             Title = "Mission file - " + relativePath;
             PathText.Text = fullPath;
@@ -37,6 +52,22 @@ namespace WindowsGSM
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
+            try
+            {
+                string current = _currentPath();
+                if (string.IsNullOrWhiteSpace(current)
+                    || !string.Equals(Path.GetFullPath(current), Path.GetFullPath(_openedPath), StringComparison.OrdinalIgnoreCase))
+                {
+                    StatusText.Text = "The mission changed. Reload these files before saving.";
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = ex.Message;
+                return;
+            }
+
             string error = _save(EditorBox.Text);
             if (error != null)
             {

@@ -60,11 +60,11 @@ namespace WindowsGSM.Functions.DayZClassic
             {
                 foreach (string script in SpawnScripts)
                 {
-                    CopyIfMissing(serverPbo, FindPboName(serverPbo, script), Path.Combine(dest, Path.GetFileName(script)));
+                    CopyFromPack(serverId, serverPbo, FindPboName(serverPbo, script), Path.Combine(dest, Path.GetFileName(script)));
                 }
 
-                CopyIfMissing(serverPbo, FindPboName(serverPbo, "system\\server_monitor.sqf"), Path.Combine(dest, "server_monitor.sqf"));
-                CopyIfMissing(serverPbo, FindPboName(serverPbo, "system\\scheduler\\sched_init.sqf"), Path.Combine(dest, "sched_init.sqf"));
+                CopyFromPack(serverId, serverPbo, FindPboName(serverPbo, "system\\server_monitor.sqf"), Path.Combine(dest, "server_monitor.sqf"));
+                CopyFromPack(serverId, serverPbo, FindPboName(serverPbo, "system\\scheduler\\sched_init.sqf"), Path.Combine(dest, "sched_init.sqf"));
                 PatchMonitor(Path.Combine(dest, "server_monitor.sqf"));
                 PatchScheduler(Path.Combine(dest, "sched_init.sqf"));
             }
@@ -95,13 +95,19 @@ namespace WindowsGSM.Functions.DayZClassic
                         continue;
                     }
 
-                    CopyIfMissing(codePbo, name, Path.Combine(lootDest, relative));
+                    string lootTarget;
+                    if (!ClassicPbo.TrySafeDest(lootDest, relative, out lootTarget))
+                    {
+                        continue;
+                    }
+
+                    CopyFromPack(serverId, codePbo, name, lootTarget);
                 }
 
-                ExtractTree(codePbo, dest, "Configs\\CfgLoot");
+                ExtractTree(serverId, codePbo, dest, "Configs\\CfgLoot");
                 foreach (string script in BuildingScripts)
                 {
-                    CopyIfMissing(codePbo, FindPboName(codePbo, script), Path.Combine(dest, "compile", Path.GetFileName(script)));
+                    CopyFromPack(serverId, codePbo, FindPboName(codePbo, script), Path.Combine(dest, "compile", Path.GetFileName(script)));
                 }
 
                 RetargetLootPaths(lootDest);
@@ -129,7 +135,7 @@ namespace WindowsGSM.Functions.DayZClassic
             try
             {
                 string mission = ClassicMissionFiles.MissionRoot(serverId, false);
-                return File.Exists(Path.Combine(mission, "dgo_loot", "CfgLoot", "CfgLoot.hpp"))
+                return ClassicMissionFiles.IncludesReady(Path.Combine(mission, "dgo_loot", "CfgLoot", "CfgLoot.hpp"))
                     && File.Exists(Path.Combine(mission, "dgo_loot", "loot", "compile.sqf"));
             }
             catch (Exception)
@@ -201,9 +207,9 @@ namespace WindowsGSM.Functions.DayZClassic
             return tail;
         }
 
-        private static void CopyIfMissing(string pbo, string name, string dest)
+        private static void CopyFromPack(string serverId, string pbo, string name, string dest)
         {
-            if (File.Exists(dest) || string.IsNullOrEmpty(name))
+            if (string.IsNullOrEmpty(name))
             {
                 return;
             }
@@ -215,6 +221,7 @@ namespace WindowsGSM.Functions.DayZClassic
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(dest));
+            ClassicMissionFiles.BackupExisting(serverId, false, dest);
             File.WriteAllBytes(dest, data);
         }
 
@@ -350,7 +357,7 @@ namespace WindowsGSM.Functions.DayZClassic
             }
         }
 
-        private static void ExtractTree(string pbo, string dest, string prefix)
+        private static void ExtractTree(string serverId, string pbo, string dest, string prefix)
         {
             string folder = Path.Combine(dest, Path.GetFileName(prefix));
             Directory.CreateDirectory(folder);
@@ -369,8 +376,8 @@ namespace WindowsGSM.Functions.DayZClassic
                     continue;
                 }
 
-                string target = Path.Combine(folder, relative);
-                if (File.Exists(target))
+                string target;
+                if (!ClassicPbo.TrySafeDest(folder, relative, out target))
                 {
                     continue;
                 }
@@ -379,6 +386,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 byte[] data = ClassicPbo.ReadFile(pbo, name);
                 if (data != null)
                 {
+                    ClassicMissionFiles.BackupExisting(serverId, false, target);
                     File.WriteAllBytes(target, data);
                 }
             }

@@ -195,6 +195,7 @@ namespace WindowsGSM
         public void ReloadFromDisk()
         {
             LoadSettings();
+            LoadEconomyUi();
             StatusText.Text = "Reloaded. Edit Config saved the shared ports, mission, and launch line.";
         }
 

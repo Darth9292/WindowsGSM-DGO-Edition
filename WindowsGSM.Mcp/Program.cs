@@ -368,19 +368,42 @@ namespace WindowsGSM.Mcp
 
         private static string ProductVersion()
         {
+            foreach (string exe in VersionCandidates())
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(exe) && File.Exists(exe))
+                    {
+                        return AssemblyName.GetAssemblyName(exe).Version.ToString();
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            return "unknown";
+        }
+
+        private static string[] VersionCandidates()
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string parent = null;
             try
             {
-                string exe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WindowsGSM.exe");
-                if (File.Exists(exe))
-                {
-                    return AssemblyName.GetAssemblyName(exe).Version.ToString();
-                }
+                DirectoryInfo info = Directory.GetParent(baseDir);
+                parent = info == null ? null : info.FullName;
             }
             catch (Exception)
             {
             }
 
-            return "1.0.0";
+            return new string[]
+            {
+                Path.Combine(baseDir, "WindowsGSM.exe"),
+                string.IsNullOrWhiteSpace(_root) ? null : Path.Combine(_root, "WindowsGSM.exe"),
+                string.IsNullOrWhiteSpace(parent) ? null : Path.Combine(parent, "WindowsGSM.exe")
+            };
         }
 
         private static string FindRoot(string[] args)

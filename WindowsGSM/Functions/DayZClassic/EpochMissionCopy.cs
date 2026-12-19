@@ -24,9 +24,9 @@ namespace WindowsGSM.Functions.DayZClassic
 
             string dest = Path.Combine(mission, "dgo_override");
             Directory.CreateDirectory(dest);
-            ExtractTree(pbo, dest, "Configs\\CfgLoot");
-            ExtractTree(pbo, dest, "Configs\\CfgServerTrader");
-            ExtractTree(pbo, dest, "Configs\\CfgServerTraderZSC");
+            ExtractTree(serverId, pbo, dest, "Configs\\CfgLoot");
+            ExtractTree(serverId, pbo, dest, "Configs\\CfgServerTrader");
+            ExtractTree(serverId, pbo, dest, "Configs\\CfgServerTraderZSC");
 
             string traderScript = FindTraderScript(mission, pbo);
             if (traderScript != null)
@@ -36,10 +36,8 @@ namespace WindowsGSM.Functions.DayZClassic
                 {
                     string traderDest = Path.Combine(dest, "server_traders", Path.GetFileName(traderScript));
                     Directory.CreateDirectory(Path.GetDirectoryName(traderDest));
-                    if (!File.Exists(traderDest))
-                    {
-                        File.WriteAllBytes(traderDest, data);
-                    }
+                    ClassicMissionFiles.BackupExisting(serverId, true, traderDest);
+                    File.WriteAllBytes(traderDest, data);
                 }
             }
 
@@ -68,9 +66,12 @@ namespace WindowsGSM.Functions.DayZClassic
             try
             {
                 string mission = ClassicMissionFiles.MissionRoot(serverId, true);
-                return File.Exists(Path.Combine(mission, "dgo_override", "CfgLoot", "CfgLoot.hpp"))
-                    && File.Exists(Path.Combine(mission, "dgo_override", "CfgServerTrader", "cfgServerTrader.hpp"))
-                    && File.Exists(Path.Combine(mission, "dgo_override", "CfgServerTraderZSC", "cfgServerTrader.hpp"));
+                string loot = Path.Combine(mission, "dgo_override", "CfgLoot", "CfgLoot.hpp");
+                string trader = Path.Combine(mission, "dgo_override", "CfgServerTrader", "cfgServerTrader.hpp");
+                string zsc = Path.Combine(mission, "dgo_override", "CfgServerTraderZSC", "cfgServerTrader.hpp");
+                return ClassicMissionFiles.IncludesReady(loot)
+                    && ClassicMissionFiles.IncludesReady(trader)
+                    && ClassicMissionFiles.IncludesReady(zsc);
             }
             catch (Exception)
             {
@@ -78,7 +79,7 @@ namespace WindowsGSM.Functions.DayZClassic
             }
         }
 
-        private static void ExtractTree(string pbo, string dest, string prefix)
+        private static void ExtractTree(string serverId, string pbo, string dest, string prefix)
         {
             string folder = Path.Combine(dest, Path.GetFileName(prefix));
             Directory.CreateDirectory(folder);
@@ -97,8 +98,8 @@ namespace WindowsGSM.Functions.DayZClassic
                     continue;
                 }
 
-                string target = Path.Combine(folder, relative);
-                if (File.Exists(target))
+                string target;
+                if (!ClassicPbo.TrySafeDest(folder, relative, out target))
                 {
                     continue;
                 }
@@ -107,6 +108,7 @@ namespace WindowsGSM.Functions.DayZClassic
                 byte[] data = ClassicPbo.ReadFile(pbo, name);
                 if (data != null)
                 {
+                    ClassicMissionFiles.BackupExisting(serverId, true, target);
                     File.WriteAllBytes(target, data);
                 }
             }
